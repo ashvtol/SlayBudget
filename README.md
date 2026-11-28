@@ -368,6 +368,62 @@ on your statement, Recurrings offers to merge them (⌘Z undoes it); the merged 
 </details>
 
 <details>
+<summary><b>How do I add a recurring bill?</b></summary>
+
+Bills that repeat are found for you. To add one yourself, press **+** on Recurrings and search a transaction by name, or
+open a transaction and choose **Make recurring**. The rules come filled in from that charge. Below them, the ⓘ next to
+"Matches N transactions" lists every past charge the bill would claim: untick any that don't belong (or use **Select
+none** and pick a few) and they stay out of the bill for good.
+
+![New recurring for Petco with its 16 matching charges listed, one unticked](docs/screenshots/make-recurring.png)
+</details>
+
+<details>
+<summary><b>How do I change a recurring bill's rules?</b></summary>
+
+Select the bill on Recurrings and choose **Edit rules**. You can change its **name**, how it matches (the **exact name**
+or **name contains**), **other names** it goes by on statements, the **amount range**, how often it comes (weekly up to
+every 4 years), the **day of the month** it's due, its **category**, and the **credits that pay it back**. Saving
+re-checks past charges against the new rules. The ••• menu pauses or archives a bill, and **Not recurring** on a
+transaction takes that one charge out of its bill.
+
+![Edit recurring for Rent: name, exact name or name contains, also matches, amount range, frequency, day of month, category and paid back by](docs/screenshots/edit-rules.png)
+</details>
+
+<details>
+<summary><b>How do I change a transaction's category, and what happens to the others?</b></summary>
+
+Click the category on any transaction and pick another. The merchant's other transactions follow, history included, and
+a note says how many moved, with **Undo** and **Only this one**. SlayBudget remembers the choice for future imports.
+
+![Jamba Juice moved to Coffee, with a note: Moved 9 other Jamba Juice transactions to Coffee, Undo, Only this one](docs/screenshots/change-category.png)
+
+Payment apps like Wise, Zelle and PayPal work differently, because each payment can be for something different: nothing
+moves by itself, and you get three choices:
+
+- **Just this one**
+- **All named** the same
+- **Names containing** text you type (say "rent llc" or a person's name)
+
+The ⓘ lists every match with a checkbox, plus **Select all** and **Select none**, and nothing is ticked until you choose.
+**Also file future transactions this way** saves it as a rule. Select several transactions and set a category from the
+toolbar to get the same choices for all their names at once.
+
+![Applying Restaurants to other Wise transfers: Just this one, All named Wise Us Inc, or Names containing sam rivera, with the match listed and Select all, Select none](docs/screenshots/apply-to-others.png)
+</details>
+
+<details>
+<summary><b>Can I search by amount?</b></summary>
+
+Yes. Type an amount ("42.50", "$42", "1,675") in search or the Transactions search field: exact matches come first (a
+whole dollar matches any cents of it), then everything within 10% (at least $1), closest first. Add words ("venmo 40")
+or dates ("42.50 last month") to narrow it. A number that matches no amount is searched as a word, so "sr 520" still
+finds the toll. Each result says which account it came from.
+
+![Searching 40: exact matches first, then Close to $40.00](docs/screenshots/search-amount.png)
+</details>
+
+<details>
 <summary><b>A card pays back one of my subscriptions. Can SlayBudget show that?</b></summary>
 
 Yes. When credits from one name keep matching a bill's charges (the same amount within 10 days, or part of a
@@ -377,6 +433,14 @@ credit and choose **Pays back a bill**. The bill stays in your list with a **Cre
 credit even when it lands on another day, and Key metrics show what was credited and what it cost you. One credit can
 pay back several bills (a monthly entertainment credit split between two streaming services): each piece counts once, for
 the nearest charge. A bill that comes back in full doesn't count toward "left to pay".
+
+A linked credit counts in the category of the charge it paid back, everywhere (Categories, Cash flow, budgets), so your
+spending isn't overstated; this month's row shows what the bill cost after it ("$0.00, $14.28 back"). A refund from the
+same store for the same amount, within 90 days, is matched to its purchase automatically.
+
+![Credits from Amex Walmart+ Credit match 14 Walmart+ charges. Do they pay it back? With the charges and credits listed](docs/screenshots/paid-back-ask.png)
+
+![Pays back a bill: picking which bill an Amex Walmart+ Credit pays back](docs/screenshots/pays-back.png)
 </details>
 
 <details>

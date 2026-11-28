@@ -108,7 +108,7 @@ on your own computer, this is it.
 <td width="50%">
 
 **Recurring bills and subscriptions**
-![SlayBudget Recurrings with a summary of what bills cost this month (98% paid, against October), the last 12 months against their average, this year against last, and suggestions to merge a renamed subscription and link a card credit](docs/screenshots/recurrings.png)
+![SlayBudget Recurrings with a summary of what bills cost this month (98% paid, against October), the last 12 months against their average, this year against last, suggestions to merge a renamed subscription and link a card credit, and Equinox marked Not seen yet](docs/screenshots/recurrings.png)
 
 </td>
 </tr>
@@ -156,6 +156,15 @@ on your own computer, this is it.
 
 ### A subscription renamed on your statement? Suggested for merging
 ![SlayBudget suggesting "HBO Max and Max look like the same subscription. Merge them?" with the two bills compared side by side: the same amount, frequency, due day and category, one ending in May and the other starting after](docs/screenshots/renamed-merge.png)
+
+### Search by amount: exact first, then close
+![SlayBudget search for 40: a $40.00 Wise transfer, then $40.11 and $40.52 (any cents of a whole dollar), then a Close to $40.00 section with $39.81, $41.19 and $41.23](docs/screenshots/search-amount.png)
+
+### Make recurring: see every charge it would claim
+![SlayBudget New recurring dialog for Petco, matching 16 transactions behind an ⓘ with Select all and Select none, one of them unticked to leave it out of the bill](docs/screenshots/make-recurring.png)
+
+### Payment apps: choose exactly which ones move
+![SlayBudget applying Restaurants to other transactions after a Wise transfer to Sam Rivera: All named Wise Us Inc, or Names containing "sam rivera", with the matching transfer listed and nothing ticked until you choose](docs/screenshots/apply-to-others.png)
 
 ### Your money habits: FIRE or Soft saving, a suggested budget and tips
 ![SlayBudget Insights showing Your money habits: the FIRE style with a 50% savings rate, an FI number and about 17 years to independence, a suggested budget trimming flexible categories toward a 60% target, and tips about an emergency fund, subscriptions, a coffee habit and no-spend days](docs/screenshots/money-habits.png)

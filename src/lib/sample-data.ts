@@ -177,6 +177,14 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
     }
   }
 
+  // Wise transfers to people (made-up names), not categorized: changing one offers the others, with nothing ticked.
+  const wiseTo: [number, string, number][] = [[4, 'SAM RIVERA', -4000], [19, 'JORDAN LEE', -12500], [41, 'SAM RIVERA', -5500], [72, 'JORDAN LEE', -12500]];
+  for (const [daysAgo, to, cents] of wiseTo) {
+    push(new Date(end.getFullYear(), end.getMonth(), end.getDate() - daysAgo), 'wise us inc', null, cents, 1);
+    const t = txs[txs.length - 1];
+    t.description = `WISE US INC TRANSFER TO ${to}`;
+  }
+
   // Equinox moved to a pricier membership this month, so Recurrings asks "Is this Equinox at a new price?".
   const lastEquinox = txs.filter((t) => t.merchant === 'Equinox').at(-1);
   if (lastEquinox) lastEquinox.amountCents = -8900;
@@ -204,7 +212,7 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
   const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const bill = new Set(MONTHLY.map((m) => m[0]));
   const recentCharges = txs
-    .filter((t) => t.sourceId === 1 && t.amountCents < -1500 && t.postedOn < iso(reviewCutoff) && !bill.has(t.merchant))
+    .filter((t) => t.sourceId === 1 && t.amountCents < -1500 && t.postedOn < iso(reviewCutoff) && !bill.has(t.merchant) && t.merchant !== 'wise us inc')
     .slice(-2);
   recentCharges.forEach((orig, i) => {
     const copy: Transaction = {

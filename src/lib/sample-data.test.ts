@@ -40,6 +40,15 @@ describe('sampleSeed', () => {
     expect(txs.some((t) => t.amountCents > 0)).toBe(true);
   });
 
+  it('has a few Wise transfers to people, without a category, for the payment-app offer', () => {
+    const wise = txs.filter((t) => t.merchant === 'wise us inc');
+    expect(wise.length).toBeGreaterThanOrEqual(4);
+    expect(wise.every((t) => t.categoryId == null && t.amountCents < 0 && t.description.startsWith('WISE US INC TRANSFER TO'))).toBe(true);
+    // The possible-duplicate examples stay ordinary card purchases, not these transfers.
+    const flagged = new Set((seed.duplicateFlags ?? []).flatMap((f) => [f.txId, f.otherId]));
+    expect(txs.filter((t) => flagged.has(t.id)).some((t) => t.merchant === 'wise us inc')).toBe(false);
+  });
+
   it('has monthly recurring bills', () => {
     const rent = txs.filter((t) => t.merchant === 'Rent');
     expect(rent.length).toBeGreaterThanOrEqual(12);
@@ -65,7 +74,8 @@ describe('sampleSeed', () => {
 describe('sample smart categorization', () => {
   it('suggests a category for each uncategorized row, with a reason, and explains a model choice', () => {
     const seed = sampleSeed(new Date(2026, 10, 17));
-    const open = seed.transactions!.filter((t) => t.categoryId == null);
+    // Payment-app transfers (Wise) have nothing to learn from: they stay to categorize by hand.
+    const open = seed.transactions!.filter((t) => t.categoryId == null && t.merchant !== 'wise us inc');
     expect(open.length).toBeGreaterThan(0);
     for (const t of open) {
       expect(t.suggestedCategoryId).not.toBeNull();

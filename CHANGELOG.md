@@ -5,6 +5,10 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.7] - 2026-11-28
+### Added
+- **Search results say which account each came from.** Beside the date, in muted text ("Sep 1, 2025 · Amex Gold").
+
 ## [0.10.6] - 2026-11-28
 ### Added
 - **Search by amount.** Type an amount ("42.50", "$42", "1,675") in search or the Transactions search field: exact

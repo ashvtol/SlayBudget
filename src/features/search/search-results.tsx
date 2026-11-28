@@ -1,12 +1,14 @@
 import { formatMoney, formatSignedMoney, relativeDayLabel } from '@/lib/format';
 import { amountOff, splitAmount } from '@/lib/search';
 import { CategoryPill } from '@/components/category-pill';
-import type { Category, Transaction } from '@/lib/types';
+import type { Category, Source, Transaction } from '@/lib/types';
 
 /** Shared result rows for both the palette and the standalone search window. */
-export function SearchResults({ results, categoriesById, query, onPick }: {
+export function SearchResults({ results, categoriesById, sourcesById = {}, query, onPick }: {
   results: Transaction[];
   categoriesById: Record<number, Category>;
+  /** The accounts, to say where each result came from. */
+  sourcesById?: Record<number, Source>;
   query: string;
   onPick?: (t: Transaction) => void;
 }) {
@@ -39,7 +41,15 @@ export function SearchResults({ results, categoriesById, query, onPick }: {
           >
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm">{t.description}</span>
-              <span className="text-xs" style={{ color: 'var(--muted)' }}>{relativeDayLabel(t.postedOn)}</span>
+              <span className="flex min-w-0 gap-1.5 text-xs" style={{ color: 'var(--muted)' }}>
+                <span className="shrink-0">{relativeDayLabel(t.postedOn)}</span>
+                {sourcesById[t.sourceId] && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate" style={{ color: 'var(--muted)' }}>{sourcesById[t.sourceId].name}</span>
+                  </>
+                )}
+              </span>
             </span>
             <span className="flex items-center gap-3">
               {t.categoryId != null && <CategoryPill category={categoriesById[t.categoryId]} />}

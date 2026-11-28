@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ipc } from '@/lib/ipc';
 import { todayStr } from '@/features/analytics/analytics-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
-import type { Category, Transaction } from '@/lib/types';
+import type { Category, Source, Transaction } from '@/lib/types';
 import { SearchResults } from './search-results';
 
 /** Standalone search view rendered in its own window (index.html?view=search). */
@@ -10,6 +10,7 @@ export function SearchPage() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Transaction[]>([]);
   const [categoriesById, setCategoriesById] = useState<Record<number, Category>>({});
+  const [sourcesById, setSourcesById] = useState<Record<number, Source>>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const activeProfile = useProfileStore((s) => s.activeProfileId);
   const seq = useRef(0);
@@ -21,6 +22,7 @@ export function SearchPage() {
       for (const c of cats) map[c.id] = c;
       setCategoriesById(map);
     });
+    void ipc().listSources().then((list) => setSourcesById(Object.fromEntries(list.map((x) => [x.id, x]))));
     inputRef.current?.focus();
   }, []);
 
@@ -48,7 +50,7 @@ export function SearchPage() {
         />
       </div>
       <div className="flex-1 overflow-y-auto">
-        <SearchResults results={shown} categoriesById={categoriesById} query={query} />
+        <SearchResults results={shown} categoriesById={categoriesById} sourcesById={sourcesById} query={query} />
       </div>
     </div>
   );

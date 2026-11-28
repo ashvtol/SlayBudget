@@ -89,4 +89,13 @@ describe('SearchPalette', () => {
     await waitFor(() => expect(screen.getByText('SR 520 TOLL')).toBeInTheDocument());
     expect(screen.queryByText(/^Close to/)).toBeNull();
   });
+
+  it('shows which account each result came from, muted, beside its date', async () => {
+    const user = userEvent.setup();
+    await setup();
+    await user.type(screen.getByLabelText('Search query'), 'starb');
+    const account = await screen.findByText('Amex');
+    expect(account.getAttribute('style')).toContain('var(--muted)');
+    expect(account.closest('button')).toHaveTextContent('STARBUCKS');
+  });
 });

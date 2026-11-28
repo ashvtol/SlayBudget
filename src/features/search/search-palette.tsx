@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ipc } from '@/lib/ipc';
 import { useNavStore } from '@/lib/stores/nav-store';
 import { useTransactionsStore } from '@/features/transactions/transactions-store';
-import type { Category, Transaction } from '@/lib/types';
+import type { Category, Source, Transaction } from '@/lib/types';
 import { SearchResults } from './search-results';
 import { useSearchStore } from './search-store';
 import { openSearchWindow } from './open-window';
@@ -12,6 +12,7 @@ export function SearchPalette() {
   const { open, query, results, loading, setQuery, closePalette } = useSearchStore();
   // Read fresh each time it opens: the Transactions screen's copy is empty until that screen has been shown.
   const [categoriesById, setCategoriesById] = useState<Record<number, Category>>({});
+  const [sourcesById, setSourcesById] = useState<Record<number, Source>>({});
   const go = useNavStore((s) => s.go);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -22,6 +23,9 @@ export function SearchPalette() {
     void ipc()
       .listCategories()
       .then((cats) => live && setCategoriesById(Object.fromEntries(cats.map((c) => [c.id, c]))));
+    void ipc()
+      .listSources()
+      .then((list) => live && setSourcesById(Object.fromEntries(list.map((x) => [x.id, x]))));
     return () => {
       live = false;
     };
@@ -79,7 +83,7 @@ export function SearchPalette() {
           </button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
-          <SearchResults results={results} categoriesById={categoriesById} query={query} onPick={pick} />
+          <SearchResults results={results} categoriesById={categoriesById} sourcesById={sourcesById} query={query} onPick={pick} />
         </div>
       </div>
     </div>

@@ -269,6 +269,25 @@ describe('TransactionsPage', () => {
     await waitFor(() => expect(listNames()).toEqual(['shell']));
   });
 
+  it('searching an amount lists exact matches first, then the close ones', async () => {
+    const user = userEvent.setup();
+    await renderPage({
+      transactions: [
+        ...seed.transactions,
+        tx({ id: 3, postedOn: '2026-11-12', description: 'BOOKSTORE', merchant: 'bookstore', amountCents: -6500 }),
+        tx({ id: 4, postedOn: '2026-09-01', description: 'TRADER JOES', merchant: 'trader joes', amountCents: -6418 }),
+        tx({ id: 5, postedOn: '2026-08-01', description: 'FAR AWAY', merchant: 'far away', amountCents: -9000 }),
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.type(screen.getByLabelText('Search transactions'), '64.18');
+    await waitFor(() => expect(within(list()).getAllByRole('row')).toHaveLength(3));
+    const names = within(list()).getAllByRole('row').map((r) => r.textContent ?? '');
+    expect(names[0]).toMatch(/Whole Foods/);
+    expect(names[1]).toMatch(/Trader Joes/);
+    expect(names[2]).toMatch(/Bookstore/);
+  });
+
   it('selects all with the header checkbox and offers bulk review', async () => {
     const user = userEvent.setup();
     await renderPage();

@@ -49,11 +49,12 @@ const MIGRATIONS: &[(i64, &str)] = &[
         19,
         include_str!("../../migrations/0019_credits_follow_charges.sql"),
     ),
+    (20, include_str!("../../migrations/0020_counts_on.sql")),
 ];
 
 /// Migration 16 rewrites how every category is tracked, 17 and 18 change the recurrings table, and with 19 credits
 /// move to their charges' categories: the database is copied beside itself first.
-const BACKUP_BEFORE: i64 = 19;
+const BACKUP_BEFORE: i64 = 20;
 
 /// Open (or create) the database at `path` and bring it up to the latest schema.
 pub fn open_db(path: &Path) -> Result<Connection> {
@@ -71,8 +72,10 @@ pub fn open_db(path: &Path) -> Result<Connection> {
             "every-few-years"
         } else if current < 18 {
             "bill-credits"
-        } else {
+        } else if current < 19 {
             "credits-follow-charges"
+        } else {
+            "counts-on"
         };
         backup_before(&conn, label, &stamp)?;
     }
@@ -87,8 +90,8 @@ pub fn open_db(path: &Path) -> Result<Connection> {
     crate::recurrings::seed_if_needed(&conn)?;
     // Charges an earlier version's rules skipped join their bills now.
     crate::recurrings::link_unlinked(&conn)?;
-    // Credits that pay a charge back count in its category.
-    crate::credits::follow_charges(&conn)?;
+    // Credits that pay a charge back count in its category; bills paid around a month's end count in their month.
+    crate::upkeep::after_change(&conn)?;
     Ok(conn)
 }
 

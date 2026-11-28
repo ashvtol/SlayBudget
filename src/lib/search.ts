@@ -12,6 +12,76 @@ export interface ParsedQuery {
   to: string | null;
   incomeOnly: boolean;
   expenseOnly: boolean;
+  /** A bare amount ("42.50"): exact matches first, then close ones. */
+  amount?: AmountQuery | null;
+  /** The words with the amount left in, for when no amount matches ("sr 520"). */
+  textWithAmount?: string;
+}
+
+/** Mirrors `search::amount::AmountQuery`. */
+export interface AmountQuery {
+  target: number;
+  exactLo: number;
+  exactHi: number;
+  nearLo: number;
+  nearHi: number;
+}
+
+/** Mirrors `search::amount::parse_amount`: "42.50", "$42", "1,675"; exact to the cent (or a whole dollar's cents), close
+ *  within 10% of it (at least $1) either side. */
+export function parseAmount(word: string): AmountQuery | null {
+  let s = word.trim();
+  if (s.startsWith('-')) s = s.slice(1);
+  if (s.startsWith('$')) s = s.slice(1);
+  if (s.startsWith('-')) s = s.slice(1);
+  const [whole, frac, extra] = s.split('.');
+  if (extra !== undefined || !whole) return null;
+  if (whole.includes(',')) {
+    const groups = whole.split(',');
+    if (groups[0].length < 1 || groups[0].length > 3 || groups.slice(1).some((g) => g.length !== 3)) return null;
+  }
+  const digits = whole.replace(/,/g, '');
+  if (!/^\d+$/.test(digits)) return null;
+  let cents = 0;
+  if (frac !== undefined) {
+    if (!/^\d{1,2}$/.test(frac)) return null;
+    cents = frac.length === 1 ? Number(frac) * 10 : Number(frac);
+  }
+  const target = Number(digits) * 100 + cents;
+  if (!target) return null;
+  const [exactLo, exactHi] = frac === undefined ? [target, target + 99] : [target, target];
+  const band = Math.max(Math.trunc(target / 10), 100);
+  return { target, exactLo, exactHi, nearLo: Math.max(exactLo - band, 0), nearHi: exactHi + band };
+}
+
+/** The first word that reads as an amount, and the other words. */
+export function splitAmount(text: string): [AmountQuery | null, string] {
+  let amount: AmountQuery | null = null;
+  const rest: string[] = [];
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    const a: AmountQuery | null = amount ? null : parseAmount(w);
+    if (a) amount = a;
+    else rest.push(w);
+  }
+  return [amount, rest.join(' ')];
+}
+
+/** How a row matches an amount: 0 exact, else how far outside the exact range; null when not close. Matches money in
+ *  and out, and a foreign row's own amount as well as the converted one. */
+export function amountOff(t: Transaction, a: AmountQuery): number | null {
+  const values = [Math.abs(t.amountCents), ...(t.originalAmountCents != null ? [Math.abs(t.originalAmountCents)] : [])];
+  const near = values.filter((v) => v >= a.nearLo && v <= a.nearHi);
+  if (!near.length) return null;
+  return Math.min(...near.map((v) => Math.max(a.exactLo - v, v - a.exactHi, 0)));
+}
+
+/** Exact matches first (newest first), then the closest (then newest). */
+export function byAmount(a: AmountQuery) {
+  return (x: Transaction, y: Transaction) => {
+    const ox = amountOff(x, a) ?? Infinity;
+    const oy = amountOff(y, a) ?? Infinity;
+    return Number(ox > 0) - Number(oy > 0) || ox - oy || y.postedOn.localeCompare(x.postedOn) || y.id - x.id;
+  };
 }
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -101,12 +171,23 @@ export function parseQuery(input: string, today: string): ParsedQuery {
     leftover.push(t);
     i += 1;
   }
-  q.text = leftover.join(' ');
+  const words = leftover.join(' ');
+  const [amount, rest] = splitAmount(words);
+  q.amount = amount;
+  q.text = rest;
+  q.textWithAmount = words;
   return q;
 }
 
-/** Run a parsed query over an in-memory transaction list, newest first. */
+/** Run a parsed query over an in-memory transaction list, newest first; with an amount, exact first then the closest.
+ *  A number that matches no amount is searched as a word ("sr 520"). */
 export function runSearch(txs: Transaction[], q: ParsedQuery, limit: number): Transaction[] {
+  const found = searchOnce(txs, q, limit);
+  if (!found.length && q.amount) return searchOnce(txs, { ...q, amount: null, text: q.textWithAmount ?? q.text }, limit);
+  return found;
+}
+
+function searchOnce(txs: Transaction[], q: ParsedQuery, limit: number): Transaction[] {
   const terms = q.text.split(/\s+/).map((w) => w.replace(/[^a-z0-9]/gi, '').toLowerCase()).filter(Boolean);
   const matches = txs.filter((t) => {
     if (q.minAbsCents != null && Math.abs(t.amountCents) < q.minAbsCents) return false;
@@ -120,8 +201,9 @@ export function runSearch(txs: Transaction[], q: ParsedQuery, limit: number): Tr
       const hay = `${t.description} ${t.merchant} ${t.notes ?? ''}`.toLowerCase();
       if (!terms.every((term) => hay.includes(term))) return false;
     }
+    if (q.amount && amountOff(t, q.amount) == null) return false;
     return true;
   });
-  matches.sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id);
+  matches.sort(q.amount ? byAmount(q.amount) : (a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id);
   return matches.slice(0, limit);
 }

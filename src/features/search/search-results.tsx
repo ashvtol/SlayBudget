@@ -1,4 +1,5 @@
-import { formatSignedMoney, relativeDayLabel } from '@/lib/format';
+import { formatMoney, formatSignedMoney, relativeDayLabel } from '@/lib/format';
+import { amountOff, splitAmount } from '@/lib/search';
 import { CategoryPill } from '@/components/category-pill';
 import type { Category, Transaction } from '@/lib/types';
 
@@ -15,10 +16,21 @@ export function SearchResults({ results, categoriesById, query, onPick }: {
   if (results.length === 0) {
     return <p className="px-4 py-6 text-sm" style={{ color: 'var(--muted)' }}>No matches.</p>;
   }
+  // Searching an amount: exact matches come first, then the close ones under a heading. (When the number matched no
+  // amount, it was searched as a word, and there's no heading.)
+  const amount = splitAmount(query.trim())[0];
+  const offs = amount ? results.map((t) => amountOff(t, amount)) : [];
+  const byAmount = amount != null && offs.every((o) => o != null);
+  const firstClose = byAmount ? offs.findIndex((o) => (o ?? 0) > 0) : -1;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
-      {results.map((t) => (
+      {results.map((t, i) => (
         <li key={t.id}>
+          {i === firstClose && amount && (
+            <div className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--muted)', borderTop: '1px solid var(--line)' }}>
+              Close to {formatMoney(amount.target, results[i].currency)}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => onPick?.(t)}

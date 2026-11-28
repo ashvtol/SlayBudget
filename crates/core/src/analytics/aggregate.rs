@@ -107,6 +107,10 @@ pub(crate) const INCOME_SUM: &str =
 pub(crate) const SPEND_SUM: &str =
     "COALESCE(SUM(CASE WHEN type = 'regular' THEN -display_cents(amount_cents, currency, posted_on) ELSE 0 END), 0)";
 
+/// The day a row counts on in totals: a bill paid around a month's end counts on the due date it pays
+/// (`counts_on`), everything else on its own date.
+pub(crate) const COUNTS_ON: &str = "COALESCE(counts_on, posted_on)";
+
 pub(crate) const NOT_EXCLUDED: &str =
     "(category_id IS NULL OR category_id NOT IN (SELECT id FROM categories WHERE excluded = 1))";
 
@@ -117,11 +121,11 @@ fn range_clause(profile_id: Option<ProfileId>, range: DateRange, args: &mut Vec<
         args.push(Value::from(p));
     }
     if let Some(from) = range.from {
-        clauses.push("posted_on >= ?".to_string());
+        clauses.push(format!("{COUNTS_ON} >= ?"));
         args.push(Value::from(from.to_string()));
     }
     if let Some(to) = range.to {
-        clauses.push("posted_on <= ?".to_string());
+        clauses.push(format!("{COUNTS_ON} <= ?"));
         args.push(Value::from(to.to_string()));
     }
     if clauses.is_empty() {
@@ -140,7 +144,7 @@ pub fn monthly_totals(
     let mut args: Vec<Value> = Vec::new();
     let where_extra = range_clause(profile_id, range, &mut args);
     let sql = format!(
-        "SELECT substr(posted_on, 1, 7) AS ym,
+        "SELECT substr({COUNTS_ON}, 1, 7) AS ym,
                 {INCOME_SUM} AS income,
                 {SPEND_SUM} AS expense
          FROM transactions

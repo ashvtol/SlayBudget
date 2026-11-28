@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuery, runSearch } from './search';
+import { parseQuery, runSearch, parseAmount, splitAmount } from './search';
 import type { Transaction } from './types';
 
 const TODAY = '2026-11-17';
@@ -46,3 +46,51 @@ describe('runSearch by type', () => {
   });
 });
 
+
+describe('amounts', () => {
+  it('reads amounts like the core: exact, close within 10% (at least $1), whole dollars any cents', () => {
+    expect(parseAmount('42.50')).toEqual({ target: 4250, exactLo: 4250, exactHi: 4250, nearLo: 3825, nearHi: 4675 });
+    expect(parseAmount('$42.5')).toEqual(parseAmount('42.50'));
+    expect(parseAmount('-42.50')).toEqual(parseAmount('42.50'));
+    expect(parseAmount('42')).toEqual({ target: 4200, exactLo: 4200, exactHi: 4299, nearLo: 3780, nearHi: 4719 });
+    expect(parseAmount('1,675')).toEqual({ target: 167500, exactLo: 167500, exactHi: 167599, nearLo: 150750, nearHi: 184349 });
+    expect(parseAmount('5')).toEqual({ target: 500, exactLo: 500, exactHi: 599, nearLo: 400, nearHi: 699 });
+    expect(parseAmount('0.99')).toEqual({ target: 99, exactLo: 99, exactHi: 99, nearLo: 0, nearHi: 199 });
+    for (const not of ['', 'abc', '12a', '4.5.6', '42.505', '1,67', '1,6750', ',675', '$', '0', '0.00', '-', '$-', '1.', '.5']) {
+      expect(parseAmount(not), not).toBeNull();
+    }
+    expect(splitAmount('venmo 40 sam')).toEqual([parseAmount('40'), 'venmo sam']);
+    expect(splitAmount('12 and 30')).toEqual([parseAmount('12'), 'and 30']);
+  });
+
+  const at = (id: number, postedOn: string, description: string, cents: number) =>
+    tx({ id, postedOn, description, merchant: description.toLowerCase(), amountCents: cents });
+  const rows = [
+    at(1, '2026-11-01', 'COFFEE ROASTERS', -4250),
+    at(2, '2026-10-01', 'BOOKSTORE', -4300),
+    at(3, '2026-09-01', 'PHARMACY', -4000),
+    at(4, '2026-08-01', 'RESTAURANT', -4600),
+    at(5, '2026-07-01', 'REFUND FROM STORE', 4250),
+    at(6, '2026-06-01', 'GROCERIES', -5000),
+    at(7, '2026-05-01', 'TAXI', -3700),
+    at(8, '2026-04-01', 'SR 520 TOLL', -425),
+  ];
+  const find = (query: string) => runSearch(rows, parseQuery(query, '2026-11-28'), 100).map((t) => t.id);
+
+  it('finds exact amounts first, then the closest; money in too', () => {
+    expect(find('42.50')).toEqual([1, 5, 2, 3, 4]);
+    expect(find('$42.50')).toEqual(find('42.50'));
+  });
+  it('with words, dates and over/under', () => {
+    expect(find('coffee 42')).toEqual([1]);
+    expect(find('42.50 this month')).toEqual([1]);
+    expect(find('42.50 over 43')).toEqual([2, 4]);
+  });
+  it('a number that matches no amount is a word', () => {
+    expect(find('sr 520')).toEqual([8]);
+  });
+  it('a foreign row matches its own amount as well', () => {
+    const euro = { ...at(9, '2026-11-02', 'CAFE PARIS', -4400), originalAmountCents: -4000, originalCurrency: 'EUR' };
+    expect(runSearch([euro], parseQuery('40', '2026-11-28'), 10).map((t) => t.id)).toEqual([9]);
+  });
+});

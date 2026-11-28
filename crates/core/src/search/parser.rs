@@ -6,6 +6,7 @@
 //!   this/last week|month|year, ytd, year to date → date range
 //!   in january[ 2025], in 2025                    → month or year range
 //!   income / expenses|spending                     → Income rows / money out on regular rows
+//!   42.50, $42, 1,675 (a bare amount)              → exact first, then close (see `amount`)
 //! Everything left over is the full-text query.
 
 use crate::analytics::aggregate::{add_months, sub_months};
@@ -20,6 +21,10 @@ pub struct ParsedQuery {
     pub to: Option<NaiveDate>,
     pub income_only: bool,
     pub expense_only: bool,
+    /// A bare amount ("42.50"): exact matches first, then close ones.
+    pub amount: Option<super::amount::AmountQuery>,
+    /// The words as typed with the amount left in, for when no amount matches (then the number is a word: "sr 520").
+    pub text_with_amount: String,
 }
 
 const MONTHS: [&str; 12] = [
@@ -189,6 +194,10 @@ pub fn parse(input: &str, today: NaiveDate) -> ParsedQuery {
         i += 1;
     }
 
-    q.text = leftover.join(" ");
+    let words = leftover.join(" ");
+    let (amount, rest) = super::amount::split_amount(&words);
+    q.amount = amount;
+    q.text = rest;
+    q.text_with_amount = words;
     q
 }

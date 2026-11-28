@@ -23,6 +23,7 @@ pub mod sources_merge;
 pub mod tags;
 pub mod transactions;
 pub mod undo;
+pub mod upkeep;
 pub mod watch;
 
 pub use error::CoreError;

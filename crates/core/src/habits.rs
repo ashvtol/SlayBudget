@@ -2,7 +2,7 @@
 //! to savings per month; flexible spending per category and month; this month's spending per day; frequent
 //! merchants; bills that went up. The app turns this into stats, a suggested budget and tips.
 
-use crate::analytics::aggregate::{INCOME_SUM, NOT_EXCLUDED, SPEND_SUM};
+use crate::analytics::aggregate::{COUNTS_ON, INCOME_SUM, NOT_EXCLUDED, SPEND_SUM};
 use crate::error::Result;
 use crate::profiles::ProfileId;
 use chrono::{Datelike, Duration, NaiveDate};
@@ -96,7 +96,7 @@ pub fn money_habits(
     let mut args = Vec::new();
     let pc = profile_clause(profile_id, &mut args);
     let first_month: Option<String> = conn.query_row(
-        &format!("SELECT min(substr(posted_on, 1, 7)) FROM transactions WHERE posted_on <= '{today}'{pc}"),
+        &format!("SELECT min(substr({COUNTS_ON}, 1, 7)) FROM transactions WHERE posted_on <= '{today}'{pc}"),
         rusqlite::params_from_iter(args.clone()),
         |r| r.get(0),
     )?;
@@ -107,7 +107,7 @@ pub fn money_habits(
         let totals = query_map(
             conn,
             &format!(
-                "SELECT substr(posted_on, 1, 7), {INCOME_SUM}, {SPEND_SUM} FROM transactions
+                "SELECT substr({COUNTS_ON}, 1, 7), {INCOME_SUM}, {SPEND_SUM} FROM transactions
                  WHERE parent_id IS NULL AND {NOT_EXCLUDED} AND posted_on <= '{today}'{pc} GROUP BY 1"
             ),
             &args,
@@ -116,7 +116,7 @@ pub fn money_habits(
         let needs = query_map(
             conn,
             &format!(
-                "SELECT substr(posted_on, 1, 7), COALESCE(SUM(-display_cents(amount_cents, currency, posted_on)), 0)
+                "SELECT substr({COUNTS_ON}, 1, 7), COALESCE(SUM(-display_cents(amount_cents, currency, posted_on)), 0)
                  FROM transactions t
                  WHERE type = 'regular' AND {NOT_EXCLUDED} AND {LEAF} AND posted_on <= '{today}'{pc}
                    AND (category_id IN (SELECT id FROM categories WHERE essential = 1) OR {ON_BILL})

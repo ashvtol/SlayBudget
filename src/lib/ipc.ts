@@ -69,7 +69,7 @@ import {
   monthlyTotals,
   resolveRange,
 } from './analytics';
-import { parseQuery, runSearch } from './search';
+import { amountOff, byAmount, parseQuery, runSearch, splitAmount, type AmountQuery } from './search';
 import { cleanMerchant } from './merchant';
 import { normalizedName } from './category-names';
 import { budgetsForMonth } from './budget-plan';
@@ -335,7 +335,8 @@ const DEFAULT_CATEGORIES: Category[] = [
   { id: 20, groupId: 2, name: 'Fuel', emoji: '⛽', color: null, budgetCents: 15000, excluded: false, kind: 'expense', sortOrder: 1, archived: false },
 ];
 
-function matches(t: Transaction, f: TransactionFilter): boolean {
+/** Mirrors `TransactionFilter::where_clause`; `wordsOnly` reads a number in the search as a word ("sr 520"). */
+function matches(t: Transaction, f: TransactionFilter, wordsOnly = false): boolean {
   if (f.profileId != null && t.profileId !== f.profileId) return false;
   if (f.from && t.postedOn < f.from) return false;
   if (f.to && t.postedOn > f.to) return false;
@@ -348,12 +349,21 @@ function matches(t: Transaction, f: TransactionFilter): boolean {
   if (f.tagIds?.length && !(t.tagIds ?? []).some((id) => f.tagIds!.includes(id))) return false;
   if (f.recurringIds?.length && (t.recurringId == null || !f.recurringIds.includes(t.recurringId))) return false;
   if (f.merchants?.length && !f.merchants.some((m) => m.trim().toLowerCase() === t.merchant.toLowerCase())) return false;
-  if (f.text) {
-    const q = f.text.toLowerCase();
+  if (f.text?.trim()) {
+    const [amount, words] = wordsOnly ? [null, f.text.trim()] : splitAmount(f.text.trim());
+    if (amount && amountOff(t, amount) == null) return false;
+    const q = words.toLowerCase();
     const hay = `${t.description} ${t.merchant} ${t.notes ?? ''}`.toLowerCase();
-    if (!hay.includes(q)) return false;
+    if (q && !hay.includes(q)) return false;
   }
   return true;
+}
+
+/** Mirrors `TransactionFilter::resolved`: the amount in the search, or null when it's read as words (it matches no
+ *  amount, or there's none). */
+function searchAmount(rows: Transaction[], f: TransactionFilter): AmountQuery | null {
+  const amount = f.text?.trim() ? splitAmount(f.text.trim())[0] : null;
+  return amount && rows.some((t) => matches(t, f)) ? amount : null;
 }
 
 function newestFirst(a: Transaction, b: Transaction): number {
@@ -448,12 +458,30 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     for (const g of plan.groups) g.amountCents = s.budget(g.amountCents);
     settings.set('budget_currency', s.display.currency);
   };
+  /** Mirrors `recurrings::counts_on_for`: a monthly bill's charge within 7 days of a due date in another month counts on
+   *  that due date (rent due on the 1st, paid Oct 31: Nov 1). */
+  const countsOnOf = (t: Transaction): string | null => {
+    const bill = t.recurringId == null ? undefined : saved.find((b) => b.id === t.recurringId);
+    if (!bill || bill.frequency !== 'monthly' || bill.dayOfMonth == null) return null;
+    const day = bill.dayOfMonth;
+    const [y, m] = t.postedOn.split('-').map(Number);
+    const toDay = (d: Date) => d.toISOString().slice(0, 10);
+    const dues = [-1, 0, 1].map((k) => {
+      const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+      return toDay(new Date(Date.UTC(y, m - 1 + k, Math.min(day, last))));
+    });
+    const apart = (d: string) => Math.abs(Date.parse(`${d}T00:00:00Z`) - Date.parse(`${t.postedOn}T00:00:00Z`)) / 86_400_000;
+    const due = [...dues].sort((a, b) => apart(a) - apart(b) || a.localeCompare(b))[0];
+    return due.slice(0, 7) !== t.postedOn.slice(0, 7) && apart(due) <= 7 ? due : null;
+  };
+  const counted = (t: Transaction): Transaction => ({ ...t, countsOn: countsOnOf(t) });
+
   const countedRows = (profileId: number | null) => {
     const excluded = new Set(categories.filter((c) => c.excluded).map((c) => c.id));
     const s = shown();
     return transactions
       .filter((t) => (profileId == null || t.profileId === profileId) && t.txType !== 'transfer' && (t.categoryId == null || !excluded.has(t.categoryId)))
-      .map((t) => show(t, s));
+      .map((t) => show(counted(t), s));
   };
 
   /** Most recent rate on or before `on`; falls back to the inverse pair. */
@@ -1135,14 +1163,17 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     },
 
     async listTransactions(filter) {
-      let rows = transactions.filter((t) => matches(t, filter)).sort(newestFirst);
+      // Searching an amount: exact first, then the closest; a number matching no amount is a word.
+      const amount = searchAmount(transactions, filter);
+      let rows = transactions.filter((t) => matches(t, filter, !amount)).sort(amount ? byAmount(amount) : newestFirst);
       const offset = filter.offset ?? 0;
       if (filter.limit != null) rows = rows.slice(offset, offset + filter.limit);
       else if (offset) rows = rows.slice(offset);
-      return rows.map((t) => ({ ...t }));
+      return rows.map(counted);
     },
     async countTransactions(filter) {
-      return transactions.filter((t) => matches(t, filter)).length;
+      const amount = searchAmount(transactions, filter);
+      return transactions.filter((t) => matches(t, filter, !amount)).length;
     },
     async updateTransaction(id, patch) {
       const t = transactions.find((x) => x.id === id);
@@ -1201,7 +1232,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     },
     async analyticsBudgets(profileId, today) {
       const s = shown();
-      const rows = transactions.filter((t) => profileId == null || t.profileId === profileId).map((t) => show(t, s));
+      const rows = transactions.filter((t) => profileId == null || t.profileId === profileId).map((t) => show(counted(t), s));
       const month = budgetsForMonth(plan, categories, today.slice(0, 7));
       const meta: CategoryMeta[] = month.categories.map((c) => ({ id: c.id, budgetCents: c.budgetCents == null ? null : s.budget(c.budgetCents), excluded: c.excluded }));
       return budgetStatus(rows, meta, today, children);

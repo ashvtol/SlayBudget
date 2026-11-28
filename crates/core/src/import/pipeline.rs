@@ -290,8 +290,8 @@ pub fn import_rows(
         transfers::apply_pairs(conn, &pairs)?;
         refunds::rematch(conn, Some(profile_id))?;
         crate::recurrings::after_import(conn)?;
-        // A credit that pays back a charge counts in the charge's category.
-        crate::credits::follow_charges(conn)?;
+        // Credits count in their charge's category; bills paid around a month's end count in their month.
+        crate::upkeep::after_change(conn)?;
         flags = crate::duplicates::detect(conn, import_id, &new_ids, &accounted_ids)?;
     }
     Ok(ImportReport {

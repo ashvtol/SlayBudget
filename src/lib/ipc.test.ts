@@ -678,3 +678,62 @@ describe('a bill charged off its usual day', () => {
     expect(await ipc.draftRecurring(2)).toMatchObject({ matchKind: 'merchant', pattern: 'shell oil' });
   });
 });
+
+describe('memory IPC: a bill paid around a month’s end counts in the month it is for', () => {
+  const rent = (id: number, postedOn: string) =>
+    tx({ id, postedOn, description: 'RENT LLC ACH', merchant: 'rent llc ach', amountCents: -167500 });
+  const rule = { name: 'Rent', categoryId: null, matchKind: 'contains' as const, pattern: 'rent llc', minCents: 160000, maxCents: 175000, frequency: 'monthly' as const, dayOfMonth: 1 };
+
+  it('sets countsOn like the core, and the monthly totals follow', async () => {
+    const ipc = createMemoryIpc({ transactions: [rent(1, '2026-08-01'), rent(2, '2026-08-31'), rent(3, '2026-10-02'), rent(4, '2026-10-31'), rent(5, '2026-12-31')] });
+    for (const r of await ipc.listRecurring(null)) if (r.saved) await ipc.deleteRecurring(r.saved.id);
+    await ipc.createRecurring(rule);
+    const rows = await ipc.listTransactions({});
+    const by = (id: number) => rows.find((t) => t.id === id)?.countsOn ?? null;
+    expect([by(1), by(2), by(3), by(4), by(5)]).toEqual([null, '2026-09-01', null, '2026-11-01', '2027-01-01']);
+    expect(rows.find((t) => t.id === 4)?.postedOn).toBe('2026-10-31');
+    const months = await ipc.analyticsMonthly(null, 'all', '2027-01-15');
+    expect(months.map((m) => m.month)).toEqual(['2026-08', '2026-09', '2026-10', '2026-11', '2027-01']);
+  });
+
+  it('a bill with no due day changes nothing', async () => {
+    const ipc = createMemoryIpc({ transactions: [rent(1, '2026-09-30'), rent(2, '2026-10-31'), rent(3, '2026-11-30')] });
+    for (const r of await ipc.listRecurring(null)) if (r.saved) await ipc.deleteRecurring(r.saved.id);
+    await ipc.createRecurring({ ...rule, dayOfMonth: null });
+    expect((await ipc.listTransactions({})).every((t) => (t.countsOn ?? null) === null)).toBe(true);
+  });
+});
+
+describe('memory IPC: the Transactions search field and amounts', () => {
+  const at = (id: number, postedOn: string, description: string, cents: number) =>
+    tx({ id, postedOn, description, merchant: description.toLowerCase(), amountCents: cents });
+  const ipc = () =>
+    createMemoryIpc({
+      transactions: [
+        at(1, '2026-11-01', 'VENMO *SAM', -4250),
+        at(2, '2026-10-01', 'BOOKSTORE', -4300),
+        at(3, '2026-09-01', 'VENMO *SAM', -4000),
+        at(4, '2026-08-01', 'GROCERIES', -5000),
+        at(5, '2026-07-01', 'REFUND', 4250),
+        at(6, '2026-06-01', 'SR 520 TOLL', -425),
+      ],
+    });
+
+  it('filters to exact and close amounts, exact first, and counts the same', async () => {
+    const m = ipc();
+    expect((await m.listTransactions({ text: '42.50' })).map((t) => t.id)).toEqual([1, 5, 2, 3]);
+    expect(await m.countTransactions({ text: '42.50' })).toBe(4);
+  });
+  it('combines words with an amount, and reads a number that matches no amount as words', async () => {
+    const m = ipc();
+    expect((await m.listTransactions({ text: 'venmo 40' })).map((t) => t.id)).toEqual([3, 1]);
+    expect((await m.listTransactions({ text: 'sr 520' })).map((t) => t.id)).toEqual([6]);
+    expect(await m.countTransactions({ text: 'sr 520' })).toBe(1);
+  });
+  it('pages through amount results in order', async () => {
+    const m = ipc();
+    const first = await m.listTransactions({ text: '42.50', limit: 2, offset: 0 });
+    const second = await m.listTransactions({ text: '42.50', limit: 2, offset: 2 });
+    expect([...first, ...second].map((t) => t.id)).toEqual([1, 5, 2, 3]);
+  });
+});

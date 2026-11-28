@@ -1,6 +1,6 @@
 //! Cash flow over a window with a comparison to the preceding window of equal length.
 
-use crate::analytics::aggregate::{DateRange, INCOME_SUM, NOT_EXCLUDED, SPEND_SUM};
+use crate::analytics::aggregate::{DateRange, COUNTS_ON, INCOME_SUM, NOT_EXCLUDED, SPEND_SUM};
 use crate::error::Result;
 use crate::profiles::ProfileId;
 use chrono::{Duration, NaiveDate};
@@ -33,8 +33,8 @@ fn flow_between(
     let mut clauses = vec![
         "parent_id IS NULL".to_string(),
         NOT_EXCLUDED.to_string(),
-        "posted_on >= ?".to_string(),
-        "posted_on <= ?".to_string(),
+        format!("{COUNTS_ON} >= ?"),
+        format!("{COUNTS_ON} <= ?"),
     ];
     let mut args: Vec<Value> = vec![Value::from(from.to_string()), Value::from(to.to_string())];
     if let Some(p) = profile_id {

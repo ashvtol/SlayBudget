@@ -59,9 +59,12 @@ export function resolveRange(range: TimeRange, today: string): DateRange {
   }
 }
 
+/** The day a row counts on in totals: a bill paid around a month's end counts on the due date it pays. */
+export const countsOn = (t: Transaction): string => t.countsOn ?? t.postedOn;
+
 function inRange(t: Transaction, r: DateRange): boolean {
-  if (r.from && t.postedOn < r.from) return false;
-  if (r.to && t.postedOn > r.to) return false;
+  if (r.from && countsOn(t) < r.from) return false;
+  if (r.to && countsOn(t) > r.to) return false;
   return true;
 }
 
@@ -80,7 +83,7 @@ export function monthlyTotals(txs: Transaction[], range: DateRange): MonthlyTota
   const byMonth = new Map<string, { income: number; expense: number }>();
   for (const t of txs) {
     if (!inRange(t, range)) continue;
-    const m = t.postedOn.slice(0, 7);
+    const m = countsOn(t).slice(0, 7);
     const acc = byMonth.get(m) ?? { income: 0, expense: 0 };
     acc.income += incomeOf(t);
     acc.expense += spendOf(t);
@@ -146,7 +149,7 @@ function flowBetween(txs: Transaction[], from: string, to: string) {
   let income = 0;
   let expense = 0;
   for (const t of txs) {
-    if (t.postedOn < from || t.postedOn > to) continue;
+    if (countsOn(t) < from || countsOn(t) > to) continue;
     income += incomeOf(t);
     expense += spendOf(t);
   }

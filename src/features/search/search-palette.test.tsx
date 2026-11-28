@@ -59,4 +59,34 @@ describe('SearchPalette', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(useSearchStore.getState().open).toBe(false));
   });
+
+  it('searching an amount shows exact matches first, then the ones close to it under a heading', async () => {
+    const user = userEvent.setup();
+    const row = (id: number, postedOn: string, description: string, amountCents: number): Transaction => ({
+      id, profileId: 1, sourceId: 1, postedOn, description, merchant: description.toLowerCase(), amountCents, currency: 'USD',
+      categoryId: null, categoryLocked: false, reviewed: true, notes: null, refundOf: null,
+    });
+    setIpc(createMemoryIpc({ sources, transactions: [row(1, '2026-11-01', 'COFFEE ROASTERS', -4250), row(2, '2026-10-01', 'BOOKSTORE', -4300), row(3, '2026-09-01', 'GROCERIES', -9000)] }));
+    useProfileStore.setState({ activeProfileId: null });
+    useSearchStore.setState({ open: true, query: '', results: [], loading: false });
+    render(<SearchPalette />);
+    await user.type(screen.getByLabelText('Search query'), '42.50');
+    await waitFor(() => expect(screen.getByText('BOOKSTORE')).toBeInTheDocument());
+    const text = (el: HTMLElement) => el.textContent ?? '';
+    const order = screen.getAllByText(/COFFEE ROASTERS|Close to \$42\.50|BOOKSTORE/).map(text);
+    expect(order).toEqual(['COFFEE ROASTERS', 'Close to $42.50', 'BOOKSTORE']);
+    expect(screen.queryByText('GROCERIES')).not.toBeInTheDocument();
+  });
+
+  it('a number that matches no amount is searched as words, with no heading', async () => {
+    const user = userEvent.setup();
+    const toll: Transaction = { ...transactions[0], id: 9, description: 'SR 520 TOLL', merchant: 'sr 520 toll', amountCents: -425 };
+    setIpc(createMemoryIpc({ sources, transactions: [toll] }));
+    useProfileStore.setState({ activeProfileId: null });
+    useSearchStore.setState({ open: true, query: '', results: [], loading: false });
+    render(<SearchPalette />);
+    await user.type(screen.getByLabelText('Search query'), 'sr 520');
+    await waitFor(() => expect(screen.getByText('SR 520 TOLL')).toBeInTheDocument());
+    expect(screen.queryByText(/^Close to/)).toBeNull();
+  });
 });

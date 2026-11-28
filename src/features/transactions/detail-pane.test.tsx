@@ -196,6 +196,28 @@ describe('DetailPane', () => {
   });
 });
 
+describe('DetailPane month a bill counts in', () => {
+  async function renderOne(over: Partial<Transaction>) {
+    setIpc(createMemoryIpc({ sources, transactions: [tx({ id: 7, postedOn: '2026-10-31', description: 'RENT LLC ACH', merchant: 'rent llc ach', amountCents: -167500, ...over })] }));
+    useTransactionsStore.setState({ transactions: [], categoriesById: {}, sourcesById: {}, selected: new Set(), cursor: 0, moveNote: null });
+    await useTransactionsStore.getState().load(null);
+    // The memory IPC works countsOn out from bills; set it on the loaded row as the core would.
+    useTransactionsStore.setState((st) => ({ transactions: st.transactions.map((t) => (t.id === 7 ? { ...t, ...over } : t)) }));
+    render(<DetailPane id={7} onPickCategory={() => {}} />);
+  }
+
+  it('says which month a bill paid around a month’s end counts in, and why', async () => {
+    await renderOne({ countsOn: '2026-11-01' });
+    expect(await screen.findByText('Counts in November: it pays the bill due Nov 1st')).toBeInTheDocument();
+  });
+
+  it('says nothing for a charge in its own month', async () => {
+    await renderOne({});
+    await screen.findByRole('article', { name: 'Transaction detail' });
+    expect(screen.queryByText(/^Counts in /)).toBeNull();
+  });
+});
+
 describe('DetailPane statement section', () => {
   async function renderWith(description: string, statement?: { fileName: string; importedAt: string; fields: [string, string][] }) {
     setIpc(

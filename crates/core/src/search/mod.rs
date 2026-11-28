@@ -2,6 +2,7 @@
 //! lookup. Parses fragments like "groceries over $100 last month" into a
 //! structured query, then runs full-text + range filters.
 
+pub mod amount;
 pub mod parser;
 
 use crate::error::Result;
@@ -20,8 +21,27 @@ fn qualified_cols() -> String {
         .join(", ")
 }
 
-/// Run a parsed query for a profile (or combined). Results newest first.
+/// Run a parsed query for a profile (or combined). Results newest first; with an amount, exact matches first, then the
+/// closest. A number that matches no amount is searched as a word instead ("sr 520").
 pub fn search(
+    conn: &Connection,
+    profile_id: Option<ProfileId>,
+    q: &ParsedQuery,
+    limit: usize,
+) -> Result<Vec<Transaction>> {
+    let rows = search_once(conn, profile_id, q, limit)?;
+    if rows.is_empty() && q.amount.is_some() {
+        let as_words = ParsedQuery {
+            amount: None,
+            text: q.text_with_amount.clone(),
+            ..q.clone()
+        };
+        return search_once(conn, profile_id, &as_words, limit);
+    }
+    Ok(rows)
+}
+
+fn search_once(
     conn: &Connection,
     profile_id: Option<ProfileId>,
     q: &ParsedQuery,
@@ -67,8 +87,16 @@ pub fn search(
         clauses.push("t.type = 'regular' AND t.amount_cents < 0".to_string());
     }
 
+    let mut order = String::new();
+    if let Some(a) = &q.amount {
+        let (condition, near, by, by_args) = a.sql("t");
+        clauses.push(condition);
+        args.extend(near);
+        order = format!("{by}, ");
+        args.extend(by_args);
+    }
     let sql = format!(
-        "SELECT {} FROM transactions t {fts_join} WHERE {} ORDER BY t.posted_on DESC, t.id DESC LIMIT ?",
+        "SELECT {} FROM transactions t {fts_join} WHERE {} ORDER BY {order}t.posted_on DESC, t.id DESC LIMIT ?",
         qualified_cols(),
         clauses.join(" AND ")
     );

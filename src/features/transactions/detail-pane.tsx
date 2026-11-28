@@ -32,6 +32,7 @@ const TYPES: [TxType, string][] = [
 import { useTransactionsStore } from './transactions-store';
 import { Select } from '@/components/select';
 import { Button } from '@/components/button';
+import { ordinalDay } from '@/features/analytics/recurrings-model';
 
 /** Parse a signed dollar string into integer cents. NaN when unparseable. */
 export function dollarsToCents(input: string): number {
@@ -168,6 +169,7 @@ function NotesEditor({ initial, onSave }: { initial: string; onSave: (value: str
 }
 
 const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "Saturday, Nov 21, 2026" */
@@ -357,6 +359,11 @@ export function DetailPane({ id, onPickCategory, onOpen }: { id: number | null; 
             <span>{longDate(tx.postedOn)}</span>
             {!tx.reviewed && <span style={{ color: 'var(--accent)' }}>• <span>To review</span></span>}
           </div>
+          {tx.countsOn && tx.countsOn.slice(0, 7) !== tx.postedOn.slice(0, 7) && (
+            <p className="m-0 mb-2 text-[12px]" style={{ color: 'var(--muted)' }}>
+              Counts in {LONG_MONTHS[Number(tx.countsOn.slice(5, 7)) - 1]}: it pays the bill due {ordinalDay(tx.countsOn)}
+            </p>
+          )}
           <h2 className="m-0 truncate text-[24px] font-semibold">{displayMerchant(tx)}</h2>
         </div>
         <span className="flex shrink-0 flex-col items-end gap-1">

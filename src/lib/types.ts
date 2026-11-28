@@ -145,6 +145,8 @@ export interface Transaction {
   suggestedReason?: string | null;
   /** The other side of a transfer between your own accounts. */
   transferPairId?: number | null;
+  /** A bill's charge paid around a month's end counts on the due date it pays (rent paid Oct 31: Nov 1). */
+  countsOn?: string | null;
 }
 
 export type CategorySource = 'user' | 'rule' | 'learned' | 'model' | 'transfer' | 'bank' | 'credit' | 'keyword';

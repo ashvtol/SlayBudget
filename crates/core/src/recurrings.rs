@@ -321,6 +321,62 @@ fn due_paid(date: NaiveDate, day: u32) -> NaiveDate {
         .unwrap_or(date)
 }
 
+/// How far (in days) a charge can be from the due date it pays and still count in that due date's month.
+pub const COUNTS_ON_DAYS: i64 = 7;
+
+/// The date a monthly bill's charge counts on: the due date it pays, when that's within `COUNTS_ON_DAYS` and in
+/// another month (rent due on the 1st, paid Oct 31, counts on Nov 1); otherwise `None` (its own date).
+pub fn counts_on_for(posted_on: NaiveDate, day: u32) -> Option<NaiveDate> {
+    let due = due_paid(posted_on, day);
+    let other_month = (due.year(), due.month()) != (posted_on.year(), posted_on.month());
+    (other_month && (due - posted_on).num_days().abs() <= COUNTS_ON_DAYS).then_some(due)
+}
+
+/// Set `counts_on` for every charge of a monthly bill with a due day, and clear it everywhere else. Returns how many
+/// changed. Runs with the other upkeep (opening the app, imports, edits).
+pub fn refresh_counts_on(conn: &Connection) -> Result<usize> {
+    let mut stmt = conn.prepare(
+        "SELECT t.id, t.posted_on, r.day_of_month FROM transactions t JOIN recurrings r ON r.id = t.recurring_id
+         WHERE r.frequency = 'monthly' AND r.day_of_month IS NOT NULL",
+    )?;
+    let wanted: Vec<(TransactionId, String)> = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, u32>(2)?,
+            ))
+        })?
+        .filter_map(|row| {
+            let (id, posted, day) = row.ok()?;
+            let posted = NaiveDate::parse_from_str(&posted, "%Y-%m-%d").ok()?;
+            counts_on_for(posted, day).map(|d| (id, d.to_string()))
+        })
+        .collect();
+    crate::db::atomically(conn, |c| {
+        c.execute_batch("CREATE TEMP TABLE IF NOT EXISTS wanted_counts_on (id INTEGER PRIMARY KEY, day TEXT NOT NULL); DELETE FROM wanted_counts_on;")?;
+        for (id, day) in &wanted {
+            c.execute(
+                "INSERT INTO wanted_counts_on (id, day) VALUES (?1, ?2)",
+                params![id, day],
+            )?;
+        }
+        let cleared = c.execute(
+            "UPDATE transactions SET counts_on = NULL
+             WHERE counts_on IS NOT NULL AND id NOT IN (SELECT id FROM wanted_counts_on)",
+            [],
+        )?;
+        let set = c.execute(
+            "UPDATE transactions SET counts_on = (SELECT day FROM wanted_counts_on w WHERE w.id = transactions.id)
+             WHERE id IN (SELECT id FROM wanted_counts_on)
+               AND counts_on IS NOT (SELECT day FROM wanted_counts_on w WHERE w.id = transactions.id)",
+            [],
+        )?;
+        c.execute("DELETE FROM wanted_counts_on", [])?;
+        Ok(cleared + set)
+    })
+}
+
 /// Whether two charges fall in the same billing period, so the bill already has its charge for `date`. A monthly bill
 /// with a due day: they pay the same due date. Otherwise: within half a period of each other.
 fn same_period(date: NaiveDate, other: NaiveDate, frequency: Cadence, day: Option<u32>) -> bool {

@@ -378,3 +378,30 @@ describe('buildRecurrings bills not seen yet this month', () => {
     expect([i.waiting, i.late]).toEqual([true, false]);
   });
 });
+
+describe('buildRecurrings with rent paid around the month’s end', () => {
+  // Due on the 1st: paid Aug 31 (for Sep), Oct 1, Oct 31 (for Nov). Today is Nov 21.
+  const rent = rec('rent', 167500, '2026-10-31', '2026-12-01');
+  const charges = [
+    tx('rent', '2026-08-31', -167500), tx('rent', '2026-10-01', -167500), tx('rent', '2026-10-31', -167500),
+  ];
+  charges[0].countsOn = '2026-09-01';
+  charges[2].countsOn = '2026-11-01';
+  const m = buildRecurrings({ recurring: [rent], transactions: charges, today: TODAY });
+  const item = m.thisMonth.find((i) => i.recurring.merchant === 'rent')!;
+
+  it('is paid this month when the payment is for this month, even made last month', () => {
+    expect([item.paid, item.date]).toEqual([true, '2026-10-31']);
+  });
+
+  it('marks each month by what it was for: September, October and November paid, August not', () => {
+    const state = (month: string) => item.timeline.find((t) => t.month === month)!.state;
+    expect([state('2026-08'), state('2026-09'), state('2026-10'), state('2026-11')]).toEqual(['none', 'paid', 'paid', 'paid']);
+  });
+
+  it('counts one rent a month in the trend, not two then none', () => {
+    const byMonth = Object.fromEntries(m.trend.months.map((x) => [x.month, x.paidCents]));
+    expect([byMonth['2026-09'], byMonth['2026-10'], byMonth['2026-11']]).toEqual([167500, 167500, 167500]);
+    expect(m.summary.paidCents).toBe(167500);
+  });
+});

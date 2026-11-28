@@ -134,3 +134,26 @@ describe('cashFlow over all time', () => {
     expect(cashFlow([], { from: null, to: null }).current.netCents).toBe(0);
   });
 });
+
+describe('a bill paid around a month’s end counts in the month it is for', () => {
+  // Rent due on the 1st: paid Oct 31 for November (countsOn Nov 1), and Dec 1 for December.
+  const rows = [
+    tx({ id: 1, postedOn: '2026-10-01', amountCents: -167500, categoryId: 3 }),
+    tx({ id: 2, postedOn: '2026-10-31', amountCents: -167500, categoryId: 3, countsOn: '2026-11-01' }),
+    tx({ id: 3, postedOn: '2026-12-01', amountCents: -167500, categoryId: 3 }),
+  ];
+  it('in monthly totals', () => {
+    expect(monthlyTotals(rows, { from: null, to: null }).map((m) => [m.month, m.expenseCents])).toEqual([
+      ['2026-10', 167500],
+      ['2026-11', 167500],
+      ['2026-12', 167500],
+    ]);
+  });
+  it('in a date range, for categories and cash flow', () => {
+    const nov = { from: '2026-11-01', to: '2026-11-30' };
+    expect(categoryTotals(rows, nov, new Map()).map((c) => c.totalCents)).toEqual([167500]);
+    expect(cashFlow(rows, nov).current.expenseCents).toBe(167500);
+    const oct = { from: '2026-10-01', to: '2026-10-31' };
+    expect(cashFlow(rows, oct).current.expenseCents).toBe(167500);
+  });
+});

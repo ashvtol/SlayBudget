@@ -142,6 +142,10 @@ pub struct Transaction {
     /// The other side of a transfer between your own accounts.
     #[serde(default)]
     pub transfer_pair_id: Option<TransactionId>,
+    /// A bill's charge paid around a month's end counts on the due date it pays (rent paid Oct 31 counts on Nov 1);
+    /// `None`: its own posted date.
+    #[serde(default)]
+    pub counts_on: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,6 +184,9 @@ pub struct TransactionFilter {
     pub suggested: Option<bool>,
     pub limit: Option<i64>,
     pub offset: i64,
+    /// Search the text as words only, even a number in it (set when no amount matches it: "sr 520").
+    #[serde(skip)]
+    pub words_only: bool,
 }
 
 impl TransactionFilter {
@@ -273,13 +280,50 @@ impl TransactionFilter {
             .map(str::trim)
             .filter(|t| !t.is_empty())
         {
-            clauses.push("(description LIKE ? OR merchant LIKE ? OR notes LIKE ?)".into());
-            let like = format!("%{text}%");
-            args.push(like.clone().into());
-            args.push(like.clone().into());
-            args.push(like.into());
+            // An amount in the search ("42.50", "venmo 40"): close or exact amounts, and the other words.
+            let (amount, words) = match self.amount() {
+                Some(a) => (Some(a), crate::search::amount::split_amount(text).1),
+                None => (None, text.to_string()),
+            };
+            if let Some(a) = amount {
+                let (condition, near, _, _) = a.sql("transactions");
+                clauses.push(condition);
+                args.extend(near);
+            }
+            if !words.is_empty() {
+                clauses.push("(description LIKE ? OR merchant LIKE ? OR notes LIKE ?)".into());
+                let like = format!("%{words}%");
+                args.push(like.clone().into());
+                args.push(like.clone().into());
+                args.push(like.into());
+            }
         }
         (clauses.join(" AND "), args)
+    }
+
+    /// The amount in the search text, unless it's to be read as words.
+    fn amount(&self) -> Option<crate::search::amount::AmountQuery> {
+        if self.words_only {
+            return None;
+        }
+        crate::search::amount::split_amount(self.text.as_deref()?).0
+    }
+
+    /// This filter, with the search's number read as words when it matches no amount ("sr 520").
+    fn resolved(&self, conn: &Connection) -> Result<TransactionFilter> {
+        if self.amount().is_none() {
+            return Ok(self.clone());
+        }
+        let (where_sql, args) = self.where_clause();
+        let any: bool = conn.query_row(
+            &format!("SELECT EXISTS (SELECT 1 FROM transactions WHERE {where_sql})"),
+            params_from_iter(args),
+            |r| r.get(0),
+        )?;
+        Ok(TransactionFilter {
+            words_only: !any,
+            ..self.clone()
+        })
     }
 }
 
@@ -352,9 +396,9 @@ pub fn insert(conn: &Connection, tx: &NewTransaction) -> Result<InsertOutcome> {
 }
 
 /// The column list in `row_to_tx` order, for queries that build their own FROM.
-pub(crate) const SELECT_COLS: &str = "id, profile_id, source_id, posted_on, description, merchant, amount_cents, currency, category_id, category_locked, reviewed, notes, refund_of, parent_id, type, recurring_id, category_source, category_reason, suggested_category_id, suggested_reason, transfer_pair_id";
+pub(crate) const SELECT_COLS: &str = "id, profile_id, source_id, posted_on, description, merchant, amount_cents, currency, category_id, category_locked, reviewed, notes, refund_of, parent_id, type, recurring_id, category_source, category_reason, suggested_category_id, suggested_reason, transfer_pair_id, counts_on";
 
-const SELECT: &str = "SELECT id, profile_id, source_id, posted_on, description, merchant, amount_cents, currency, category_id, category_locked, reviewed, notes, refund_of, parent_id, type, recurring_id, category_source, category_reason, suggested_category_id, suggested_reason, transfer_pair_id FROM transactions";
+const SELECT: &str = "SELECT id, profile_id, source_id, posted_on, description, merchant, amount_cents, currency, category_id, category_locked, reviewed, notes, refund_of, parent_id, type, recurring_id, category_source, category_reason, suggested_category_id, suggested_reason, transfer_pair_id, counts_on FROM transactions";
 
 pub(crate) fn row_to_tx(r: &rusqlite::Row<'_>) -> rusqlite::Result<Transaction> {
     let date: String = r.get(3)?;
@@ -383,6 +427,9 @@ pub(crate) fn row_to_tx(r: &rusqlite::Row<'_>) -> rusqlite::Result<Transaction> 
         suggested_category_id: r.get(18)?,
         suggested_reason: r.get(19)?,
         transfer_pair_id: r.get(20)?,
+        counts_on: r
+            .get::<_, Option<String>>(21)?
+            .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()),
     })
 }
 
@@ -418,10 +465,19 @@ pub(crate) fn fill_tags(conn: &Connection, rows: &mut [Transaction]) -> Result<(
     Ok(())
 }
 
-/// Newest first, then by id descending so same-day rows keep a stable order.
+/// Newest first, then by id descending so same-day rows keep a stable order. Searching an amount puts exact matches
+/// first, then the closest.
 pub fn list(conn: &Connection, filter: &TransactionFilter) -> Result<Vec<Transaction>> {
+    let filter = &filter.resolved(conn)?;
     let (where_sql, mut args) = filter.where_clause();
-    let mut sql = format!("{SELECT} WHERE {where_sql} ORDER BY posted_on DESC, id DESC");
+    // Searching an amount: exact matches first, then the closest.
+    let mut order = String::new();
+    if let Some(a) = filter.amount() {
+        let (_, _, by, by_args) = a.sql("transactions");
+        order = format!("{by}, ");
+        args.extend(by_args);
+    }
+    let mut sql = format!("{SELECT} WHERE {where_sql} ORDER BY {order}posted_on DESC, id DESC");
     if let Some(limit) = filter.limit {
         sql.push_str(" LIMIT ? OFFSET ?");
         args.push(limit.into());
@@ -435,7 +491,7 @@ pub fn list(conn: &Connection, filter: &TransactionFilter) -> Result<Vec<Transac
 }
 
 pub fn count(conn: &Connection, filter: &TransactionFilter) -> Result<i64> {
-    let (where_sql, args) = filter.where_clause();
+    let (where_sql, args) = filter.resolved(conn)?.where_clause();
     Ok(conn.query_row(
         &format!("SELECT count(*) FROM transactions WHERE {where_sql}"),
         params_from_iter(args),

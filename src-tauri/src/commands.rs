@@ -44,11 +44,11 @@ fn recorded<T>(
 ) -> IpcResult<T> {
     let conn = lock(state);
     let mut stack = state.undo.lock().unwrap_or_else(|p| p.into_inner());
-    // Every change ends with credits following their charges (a charge moved to another category takes its credit
-    // along), inside the same step, so Undo takes both back.
+    // Every change ends with the upkeep (credits follow their charges, bills count in the month they're for), inside
+    // the same step, so Undo takes both back.
     let value = stack.record(&conn, &label, |c| {
         let value = f(c)?;
-        slaybudget_core::credits::follow_charges(c)?;
+        slaybudget_core::upkeep::after_change(c)?;
         Ok(value)
     });
     show_undo_menu(state, &stack);
@@ -255,6 +255,8 @@ impl FilterDto {
             suggested: self.suggested,
             limit: self.limit,
             offset: self.offset,
+            // Decided by the core: a number in the search that matches no amount is read as a word.
+            words_only: false,
         })
     }
 }
@@ -286,6 +288,8 @@ pub struct TransactionDto {
     pub suggested_category_id: Option<i64>,
     pub suggested_reason: Option<String>,
     pub transfer_pair_id: Option<i64>,
+    /// The due date a bill's charge counts on when paid around a month's end.
+    pub counts_on: Option<String>,
 }
 
 impl TransactionDto {
@@ -369,6 +373,7 @@ impl From<Transaction> for TransactionDto {
             suggested_category_id: t.suggested_category_id,
             suggested_reason: t.suggested_reason,
             transfer_pair_id: t.transfer_pair_id,
+            counts_on: t.counts_on.map(|d| d.to_string()),
         }
     }
 }

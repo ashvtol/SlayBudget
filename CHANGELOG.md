@@ -5,6 +5,19 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-11-28
+### Added
+- **Search by amount.** Type an amount ("42.50", "$42", "1,675") in search or the Transactions search field: exact
+  matches come first (a whole dollar matches any cents of it), then amounts close to it (within 10%, at least $1),
+  closest first, under "Close to $42.50". Words and an amount work together ("venmo 40"), money in and out both match,
+  and a foreign-currency charge matches on its own amount too. A number that matches no amount is searched as a word,
+  so "sr 520" still finds the toll.
+### Fixed
+- **A bill paid around a month's end counts in the month it's for.** Rent due on the 1st and paid on the 31st counts in
+  the next month, in Recurrings, Cash flow, Categories, budgets and your money habits, so a month no longer shows two
+  rents and the next none. Only bills with a due day, paid within 7 days of it, move; Transactions still show the real
+  date, and the detail says "Counts in November: it pays the bill due Nov 1st". Your database is backed up first.
+
 ## [0.10.5] - 2026-11-27
 ### Added
 - **Choose exactly which transactions a change takes.** Make recurring lists the charges a new bill would claim behind

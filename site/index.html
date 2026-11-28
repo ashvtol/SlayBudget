@@ -174,6 +174,29 @@
       <details><summary>Where is my data stored?</summary><p>In one SQLite file on your Mac. There's no server. Back it up like any other file, or with the one-click backup in Settings.</p></details>
       <details><summary>Is it a Copilot Money, YNAB or Mint alternative?</summary><p>Yes, if you want budgets, categories, bills and insights without a subscription or giving an app your bank login. It's an independent project, not affiliated with any of them.</p></details>
       <details><summary>Which Macs does it run on?</summary><p>Apple silicon and Intel Macs. Windows and Linux builds are published too, but they're untested.</p></details>
+      <details><summary>How do I add a recurring bill?</summary>
+        <p>Bills that repeat are found for you. To add one yourself, press <b>+</b> on Recurrings and search a transaction by name, or open a transaction and choose <b>Make recurring</b>. The rules come filled in from that charge. Below them, the ⓘ next to "Matches N transactions" lists every past charge the bill would claim: untick any that don't belong (or use Select none and pick a few) and they stay out of the bill for good.</p>
+        <img class="faq-shot" src="screenshots/make-recurring.png" alt="New recurring for Petco with its 16 matching charges listed, one unticked" loading="lazy" width="1440" height="900">
+      </details>
+      <details><summary>How do I change a recurring bill's rules?</summary>
+        <p>Select the bill on Recurrings and choose <b>Edit rules</b>. You can change its <b>name</b>, how it matches (the <b>exact name</b> or <b>name contains</b>), <b>other names</b> it goes by on statements, the <b>amount range</b>, how often it comes (weekly up to every 4 years), the <b>day of the month</b> it's due, its <b>category</b>, and the <b>credits that pay it back</b>. Saving re-checks past charges against the new rules. The ••• menu pauses or archives a bill, and <b>Not recurring</b> on a transaction takes that one charge out of its bill.</p>
+        <img class="faq-shot" src="screenshots/edit-rules.png" alt="Edit recurring for Rent: name, exact name or name contains, also matches, amount range, frequency, day of month, category and paid back by" loading="lazy" width="1440" height="900">
+      </details>
+      <details><summary>How do I change a transaction's category, and what happens to the others?</summary>
+        <p>Click the category on any transaction and pick another. The merchant's other transactions follow, history included, and a note says how many moved, with <b>Undo</b> and <b>Only this one</b>. SlayBudget remembers the choice for future imports.</p>
+        <img class="faq-shot" src="screenshots/change-category.png" alt="Jamba Juice moved to Coffee, with a note: Moved 9 other Jamba Juice transactions to Coffee, Undo, Only this one" loading="lazy" width="1440" height="900">
+        <p>Payment apps like Wise, Zelle and PayPal work differently, because each payment can be for something different: nothing moves by itself, and you get three choices. <b>Just this one</b>; <b>All named</b> the same; or <b>Names containing</b> text you type (say "rent llc" or a person's name). The ⓘ lists every match with a checkbox, plus <b>Select all</b> and <b>Select none</b>, and nothing is ticked until you choose. <b>Also file future transactions this way</b> saves it as a rule. Select several transactions and set a category from the toolbar to get the same choices for all their names at once.</p>
+        <img class="faq-shot" src="screenshots/apply-to-others.png" alt="Applying Restaurants to other Wise transfers: Just this one, All named Wise Us Inc, or Names containing sam rivera, with the match listed and Select all, Select none" loading="lazy" width="1440" height="900">
+      </details>
+      <details><summary>A card credits me for a subscription. How do I link the credit?</summary>
+        <p>Usually you don't have to: when credits match a bill's charges, Recurrings asks "Do they pay it back?" and one click links them. To link one yourself, open the credit and choose <b>Pays back a bill</b>, or add the credit's name to the bill's <b>Paid back by</b> rule. Each charge then shows with its credit and what it cost you after it, and the credit counts in the charge's category everywhere, so your spending isn't overstated. A refund from the same store for the same amount, within 90 days, is matched to its purchase automatically.</p>
+        <img class="faq-shot" src="screenshots/paid-back-ask.png" alt="Credits from Amex Walmart+ Credit match 14 Walmart+ charges. Do they pay it back? With the charges and credits listed" loading="lazy" width="1440" height="900">
+        <img class="faq-shot" src="screenshots/pays-back.png" alt="Pays back a bill: picking which bill an Amex Walmart+ Credit pays back" loading="lazy" width="1440" height="900">
+      </details>
+      <details><summary>Can I search by amount?</summary>
+        <p>Yes. Type an amount ("42.50", "$42", "1,675") in search or the Transactions search field: exact matches come first, then everything within 10%, closest first. Add words ("venmo 40") or dates ("42.50 last month") to narrow it.</p>
+        <img class="faq-shot" src="screenshots/search-amount.png" alt="Searching 40: exact matches first, then Close to $40.00" loading="lazy" width="1440" height="900">
+      </details>
       <details><summary>How do updates work?</summary><p>SlayBudget checks GitHub for signed updates, shows what's new since your version, and installs only when you click.</p></details>
     </section>
 

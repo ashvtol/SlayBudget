@@ -405,3 +405,48 @@ describe('buildRecurrings with rent paid around the month’s end', () => {
     expect(m.summary.paidCents).toBe(167500);
   });
 });
+
+describe('buildRecurrings outlook', () => {
+  it('builds the next 30 days and the yearly totals from the active bills, leaving the other numbers as they were', () => {
+    const m = build();
+    const o = m.outlook;
+    const due = o.days.filter((d) => d.bills.length).map((d) => [d.date, d.bills.map((b) => b.key), d.totalCents]);
+    expect(due).toEqual([
+      ['2026-11-28', ['netflix'], 1799],
+      ['2026-12-01', ['rent'], 220000],
+    ]);
+    expect(o.dueCents).toBe(221799);
+    expect(o.yearCents).toBe(220000 * 12 + 1799 * 12 + 1500);
+    expect(o.yearly.get('domain')).toBe(1500);
+    expect(m.summary).toEqual({ leftToPayCents: 1799, paidCents: 220000 });
+  });
+
+  it('leaves out paused bills and counts a fully credited one at $0', () => {
+    const saved = (id: number, status: 'active' | 'paused', merchant: string, cents: number, paidBackBy: string[] | null = null): Recurring => ({
+      ...rec(merchant, cents, '2026-11-05', '2026-12-05'),
+      saved: { id, status, name: merchant, categoryId: null, matchKind: 'merchant', pattern: merchant, minCents: cents - 100, maxCents: cents + 100, frequency: 'monthly', dayOfMonth: 5, createdOn: '2026-01-01', alsoMatches: [], paidBackBy },
+    });
+    const charge = { ...tx('walmart', '2026-11-05', -1428), recurringId: 1 };
+    const credit = tx('platinum walmart', '2026-11-06', 1428);
+    const gym = { ...tx('gym', '2026-11-05', -4000), recurringId: 2 };
+    const m = buildRecurrings({
+      recurring: [saved(1, 'active', 'walmart', 1428, ['platinum walmart']), saved(2, 'paused', 'gym', 4000)],
+      transactions: [charge, credit, gym],
+      today: TODAY,
+    });
+    expect(m.outlook.yearly.get('1')).toBe(0);
+    expect(m.outlook.yearly.has('2')).toBe(false);
+    expect(m.outlook.dueCents).toBe(0);
+  });
+
+  it('a bill not seen yet this month still shows its next charge', () => {
+    const late = rec('hulu', 2763, '2026-10-13', '2026-11-13');
+    const m = buildRecurrings({
+      recurring: [late],
+      transactions: [tx('hulu', '2026-10-13', -2763), tx('groceries', '2026-11-20', -2500)],
+      today: TODAY,
+    });
+    expect(m.thisMonth[0].late).toBe(true);
+    expect(m.outlook.days.filter((d) => d.bills.length).map((d) => d.date)).toEqual(['2026-12-13']);
+  });
+});

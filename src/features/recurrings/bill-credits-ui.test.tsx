@@ -140,6 +140,12 @@ describe('a paid-back bill in the This month list', () => {
     expect(thisMonthRow()).toHaveTextContent('$15.98 back');
   });
 
+  it('16. a bill that comes back in full costs $0 a year', async () => {
+    await seedNovember(1598);
+    await renderRecurrings();
+    expect(thisMonthRow()).toHaveTextContent('$0 a year');
+  });
+
   it('still shows the price going up on the charge itself, whatever came back', async () => {
     await seedNovember(1598);
     await renderRecurrings();

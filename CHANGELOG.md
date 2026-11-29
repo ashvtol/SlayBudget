@@ -5,6 +5,13 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.8] - 2026-11-28
+### Added
+- **Next 30 days on Recurrings.** A bar on each day a bill is due, sized by what it costs and colored green to yellow,
+  amber and red by how heavy the day is, with what's due in the next 30 days and what all your bills cost a month and a
+  year. Bills due the same day stack, one block each. Pick a day to see its bills and open one. Each bill row shows
+  its yearly cost too ("$216 a year"), after any credit, so a bill your card pays back in full costs $0.
+
 ## [0.10.7] - 2026-11-28
 ### Added
 - **Search results say which account each came from.** Beside the date, in muted text ("Sep 1, 2025 · Amex Gold").

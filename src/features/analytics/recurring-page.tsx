@@ -19,8 +19,9 @@ import { PriceCheckBox } from '@/features/recurrings/price-check-box';
 import { InfoButton } from '@/features/transactions/statement-box';
 import { openTarget } from '@/features/notifications/route';
 import { suggestPayback, type PaybackSuggestion } from '@/features/recurrings/bill-credits';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, formatWholeMoney } from '@/lib/format';
 import { useCurrencyStore } from '@/features/currency/currency-store';
+import { RecurringOutlookStrip } from './recurring-outlook-strip';
 import { useAnalyticsStore } from './analytics-store';
 import { RecurringSummary } from './recurring-summary';
 import { buildRecurrings, ordinalDay, type RecurringItem } from './recurrings-model';
@@ -137,6 +138,7 @@ export function RecurringPage() {
             excludedCategoryIds: new Set(Object.values(src.categoriesById).filter((c) => c.excluded).map((c) => c.id)),
           }) : null), [src, today]);
   const [selected, setSelected] = useState<string | null>(null);
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   const [dialog, setDialog] = useState<'new' | 'edit' | 'delete' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -258,6 +260,7 @@ export function RecurringPage() {
                     onDecline={(id) => void act(() => ipc().setRecurringPaidBackBy(id, []))}
                   />
                 )}
+                <RecurringOutlookStrip outlook={model.outlook} currency={displayCurrency} onOpen={setSelected} />
                 <BillList
                   title="This month"
                   items={model.thisMonth}
@@ -267,8 +270,9 @@ export function RecurringPage() {
                   onSelect={setSelected}
                   emptyText="Nothing due this month."
                   note={model.statementsEndOn ? `Your newest statement ends ${ordinalDay(model.statementsEndOn)}. Import newer ones to see what's been paid.` : undefined}
+                  yearly={model.outlook.yearly}
                 />
-                {model.future.length > 0 && <BillList title="In the future" items={model.future} src={src} today={today} selected={current} onSelect={setSelected} />}
+                {model.future.length > 0 && <BillList title="In the future" items={model.future} src={src} today={today} selected={current} onSelect={setSelected} yearly={model.outlook.yearly} />}
                 {model.stale.length > 0 && <BillList title="Not seen lately" items={model.stale} src={src} today={today} selected={current} onSelect={setSelected} stale thisYear={today.slice(0, 4)} />}
                 {model.paused.length > 0 && <BillList title="Paused" items={model.paused} src={src} today={today} selected={current} onSelect={setSelected} />}
                 {src.suggestions.length > 0 && (
@@ -651,6 +655,7 @@ function BillList({
   hideTitle = false,
   today,
   note,
+  yearly,
 }: {
   title: string;
   items: RecurringItem[];
@@ -664,6 +669,8 @@ function BillList({
   hideTitle?: boolean;
   /** A line under the title, such as where the statements end. */
   note?: string;
+  /** What each bill costs a year after credits, by key (This month and In the future). */
+  yearly?: Map<string, number>;
 }) {
   const currency = useCurrencyStore((s) => s.displayCurrency);
   return (
@@ -699,8 +706,12 @@ function BillList({
                 {stale ? `Last ${lastSeen(i.recurring.lastDate, thisYear)}` : ordinalDay(i.date)}
               </span>
               <CategoryIcon emoji={cat?.emoji} color={cat?.color} className="w-4" />
-              <span className="truncate">{i.rules.name}</span>
-              <span className="truncate text-[12px]" style={{ color: 'var(--muted)' }}>{CADENCE_LABEL[i.recurring.cadence]}</span>
+              {/* The name keeps its room; the cadence and yearly cost give way first. */}
+              <span className="max-w-[55%] shrink-0 truncate">{i.rules.name}</span>
+              <span className="min-w-0 truncate text-[12px]" style={{ color: 'var(--muted)' }}>
+                {CADENCE_LABEL[i.recurring.cadence]}
+                {yearly?.has(i.key) && ` · ${formatWholeMoney(yearly.get(i.key) ?? 0, currency)} a year`}
+              </span>
               {!stale && i.late && i.recurring.saved?.status !== 'paused' && (
                 <span
                   className="shrink-0 text-[11px] font-semibold"

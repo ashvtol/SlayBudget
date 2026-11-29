@@ -8,6 +8,13 @@ export function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency }).format(Math.abs(cents) / 100);
 }
 
+/** Whole currency units for totals: "$2,218". */
+export function formatWholeMoney(cents: number, currency: string): string {
+  return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(
+    Math.abs(Math.round(cents / 100)),
+  );
+}
+
 /** Money in gets a leading plus; money out is shown bare. */
 export function formatSignedMoney(cents: number, currency: string): string {
   const base = formatMoney(cents, currency);

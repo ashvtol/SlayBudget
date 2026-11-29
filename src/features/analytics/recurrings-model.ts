@@ -6,6 +6,7 @@ import { cleanMerchant } from '@/lib/merchant';
 import { countsOn } from '@/lib/analytics';
 import { pairAcrossBills } from '@/features/recurrings/bill-credits';
 import { trendFrom, type SpendTrend } from './spend-trend';
+import { buildOutlook, type Outlook, type OutlookBill } from './recurring-outlook';
 
 export type MonthState = 'paid' | 'missed' | 'upcoming' | 'none';
 
@@ -47,6 +48,8 @@ export interface RecurringsModel {
   archived: RecurringItem[];
   /** The newest transaction's day when the statements end before this month began (import newer ones), else null. */
   statementsEndOn: string | null;
+  /** The next 30 days of bills and what they all cost a month and a year, after credits. */
+  outlook: Outlook;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -204,8 +207,28 @@ export function buildRecurrings(input: {
   );
   const trend = trendFrom(paid, today);
 
+  // The outlook: active bills, each at its usual charge less the credit paired with its latest charge. A late bill's
+  // overdue charge is before today, so only its next one is drawn.
+  const outlookBills: OutlookBill[] = allItems.map((i) => {
+    const status = statusOf(i);
+    const latest = i.charges[0];
+    return {
+      key: i.key,
+      name: i.rules.name,
+      cadence: i.recurring.cadence,
+      nextDate: i.recurring.nextDate,
+      dayOfMonth: i.rules.day,
+      chargeCents: i.recurring.typicalAmountCents,
+      creditCents: latest ? (i.credits.get(latest.id)?.amountCents ?? 0) : 0,
+      state: status !== 'active' ? status : stale.includes(i) ? 'stale' : 'active',
+      paidOn: i.paid ? i.date : null,
+    };
+  });
+  const outlook = buildOutlook(outlookBills, today);
+
   return {
     trend,
+    outlook,
     summary: {
       // A bill that comes back in full costs nothing; what came back comes off what you paid.
       leftToPayCents: thisMonth.filter((i) => !i.paid && i.credited !== 'full').reduce((s, i) => s + i.recurring.typicalAmountCents, 0),

@@ -220,6 +220,101 @@ describe('RecurringPage bills not seen yet', () => {
   });
 });
 
+describe('RecurringPage next 30 days', () => {
+  // Rent next Dec 1 ($2,200), Netflix next Nov 28 ($17.99); today Nov 21.
+  it('13. shows the next 30 days with what is due, a month and a year', async () => {
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    expect(strip).toHaveTextContent('$2,218 due · $2,218 a month · $26,616 a year');
+    expect(within(strip).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), / })).toHaveLength(30);
+  });
+
+  it('14. each day says what is due; focusing one lists its bills', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    const dec1 = within(strip).getByRole('button', { name: 'Tue, Dec 1: Rent, $2,200.00' });
+    expect(within(strip).getByRole('button', { name: 'Sat, Nov 21: nothing due' })).toBeInTheDocument();
+    await user.click(dec1);
+    expect(within(strip).getByRole('group', { name: 'Day details' })).toHaveTextContent('Tue, Dec 1 · Rent $2,200.00');
+  });
+
+  it('moving across the days never adds or removes anything: one line changes its text', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    const line = within(strip).getByRole('group', { name: 'Day details' });
+    expect(line).toHaveTextContent('Next: Sat, Nov 28 · Netflix $17.99');
+    await user.hover(within(strip).getByRole('button', { name: 'Sat, Nov 21: nothing due' }));
+    expect(within(strip).getByRole('group', { name: 'Day details' })).toBe(line);
+    expect(line).toHaveTextContent('Sat, Nov 21 · Nothing due');
+    await user.hover(within(strip).getByRole('button', { name: 'Tue, Dec 1: Rent, $2,200.00' }));
+    expect(line).toHaveTextContent('Tue, Dec 1 · Rent $2,200.00');
+    await user.unhover(within(strip).getByRole('button', { name: 'Tue, Dec 1: Rent, $2,200.00' }));
+    expect(line).toHaveTextContent('Next: Sat, Nov 28 · Netflix $17.99');
+  });
+
+  it('the day under the pointer stands out by dimming the others, with no box or tooltip', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    const dec1 = within(strip).getByRole('button', { name: 'Tue, Dec 1: Rent, $2,200.00' });
+    const nov28 = within(strip).getByRole('button', { name: 'Sat, Nov 28: Netflix, $17.99' });
+    expect(dec1).not.toHaveAttribute('title');
+    await user.hover(dec1);
+    const bar = (b: HTMLElement) => b.querySelector('span') as HTMLElement;
+    expect(bar(dec1).style.outline === '' || bar(dec1).style.outline === 'none').toBe(true);
+    expect(bar(dec1).style.opacity).toBe('1');
+    expect(bar(nov28).style.opacity).toBe('0.4');
+    await user.unhover(dec1);
+    expect(bar(nov28).style.opacity).toBe('1');
+  });
+
+  it('colors each day by how heavy it is: the biggest red, a small one green-ish', async () => {
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    const bar = (name: string) => within(strip).getByRole('button', { name }).querySelector('[data-part="segment"]') as HTMLElement;
+    expect(bar('Tue, Dec 1: Rent, $2,200.00').style.background).toBe('var(--neg)');
+    expect(bar('Sat, Nov 28: Netflix, $17.99').style.background).toContain('var(--pos)');
+  });
+
+  it('a clicked day stays shown after the pointer leaves', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    const dec1 = within(strip).getByRole('button', { name: 'Tue, Dec 1: Rent, $2,200.00' });
+    await user.click(dec1);
+    await user.unhover(dec1);
+    expect(within(strip).getByRole('group', { name: 'Day details' })).toHaveTextContent('Tue, Dec 1 · Rent $2,200.00');
+  });
+
+  it('15. choosing a bill in a day opens it', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const strip = screen.getByRole('region', { name: 'Next 30 days' });
+    await user.click(within(strip).getByRole('button', { name: 'Sat, Nov 28: Netflix, $17.99' }));
+    await user.click(within(within(strip).getByRole('group', { name: 'Day details' })).getByRole('button', { name: 'Open Netflix' }));
+    await waitFor(() => expect(within(details()).getByRole('heading', { name: 'Netflix' })).toBeInTheDocument());
+  });
+
+  it('16. each bill row shows what it costs a year', async () => {
+    await setup();
+    const month = screen.getByRole('list', { name: 'This month' });
+    expect(within(month).getByRole('listitem', { name: 'Rent' })).toHaveTextContent('$26,400 a year');
+    expect(within(month).getByRole('listitem', { name: 'Netflix' })).toHaveTextContent('$216 a year');
+  });
+
+  it('17. with every bill paused, it says nothing is expected', async () => {
+    setIpc(createMemoryIpc({ sources, transactions: [tx('rent', '2026-09-01', -220000, 3), tx('rent', '2026-10-01', -220000, 3), tx('rent', '2026-11-01', -220000, 3)] }));
+    for (const b of await ipc().listRecurring(null)) if (b.saved) await ipc().setRecurringStatus(b.saved.id, 'paused');
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<RecurringPage />);
+    const strip = await screen.findByRole('region', { name: 'Next 30 days' });
+    expect(strip).toHaveTextContent('No bills expected in the next 30 days.');
+  });
+});
+
 describe('RecurringPage management', () => {
   const thisMonth = () => screen.getByRole('list', { name: 'This month' });
   const openActions = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Recurring actions' }));

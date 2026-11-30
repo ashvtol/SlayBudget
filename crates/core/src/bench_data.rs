@@ -2,9 +2,11 @@
 //! same rows every run for a given seed. One profile with a card, checking and savings; ~180 merchants with statement
 //! noise; 25 monthly bills; paychecks every two weeks; card payments and transfers to savings; now and then a refund.
 
+use crate::analytics::recurring::Cadence;
 use crate::categories::{self, CategoryKind};
 use crate::error::Result;
 use crate::profiles::{self, SourceKind};
+use crate::recurrings::{self, MatchKind, NewRecurring, Schedule};
 use crate::transactions::{self, InsertOutcome, NewTransaction};
 use chrono::{Datelike, Duration, NaiveDate};
 use rusqlite::{params, Connection};
@@ -196,9 +198,41 @@ pub fn generate(conn: &Connection, size: Size, seed: u64) -> Result<()> {
         Ok(true)
     };
 
+    // Bills that aren't monthly (set-aside): car insurance once a year from a month in, a laptop paid off monthly.
+    let renewal = start + Duration::days(30);
+    let first_laptop = (0..31)
+        .map(|n| start + Duration::days(n))
+        .find(|d| d.day() == 6)
+        .unwrap_or(start);
     let mut day = start;
     let mut card_spent = 0i64;
     'days: while day <= last_day() {
+        if day.month() == renewal.month()
+            && day.day() == renewal.day()
+            && !add(
+                day,
+                checking,
+                "GEICO AUTO INSURANCE".into(),
+                -60_000,
+                cat("Insurance").or(fallback),
+                false,
+            )?
+        {
+            break 'days;
+        }
+        if day >= first_laptop
+            && day.day() == 6
+            && !add(
+                day,
+                card,
+                "AFFIRM INC PAYMENT".into(),
+                -10_000,
+                fallback,
+                false,
+            )?
+        {
+            break 'days;
+        }
         // Bills on their day of the month.
         for (i, (name, cents, category)) in BILLS.iter().enumerate() {
             if day.day() as usize == 1 + (i * 7) % 28 {
@@ -311,5 +345,60 @@ pub fn generate(conn: &Connection, size: Size, seed: u64) -> Result<()> {
         }
     }
     conn.execute_batch("COMMIT")?;
+    let bill = |name: &str,
+                pattern: &str,
+                cents: i64,
+                frequency: Cadence,
+                day: Option<u32>,
+                schedule: Schedule| {
+        recurrings::create(
+            conn,
+            &NewRecurring {
+                name: name.into(),
+                category_id: None,
+                match_kind: MatchKind::Contains,
+                pattern: pattern.into(),
+                min_cents: cents * 8 / 10,
+                max_cents: cents * 12 / 10,
+                frequency,
+                day_of_month: day,
+                also_matches: Vec::new(),
+                paid_back_by: None,
+                schedule,
+            },
+        )
+    };
+    bill(
+        "Car insurance",
+        "geico auto insurance",
+        60_000,
+        Cadence::Yearly,
+        Some(renewal.day()),
+        Schedule::default(),
+    )?;
+    bill(
+        "Laptop",
+        "affirm inc payment",
+        10_000,
+        Cadence::Monthly,
+        Some(6),
+        Schedule {
+            first_due: Some(first_laptop),
+            ends_on: NaiveDate::from_ymd_opt(2027, 8, 6),
+            ..Schedule::default()
+        },
+    )?;
+    bill(
+        "IRS",
+        "irs usataxpymt",
+        120_000,
+        Cadence::Once,
+        None,
+        Schedule {
+            due_on: NaiveDate::from_ymd_opt(2027, 4, 15),
+            save_from: NaiveDate::from_ymd_opt(2026, 11, 1),
+            ..Schedule::default()
+        },
+    )?;
     Ok(())
 }

@@ -137,6 +137,17 @@ fn bills(
         if saved.status != Status::Active {
             continue;
         }
+        // A one-time bill once paid, and an installment past its last payment, aren't due again.
+        let paid_once =
+            saved.frequency == crate::analytics::recurring::Cadence::Once && view.occurrences > 0;
+        if paid_once
+            || saved
+                .schedule
+                .ends_on
+                .is_some_and(|end| view.next_date > end)
+        {
+            continue;
+        }
         let due = view.next_date;
         let until = (due - today).num_days();
         let profile = last_charge_profile(conn, saved.id)?;

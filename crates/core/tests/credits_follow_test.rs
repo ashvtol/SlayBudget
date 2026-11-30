@@ -70,6 +70,7 @@ impl Db {
                 day_of_month: Some(day),
                 also_matches: Vec::new(),
                 paid_back_by: Some(credits.iter().map(|c| c.to_string()).collect()),
+                schedule: Default::default(),
             },
         )
         .unwrap()

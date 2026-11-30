@@ -443,3 +443,79 @@ describe('RecurringPage opened from a notification', () => {
     expect(useNavStore.getState().intent).toBeNull();
   });
 });
+
+describe('RecurringPage: set-aside, installments and one-time bills', () => {
+  async function setupBills() {
+    setIpc(createMemoryIpc({
+      sources,
+      settings: { recurrings_seeded: '1' },
+      transactions: [
+        tx('geico', '2026-05-10', -60000),
+        tx('affirm', '2026-09-01', -10000, 3), tx('affirm', '2026-10-01', -10000, 3), tx('affirm', '2026-11-01', -10000, 3),
+      ],
+      bills: [
+        { name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 },
+        { name: 'Laptop', categoryId: null, matchKind: 'merchant', pattern: 'affirm', minCents: 9000, maxCents: 11000, frequency: 'monthly', dayOfMonth: 1, firstDue: '2026-09-01', endsOn: '2027-08-01' },
+        { name: 'IRS', categoryId: null, matchKind: 'contains', pattern: 'irs usataxpymt', minCents: 100000, maxCents: 140000, frequency: 'once', dayOfMonth: null, dueOn: '2027-04-15', saveFrom: '2026-11-01' },
+      ],
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<RecurringPage />);
+    await screen.findByRole('region', { name: 'Recurring summary' });
+  }
+  const row = (name: string) => screen.getAllByRole('listitem', { name })[0];
+
+  it('a yearly bill\'s row says what it sets aside a month', async () => {
+    await setupBills();
+    expect(row('Car insurance')).toHaveTextContent('Set aside $50/mo');
+    // The share takes the place of the yearly cost, so it isn't cut off on a narrow row.
+    expect(row('Car insurance')).not.toHaveTextContent('a year');
+  });
+
+  it('16. an installment\'s row counts the payments left', async () => {
+    await setupBills();
+    expect(row('Laptop')).toHaveTextContent('· 9 left');
+    expect(row('Laptop')).not.toHaveTextContent('a year');
+  });
+
+  it('12. a one-time bill with no charge yet says so, in color and words', async () => {
+    await setupBills();
+    const badge = within(row('IRS')).getByText('Not charged yet');
+    expect(badge.style.color).toBe('var(--accent)');
+    expect(row('IRS')).toHaveTextContent('Once');
+    expect(row('IRS')).toHaveTextContent('Set aside $200/mo');
+    expect(row('IRS')).not.toHaveTextContent('a year');
+  });
+
+  it('Next 30 days totals what is set aside each month', async () => {
+    await setupBills();
+    expect(screen.getByRole('region', { name: 'Next 30 days' })).toHaveTextContent('$250 set aside each month');
+  });
+
+  it('the detail says what should be saved by now, and a one-time bill\'s dates', async () => {
+    const user = userEvent.setup();
+    await setupBills();
+    await user.click(row('Car insurance'));
+    expect(details()).toHaveTextContent('Set aside $50 a month · about $300 should be saved by now');
+    await user.click(row('IRS'));
+    expect(details()).toHaveTextContent('Due Apr 15, 2027 · saving since Nov 1, 2026');
+    await user.click(row('Laptop'));
+    expect(details()).toHaveTextContent('Last payment Aug 1, 2027 · 9 left');
+  });
+
+  it('16b. a bill past its end date shows Ended', async () => {
+    setIpc(createMemoryIpc({
+      sources,
+      settings: { recurrings_seeded: '1' },
+      transactions: [tx('gympass', '2026-08-15', -4000), tx('gympass', '2026-09-15', -4000)],
+      bills: [{ name: 'Gym pass', categoryId: null, matchKind: 'merchant', pattern: 'gympass', minCents: 3000, maxCents: 5000, frequency: 'monthly', dayOfMonth: 15, endsOn: '2026-09-15' }],
+    }));
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<RecurringPage />);
+    await screen.findByRole('region', { name: 'Recurring summary' });
+    const badge = within(row('Gym pass')).getByText('Ended');
+    expect(badge.style.color).toBe('var(--muted)');
+    expect(within(row('Gym pass')).queryByText('Not seen yet')).toBeNull();
+  });
+});

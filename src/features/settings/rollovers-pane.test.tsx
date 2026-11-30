@@ -20,4 +20,17 @@ describe('RolloversPane', () => {
     await user.click(toggle);
     await waitFor(async () => expect(await ipc().getSetting('budgets.rollovers')).toBe('0'));
   });
+
+  it('spreads bills that aren\'t monthly over the year (on by default), and switches it off', async () => {
+    const user = userEvent.setup();
+    setIpc(createMemoryIpc());
+    render(<RolloversPane />);
+    const toggle = await screen.findByRole('switch', { name: "Spread bills that aren't monthly over the year" });
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(screen.getByText(/sets aside a share each month/)).toBeInTheDocument();
+    await user.click(toggle);
+    await waitFor(async () => expect(await ipc().getSetting('spread_bills')).toBe('0'));
+    await user.click(toggle);
+    await waitFor(async () => expect(await ipc().getSetting('spread_bills')).toBe('1'));
+  });
 });

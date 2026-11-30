@@ -1,0 +1,49 @@
+{
+  "note": "set-aside: the Rust core and the memory IPC must agree on these bills. Profiles are 1 (Alex) and 2 (Sam); transactions get ids 1.. in order.",
+  "transactions": [
+    { "profile": 1, "postedOn": "2026-09-01", "description": "IRS USATAXPYMT", "amountCents": -120000 },
+    { "profile": 1, "postedOn": "2027-04-14", "description": "IRS USATAXPYMT", "amountCents": -120000 },
+    { "profile": 1, "postedOn": "2027-04-16", "description": "IRS USATAXPYMT", "amountCents": -120000 },
+    { "profile": 1, "postedOn": "2027-10-01", "description": "AFFIRM INC PAYMENT", "amountCents": -10000 },
+    { "profile": 1, "postedOn": "2027-11-03", "description": "AFFIRM INC PAYMENT", "amountCents": -10000 },
+    { "profile": 1, "postedOn": "2027-12-01", "description": "AFFIRM INC PAYMENT", "amountCents": -10000 },
+    { "profile": 1, "postedOn": "2026-09-10", "description": "WALMART PLUS", "amountCents": -1295 },
+    { "profile": 1, "postedOn": "2026-10-10", "description": "WALMART PLUS", "amountCents": -1295 },
+    { "profile": 1, "postedOn": "2026-10-12", "description": "AMEX PLATINUM WALMART CREDIT", "amountCents": 1295 },
+    { "profile": 1, "postedOn": "2026-10-30", "description": "AMEX PLATINUM WALMART CREDIT", "amountCents": 900 }
+  ],
+  "bills": [
+    {
+      "rule": {
+        "name": "IRS", "categoryId": null, "matchKind": "contains", "pattern": "irs usataxpymt", "minCents": 100000,
+        "maxCents": 140000, "frequency": "once", "dayOfMonth": null, "alsoMatches": [], "paidBackBy": null,
+        "dueOn": "2027-04-15", "saveFrom": "2026-11-01"
+      },
+      "expect": { "linked": [2], "nextDate": "2027-04-15", "occurrences": 1, "previousDate": null, "creditCents": 0, "shownFor": [null, 1], "hiddenFor": [2] }
+    },
+    {
+      "rule": {
+        "name": "Laptop", "categoryId": null, "matchKind": "contains", "pattern": "affirm", "minCents": 9000,
+        "maxCents": 11000, "frequency": "monthly", "dayOfMonth": 1, "alsoMatches": [], "paidBackBy": null,
+        "firstDue": "2026-12-01", "endsOn": "2027-11-01"
+      },
+      "expect": { "linked": [4, 5], "nextDate": "2027-12-01", "occurrences": 2, "previousDate": "2027-10-01", "creditCents": 0, "shownFor": [null, 1], "hiddenFor": [2] }
+    },
+    {
+      "rule": {
+        "name": "Walmart+", "categoryId": null, "matchKind": "contains", "pattern": "walmart plus", "minCents": 1000,
+        "maxCents": 1500, "frequency": "monthly", "dayOfMonth": 10, "alsoMatches": [],
+        "paidBackBy": ["platinum walmart credit"]
+      },
+      "expect": { "linked": [7, 8], "nextDate": "2026-11-10", "occurrences": 2, "previousDate": "2026-09-10", "creditCents": 1295, "shownFor": [null, 1], "hiddenFor": [2] }
+    },
+    {
+      "rule": {
+        "name": "Sam's phone", "categoryId": null, "matchKind": "contains", "pattern": "tmobile", "minCents": 4000,
+        "maxCents": 6000, "frequency": "monthly", "dayOfMonth": 20, "alsoMatches": [], "paidBackBy": null,
+        "firstDue": "2026-12-20", "profileId": 2
+      },
+      "expect": { "linked": [], "nextDate": "2026-12-20", "occurrences": 0, "previousDate": null, "creditCents": 0, "shownFor": [null, 2], "hiddenFor": [1] }
+    }
+  ]
+}

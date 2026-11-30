@@ -5,6 +5,19 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-29
+### Added
+- **Bills that aren't monthly are spread over the year.** A quarterly, yearly (up to every 4 years) or one-time bill sets
+  aside a share each month in Free to spend, instead of taking the whole charge in the month it lands: $600 car
+  insurance once a year is $50 a month. A line under Monthly spending says what's set aside ("Bills $430 this month,
+  including $50 set aside for Car insurance (due Mar)"); a charge that comes early adds what wasn't set aside yet.
+  Recurrings shows each bill's share ("Set aside $50/mo") and about what should be saved by now, and Next 30 days what
+  they all set aside each month. Turn it off in Settings → Rollovers to set aside only the bills due this month.
+- **One-time bills and payment plans.** A bill can repeat **Once** (a due date, and when to start saving), and any bill
+  can end: give it an end date or a number of payments ("· 9 left", then Ended). A bill you add yourself can have its
+  first payment date, and with several profiles, whose bill it is. A bill with no charges yet says "Not charged yet".
+  Your database is backed up before the update.
+
 ## [0.12.2] - 2026-11-29
 ### Fixed
 - **Faster start and imports with a long history.** Checking for double charges (part of every start and import)

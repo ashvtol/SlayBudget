@@ -2,6 +2,7 @@
 //! bill's range (higher or lower) is asked about once: "Is this the same subscription at a new price?". Answers move
 //! the bill to the new price (with a price history), note a one-off, or start a separate bill.
 
+use crate::analytics::recurring::Cadence;
 use crate::error::{CoreError, Result};
 use crate::recurrings::{self, MatchKind, NewRecurring, SavedRecurring, Status};
 use crate::transactions::{self, TransactionId};
@@ -85,6 +86,10 @@ pub fn detect(conn: &Connection) -> Result<usize> {
             continue;
         };
         let last = last_charge(conn, bill.id)?;
+        // A one-time bill takes one payment: once it has it, another charge is just a charge.
+        if bill.frequency == Cadence::Once && last.is_some() {
+            continue;
+        }
         let not_before = last
             .as_ref()
             .map(|(d, _)| d.clone())
@@ -203,7 +208,11 @@ fn new_price(conn: &Connection, check: &PriceCheck) -> Result<()> {
     let bill = recurrings::get(conn, check.recurring_id)?;
     let charge = transactions::get(conn, check.tx_id)?;
     let (min, max) = recurrings::band_around(check.new_cents);
-    let day = recurrings::day_for(bill.frequency, charge.posted_on).or(bill.day_of_month);
+    // A one-time bill is due on its date, not on a day of each month.
+    let day = match bill.frequency {
+        Cadence::Once => None,
+        f => recurrings::day_for(f, charge.posted_on).or(bill.day_of_month),
+    };
     conn.execute(
         "UPDATE recurrings SET min_cents = ?1, max_cents = ?2, day_of_month = ?3, status = 'active' WHERE id = ?4",
         params![min, max, day, bill.id],

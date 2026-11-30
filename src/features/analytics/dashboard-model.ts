@@ -4,7 +4,20 @@ import { incomeOf, isRegular, spendOf } from '@/lib/tx-type';
 
 import type { BudgetPlan, Category, CategoryGroup, Recurring, Transaction } from '@/lib/types';
 import { budgetsForMonth } from '@/lib/budget-plan';
-import { dueCharges } from '@/lib/recurring-due';
+import { dueCharges, stillDue } from '@/lib/recurring-due';
+import { catchUpCents, isSpread, monthlyShareCents, setAsideBill } from './set-aside';
+import { displayName } from './recurrings-model';
+
+/** A bill that isn't monthly, as Free to spend sets it aside this month. */
+export interface SetAsideItem {
+  name: string;
+  /** Its share this month. */
+  cents: number;
+  /** The part of a charge that came early and wasn't set aside before it. */
+  catchUpCents: number;
+  /** When it's due next (YYYY-MM-DD). */
+  due: string;
+}
 
 export interface TopChild {
   category: Category;
@@ -33,6 +46,8 @@ export interface DashboardModel {
     billsCents: number;
     freeBudgetCents: number;
     freeLeftCents: number;
+    /** Bills that aren't monthly, spread: what each sets aside this month, biggest first (empty when not spread). */
+    setAside: SetAsideItem[];
   };
   net: { incomeCents: number; spendCents: number; netCents: number; previousNetCents: number; previousLabel: string };
   topCategories: TopGroup[];
@@ -56,6 +71,8 @@ export function buildDashboard(input: {
   today: string;
   /** Month overrides and shared group budgets; absent means defaults only. */
   plan?: BudgetPlan;
+  /** "Spread bills that aren't monthly over the year": their shares are set aside instead of their charges. */
+  spread?: boolean;
 }): DashboardModel {
   const { transactions, groups, recurring, today } = input;
   const [y, m, dayOfMonth] = today.split('-').map(Number);
@@ -68,27 +85,50 @@ export function buildDashboard(input: {
   const counted = transactions.filter((t) => t.categoryId == null || !excluded.has(t.categoryId));
   const thisMonth = counted.filter((t) => t.postedOn >= monthStart && t.postedOn <= today);
 
+  // Bills that aren't monthly (active ones), when spread: each sets aside its share, and a charge that came early
+  // catches up, instead of the charge counting in the month it lands.
+  const thisMonthKey = today.slice(0, 7);
+  const spreadBills = input.spread
+    ? recurring.flatMap((r) => {
+        const b = setAsideBill(r);
+        return b && b.status === 'active' && isSpread(b.cadence) ? [{ r, b, id: r.saved!.id }] : [];
+      })
+    : [];
+  const spreadIds = new Set(spreadBills.map((x) => x.id));
+  // What each spread bill really charged this month, after its credit.
+  const chargedOf = (id: number) => {
+    const spent = thisMonth.filter((t) => t.recurringId === id).reduce((s, t) => s + spendOf(t), 0);
+    return spent > 0 ? Math.max(0, spent - (recurring.find((r) => r.saved?.id === id)?.creditCents ?? 0)) : undefined;
+  };
+  const setAside: SetAsideItem[] = spreadBills
+    .map(({ r, b, id }) => ({ name: displayName(r), cents: monthlyShareCents(b, thisMonthKey), catchUpCents: catchUpCents(b, thisMonthKey, chargedOf(id)), due: b.dueOn ?? r.nextDate }))
+    .filter((i) => i.cents + i.catchUpCents > 0)
+    .sort((a, b) => b.cents + b.catchUpCents - (a.cents + a.catchUpCents) || a.name.localeCompare(b.name));
+
   // Monthly spending: cumulative money out per day, leaving out recurring bills.
   const perDay = new Array<number>(dayOfMonth).fill(0);
   let income = 0;
   let paidBills = 0;
+  let spreadPaid = 0;
   for (const t of thisMonth) {
-    if (t.recurringId != null) paidBills += spendOf(t);
+    if (t.recurringId != null && spreadIds.has(t.recurringId)) spreadPaid += spendOf(t);
+    else if (t.recurringId != null) paidBills += spendOf(t);
     else perDay[Number(t.postedOn.slice(8, 10)) - 1] += spendOf(t);
     income += incomeOf(t);
   }
   const monthEnd = `${y}-${pad(m)}-${pad(daysInMonth)}`;
   const dueBills = recurring
-    .filter((r) => r.saved?.status !== 'paused' && r.saved?.status !== 'archived')
+    .filter((r) => r.saved?.status !== 'paused' && r.saved?.status !== 'archived' && !(r.saved && spreadIds.has(r.saved.id)))
     .reduce((s, r) => s + dueCharges(r, today, monthEnd) * Math.abs(r.typicalAmountCents), 0);
-  const billsCents = paidBills + dueBills;
+  const billsCents = paidBills + dueBills + setAside.reduce((s, i) => s + i.cents + i.catchUpCents, 0);
   const daily: number[] = [];
   perDay.reduce((acc, v) => {
     daily.push(acc + v);
     return acc + v;
   }, 0);
   const flexibleSpent = daily[daily.length - 1] ?? 0;
-  const spentCents = flexibleSpent + paidBills;
+  // Money really spent: a spread bill's charge counts as spent, whatever is set aside for it.
+  const spentCents = flexibleSpent + paidBills + spreadPaid;
   const counting = categories.filter((c) => !c.excluded && !c.archived && c.kind === 'expense');
   // Shared group budgets count once, for groups with a counting category.
   const sharedTotal = [...month.groupBudgets].filter(([gid]) => counting.some((c) => c.groupId === gid)).reduce((s, [, v]) => s + v, 0);
@@ -131,7 +171,7 @@ export function buildDashboard(input: {
   const horizon = addDays(today, 14);
   const upcoming = recurring
     .filter((r) => r.categoryId == null || !excluded.has(r.categoryId))
-    .filter((r) => r.nextDate >= today && r.nextDate <= horizon)
+    .filter((r) => stillDue(r) && r.nextDate >= today && r.nextDate <= horizon)
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
 
   return {
@@ -144,6 +184,7 @@ export function buildDashboard(input: {
       billsCents,
       freeBudgetCents: Math.max(0, budgetCents - billsCents),
       freeLeftCents: Math.max(0, budgetCents - billsCents) - flexibleSpent,
+      setAside,
     },
     net: {
       incomeCents: income,
@@ -155,4 +196,28 @@ export function buildDashboard(input: {
     topCategories,
     upcoming,
   };
+}
+
+/** "Bills $430 this month, including $50 set aside for Car insurance (due Mar)": why Free to spend sets aside what it
+ *  does, naming the biggest spread bill and counting the others; null when nothing is spread. */
+export function billsLine(billsCents: number, items: SetAsideItem[], today: string, fmt: (cents: number) => string): string | null {
+  if (items.length === 0) return null;
+  const sorted = [...items].sort((a, b) => b.cents + b.catchUpCents - (a.cents + a.catchUpCents));
+  const top = sorted[0];
+  const shares = items.reduce((s, i) => s + i.cents, 0);
+  const others = items.length - 1;
+  let line = `Bills ${fmt(billsCents)} this month, including ${fmt(shares)} set aside for ${top.name} (due ${dueLabel(top.due, today)})`;
+  if (others > 0) line += ` and ${others} other${others === 1 ? '' : 's'}`;
+  const catching = items.filter((i) => i.catchUpCents > 0);
+  const caught = catching.reduce((s, i) => s + i.catchUpCents, 0);
+  if (catching.length === 1) line += ` and ${fmt(caught)} not yet set aside for ${catching[0] === top ? 'it' : catching[0].name}`;
+  else if (catching.length > 1) line += ` and ${fmt(caught)} not yet set aside`;
+  return line;
+}
+
+/** "Mar", or "Feb 2028" when it's more than a year away. */
+function dueLabel(due: string, today: string): string {
+  const mon = SHORT_MONTHS[Number(due.slice(5, 7)) - 1];
+  const yearOn = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  return due > yearOn ? `${mon} ${due.slice(0, 4)}` : mon;
 }

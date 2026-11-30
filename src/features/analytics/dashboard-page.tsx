@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CategoryIcon } from '@/components/category-icon';
 import { Page } from '@/app/shell/page';
 import { Card } from '@/components/card';
-import { Money } from '@/components/money';
+import { Money, moneyParts } from '@/components/money';
+import { useCurrencyStore } from '@/features/currency/currency-store';
 import { DeltaBadge, percentChange } from '@/components/delta-badge';
 import { PaceLine } from '@/features/charts/svg/pace-line';
 import { useAnalyticsStore } from './analytics-store';
@@ -11,7 +12,7 @@ import { cleanMerchant } from '@/lib/merchant';
 import { useTransactionsStore } from '@/features/transactions/transactions-store';
 import { useNavStore } from '@/lib/stores/nav-store';
 import type { Recurring } from '@/lib/types';
-import type { DashboardModel, TopGroup } from './dashboard-model';
+import { billsLine, type DashboardModel, type TopGroup } from './dashboard-model';
 import { useDashboardData, type DashboardData } from './use-dashboard-data';
 import { CategoryLine } from './category-line';
 import { DashboardTips } from '@/features/habits/dashboard-tips';
@@ -41,6 +42,22 @@ export function DashboardPage() {
   );
 }
 
+/** Why the bills figure is what it is, when bills that aren't monthly are spread over the year. */
+function BillsLine({ month, today }: { month: DashboardModel['month']; today: string }) {
+  const currency = useCurrencyStore((s) => s.displayCurrency);
+  const fmt = (cents: number) => {
+    const { symbol, number } = moneyParts(cents, currency, { decimals: false });
+    return `${symbol}${number}`;
+  };
+  const line = billsLine(month.billsCents, month.setAside, today, fmt);
+  if (!line) return null;
+  return (
+    <div className="mt-0.5 text-[12px]" style={{ color: 'var(--muted)' }}>
+      {line}
+    </div>
+  );
+}
+
 function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; onLink: () => void }) {
   const today = useAnalyticsStore((s) => s.today);
   const over = month.freeLeftCents < 0;
@@ -62,6 +79,7 @@ function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; on
                 </>
               )}
             </div>
+            <BillsLine month={month} today={today} />
           </>
         ) : (
           <>

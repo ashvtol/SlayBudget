@@ -11,7 +11,7 @@ const dayLabel = (day: string) => {
 /** Recurrings' next 30 days: a block for each bill due on each day (stacked, sized by amount after credits), the totals due, a month
  *  and a year, and one fixed-height line under the bars: the hovered or focused day, else the clicked one, else the next
  *  bill due. Only its text changes, so nothing on the page moves as the pointer crosses the bars. */
-export function RecurringOutlookStrip({ outlook, currency, onOpen }: { outlook: Outlook; currency: string; onOpen: (key: string) => void }) {
+export function RecurringOutlookStrip({ outlook, currency, onOpen }: { outlook: Outlook & { setAsideCents?: number }; currency: string; onOpen: (key: string) => void }) {
   /** The day under the pointer or keyboard focus, and the one clicked (it stays when the pointer leaves). */
   const [hovered, setHovered] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -28,6 +28,7 @@ export function RecurringOutlookStrip({ outlook, currency, onOpen }: { outlook: 
         <h2 className="m-0 text-[14px] font-semibold">Next 30 days</h2>
         <span className="text-[12px]" style={{ color: 'var(--muted)' }}>
           {whole(outlook.dueCents, currency)} due · {whole(outlook.monthCents, currency)} a month · {whole(outlook.yearCents, currency)} a year
+          {(outlook.setAsideCents ?? 0) > 0 && ` · ${whole(outlook.setAsideCents!, currency)} set aside each month`}
         </span>
       </div>
       {!anything ? (

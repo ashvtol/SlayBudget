@@ -43,6 +43,8 @@ export interface Outlook {
 /** Charges a year for each cadence. */
 const PER_YEAR: Record<Cadence, number> = {
   weekly: 52, biweekly: 26, monthly: 12, quarterly: 4, yearly: 1, biennial: 1 / 2, triennial: 1 / 3, quadrennial: 1 / 4,
+  // A one-time bill isn't a yearly cost; it shows in "Set aside each month" instead.
+  once: 0,
 };
 
 /** What one charge costs after its usual credit, never below $0. */
@@ -78,7 +80,8 @@ function addMonths(day: string, months: number, anchor: number): string {
 
 /** Each day a bill is expected from `from` through `to` (inclusive), stepping its cadence from its next due date (also
  *  from one in the past). A due day past a short month's end falls on its last day, and returns to the due day after. */
-export function occurrencesIn(bill: OutlookBill, from: string, to: string): string[] {
+export function occurrencesIn(bill: Pick<OutlookBill, 'cadence' | 'nextDate' | 'dayOfMonth'>, from: string, to: string): string[] {
+  if (bill.cadence === 'once') return bill.nextDate >= from && bill.nextDate <= to ? [bill.nextDate] : [];
   const anchor = bill.dayOfMonth ?? Number(bill.nextDate.slice(8, 10));
   const step = (day: string) => {
     const days = DAYS[bill.cadence];
@@ -104,7 +107,8 @@ export function buildOutlook(bills: OutlookBill[], today: string): Outlook {
   const yearly = new Map<string, number>();
   for (const bill of bills) {
     if (bill.state !== 'active') continue;
-    yearly.set(bill.key, yearlyCostCents(bill));
+    // A one-time bill has no yearly cost; Recurrings shows what it sets aside each month instead.
+    if (bill.cadence !== 'once') yearly.set(bill.key, yearlyCostCents(bill));
     const cents = chargeAfterCredit(bill);
     for (const date of occurrencesIn(bill, today, to)) {
       if (bill.paidOn && daysApart(date, bill.paidOn) < halfPeriod(bill.cadence)) continue;

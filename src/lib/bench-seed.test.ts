@@ -1,3 +1,4 @@
+import { createMemoryIpc } from './ipc';
 import { describe, expect, it } from 'vitest';
 import { benchSeed, BENCH_COUNT } from './bench-seed';
 
@@ -23,5 +24,16 @@ describe('benchSeed: generated data for screen benchmarks', () => {
     expect(s.sources!.length).toBeGreaterThanOrEqual(3);
     expect(s.categories!.length).toBeGreaterThan(10);
     expect(new Set(tx.map((t) => t.id)).size).toBe(tx.length);
+  });
+
+  it('has bills that aren\'t monthly, as the Rust bench data does: a yearly, a one-time and an installment', async () => {
+    const ipc = createMemoryIpc(benchSeed('S'));
+    const bills = await ipc.listRecurring(null);
+    const by = (name: string) => bills.find((b) => b.saved?.name === name);
+    expect(by('Car insurance')?.cadence).toBe('yearly');
+    expect(by('Car insurance')!.occurrences).toBeGreaterThanOrEqual(1);
+    expect(by('IRS')?.saved).toMatchObject({ frequency: 'once', dueOn: '2027-04-15', saveFrom: '2026-11-01' });
+    expect(by('Laptop')?.saved?.endsOn).toBe('2027-08-06');
+    expect(by('Laptop')!.occurrences).toBeGreaterThanOrEqual(2);
   });
 });

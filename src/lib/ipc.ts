@@ -311,6 +311,8 @@ export const TAG_MAX_NAME = 40;
 
 export interface MemoryIpcSeed {
   settings?: Record<string, string>;
+  /** Bills saved before any are detected (the sample data's yearly, one-time and installment bills). */
+  bills?: NewRecurring[];
   /** Past imports and the transactions each one added (imports themselves only run in the app). */
   imports?: (Omit<ImportRecord, 'remaining'> & { transactionIds: number[] })[];
   profiles?: Profile[];
@@ -575,7 +577,9 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   // ----- saved recurrings (mirror `recurrings.rs`) -----
   const saved: SavedRecurring[] = [];
   let nextRecurringId = 1;
-  let seeded = false;
+  // Mirrors `recurrings::seed_if_needed`: detected bills are saved once per database.
+  let seeded = settings.get('recurrings_seeded') === '1';
+  let billsSaved = false;
   const optedOut = new Set<number>();
   const dismissed = new Set<string>();
   // Price changes (mirror `price_changes.rs`).
@@ -628,8 +632,31 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     if (size < r.minCents || size > r.maxCents) return false;
     const nameOk = [r.pattern, ...(r.alsoMatches ?? [])].some((p) => oneNameFits(r.matchKind, p, t));
     if (!nameOk) return false;
+    // Mirrors `recurrings::fits`: a one-time bill's charge comes while you save for it or just after it's due; nothing
+    // after an installment's last payment (and the days a charge takes to post).
+    if (r.frequency === 'once') {
+      if (!r.dueOn) return false;
+      const from = r.saveFrom ?? addDays(r.dueOn, -30);
+      if (t.postedOn < from || t.postedOn > addDays(r.dueOn, 7)) return false;
+    }
+    if (r.endsOn && t.postedOn > addDays(r.endsOn, 3)) return false;
     if (r.dayOfMonth == null) return true;
     return daysFromDue(t.postedOn, r.dayOfMonth) <= 3;
+  };
+  /** Mirrors `recurrings::validate` for the bill's dates, and `Schedule::for_frequency`. */
+  const scheduled = (rule: NewRecurring): NewRecurring => {
+    if (rule.frequency === 'once' && !rule.dueOn) throw new Error('a one-time bill needs a due date');
+    if (rule.frequency === 'once' && rule.saveFrom && rule.dueOn && rule.saveFrom > rule.dueOn) throw new Error("saving can't start after the due date");
+    if (rule.frequency !== 'once' && rule.firstDue && rule.endsOn && rule.endsOn < rule.firstDue) throw new Error("the last payment can't be before the first");
+    const once = rule.frequency === 'once';
+    return {
+      ...rule,
+      dueOn: once ? (rule.dueOn ?? null) : null,
+      saveFrom: once ? (rule.saveFrom ?? null) : null,
+      endsOn: once ? null : (rule.endsOn ?? null),
+      firstDue: once ? null : (rule.firstDue ?? null),
+      profileId: rule.profileId ?? null,
+    };
   };
   /** Days from `day` to the nearest due date (last, this or next month; day clamped to month length). */
   const daysFromDue = (day: string, due: number) => {
@@ -702,6 +729,15 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         added++;
       }
     }
+    // A one-time bill keeps one charge: the nearest its due date (the earlier on a tie).
+    if (r.frequency === 'once' && r.dueOn) {
+      const dist = (d: string) => Math.abs(Date.parse(d) - Date.parse(r.dueOn!));
+      const mine = transactions.filter((t) => t.recurringId === id).sort((a, b) => dist(a.postedOn) - dist(b.postedOn) || a.postedOn.localeCompare(b.postedOn) || a.id - b.id);
+      for (const t of mine.slice(1)) {
+        t.recurringId = null;
+        added = Math.max(0, added - 1);
+      }
+    }
     return { added, removed };
   };
   /** Mirrors `recurrings::due_paid`: the due date a charge pays, the nearest one (the earlier on a tie). */
@@ -720,6 +756,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   };
   /** Mirrors `recurrings::same_period`. */
   const samePeriod = (a: string, b: string, r: SavedRecurring) => {
+    if (r.frequency === 'once') return true;
     if (r.frequency === 'monthly' && r.dayOfMonth != null) return duePaid(a, r.dayOfMonth) === duePaid(b, r.dayOfMonth);
     const half = (Date.parse(nextAfter(r.frequency, '2026-01-01')) - Date.parse('2026-01-01')) / 86_400_000 / 2;
     return Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000 < half;
@@ -728,8 +765,11 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const dayFor = (freq: SavedRecurring['frequency'], day: string) => (freq === 'weekly' || freq === 'biweekly' ? null : Number(day.slice(8, 10)));
   const createSaved = (rule: NewRecurring): number => {
     const id = nextRecurringId++;
+    const ruled = scheduled(rule);
+    // Mirrors `recurrings::create`: a one-time bill saves from the day it's added unless told otherwise.
+    if (ruled.frequency === 'once' && !ruled.saveFrom) ruled.saveFrom = '2026-01-01';
     saved.push({
-      ...rule,
+      ...ruled,
       pattern: rule.pattern.trim().toLowerCase(),
       alsoMatches: cleanNames(rule.alsoMatches ?? []),
       paidBackBy: rule.paidBackBy == null ? null : cleanNames(rule.paidBackBy),
@@ -741,9 +781,16 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     return id;
   };
   const ensureSeeded = () => {
+    // The seed's own bills are saved once, before any are detected.
+    if (!billsSaved) {
+      billsSaved = true;
+      for (const b of seed.bills ?? []) createSaved(b);
+    }
     if (seeded) return;
     seeded = true;
     for (const r of detectRecurring(transactions)) {
+      // A bill already saved claims its charges; detection doesn't make a second one.
+      if (transactions.some((t) => t.merchant === r.merchant && t.recurringId != null)) continue;
       const [minCents, maxCents] = bandAround(r.typicalAmountCents);
       const id = createSaved({
         name: titleCase(r.merchant),
@@ -777,6 +824,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const bill = bills.find((b) => nameFits(b, t) && payeeFits(b, t) && (size < b.minCents || size > b.maxCents));
       if (!bill) continue;
       const last = lastChargeOf(bill.id);
+      // Mirrors `price_changes::detect`: a one-time bill takes one payment; once it has it, another charge is just a charge.
+      if (bill.frequency === 'once' && last) continue;
       if (t.postedOn < (last?.postedOn ?? bill.createdOn)) continue;
       const oldCents = last ? -last.amountCents : Math.trunc((bill.minCents + bill.maxCents) / 2);
       checks.push({ id: nextCheckId++, txId: t.id, recurringId: bill.id, oldCents, newCents: size, answer: null });
@@ -827,10 +876,24 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       dayOfMonth: dayFor(frequency, t.postedOn),
     };
   };
+  /** Mirrors `recurrings::latest_credit`: money in carrying one of the bill's "paid back by" names within 10 days of its
+   *  latest charge and no bigger than it, the nearest (then the closest amount). */
+  const latestCredit = (s: SavedRecurring, charge: Transaction | undefined, profileId: number | null): number => {
+    const names = (s.paidBackBy ?? []).map((n) => n.trim().toLowerCase()).filter(Boolean);
+    if (!charge || names.length === 0) return 0;
+    const size = -charge.amountCents;
+    const days = (d: string) => Math.abs(Date.parse(d) - Date.parse(charge.postedOn)) / 86_400_000;
+    const best = transactions
+      .filter((t) => t.amountCents > 0 && t.amountCents <= size && days(t.postedOn) <= 10 && (profileId == null || t.profileId === profileId))
+      .filter((t) => names.some((n) => t.merchant.trim().toLowerCase() === n || normalizeDescription(t.description).includes(normalizeDescription(n))))
+      .sort((a, b) => days(a.postedOn) - days(b.postedOn) || (size - a.amountCents) - (size - b.amountCents))[0];
+    return best?.amountCents ?? 0;
+  };
   const recurringViews = (profileId: number | null): Recurring[] => {
     ensureSeeded();
     return saved
-      .filter((s) => profileId == null || transactions.some((t) => t.recurringId === s.id && t.profileId === profileId))
+      // A profile sees only bills it pays, and a bill with no charges yet that's its own.
+      .filter((s) => profileId == null || transactions.some((t) => t.recurringId === s.id && t.profileId === profileId) || (s.profileId === profileId && !transactions.some((t) => t.recurringId === s.id)))
       .map((s) => {
         const charges = transactions
           .filter((t) => t.recurringId === s.id && (profileId == null || t.profileId === profileId))
@@ -842,14 +905,19 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         const median = sizes.length % 2 ? sizes[mid] : Math.trunc((sizes[mid - 1] + sizes[mid]) / 2);
         const typical = sizes.length ? median : Math.round((s.minCents + s.maxCents) / 2);
         const lastDate = charges.at(-1)?.postedOn ?? s.createdOn;
+        // Mirrors `recurrings::views`: before its first charge a bill is due on its first payment (or a one-time bill's
+        // due date); a one-time bill stays on its due date once paid.
+        const nextDate = s.dueOn ?? (charges.length === 0 && s.firstDue ? s.firstDue : nextDue(s, lastDate));
         return {
           merchant: s.matchKind === 'merchant' ? s.pattern : s.name.toLowerCase(),
           categoryId: s.categoryId ?? charges.at(-1)?.categoryId ?? null,
           typicalAmountCents: typical,
           cadence: s.frequency,
           lastDate,
-          nextDate: nextDue(s, lastDate),
+          nextDate,
           occurrences: charges.length,
+          previousDate: charges.at(-2)?.postedOn ?? null,
+          creditCents: latestCredit(s, charges.at(-1), profileId),
           saved: { ...s },
         };
       })
@@ -1324,7 +1392,9 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     async updateRecurring(id, rule) {
       const r = saved.find((x) => x.id === id);
       if (!r) throw new Error('not_found');
-      Object.assign(r, rule, {
+      const ruled = scheduled(rule);
+      if (ruled.frequency === 'once' && !ruled.saveFrom) ruled.saveFrom = r.saveFrom ?? r.createdOn;
+      Object.assign(r, ruled, {
         pattern: rule.pattern.trim().toLowerCase(),
         alsoMatches: cleanNames(rule.alsoMatches ?? []),
         paidBackBy: rule.paidBackBy == null ? null : cleanNames(rule.paidBackBy),
@@ -1478,7 +1548,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const bill = saved.find((b) => b.id === c.recurringId)!;
       const t = transactions.find((x) => x.id === c.txId)!;
       [bill.minCents, bill.maxCents] = bandAround(c.newCents);
-      bill.dayOfMonth = dayFor(bill.frequency, t.postedOn) ?? bill.dayOfMonth;
+      // A one-time bill is due on its date, not on a day of each month.
+      if (bill.frequency !== 'once') bill.dayOfMonth = dayFor(bill.frequency, t.postedOn) ?? bill.dayOfMonth;
       bill.status = 'active';
       t.recurringId = bill.id;
       prices.push({ id: nextPriceId++, recurringId: bill.id, changedOn: t.postedOn, fromCents: c.oldCents, toCents: c.newCents });
@@ -1956,6 +2027,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const recurringShown = (r: Recurring, s: Shown): Recurring => ({
     ...r,
     typicalAmountCents: s.charge(r.typicalAmountCents),
+    creditCents: r.creditCents == null ? r.creditCents : s.charge(r.creditCents),
     saved: r.saved && { ...r.saved, minCents: s.charge(r.saved.minCents), maxCents: s.charge(r.saved.maxCents) },
   });
   const ruleBack = (r: NewRecurring): NewRecurring => {

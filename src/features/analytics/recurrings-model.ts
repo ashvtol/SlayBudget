@@ -7,6 +7,7 @@ import { countsOn } from '@/lib/analytics';
 import { pairAcrossBills } from '@/features/recurrings/bill-credits';
 import { trendFrom, type SpendTrend } from './spend-trend';
 import { buildOutlook, type Outlook, type OutlookBill } from './recurring-outlook';
+import { isEnded, isSpread, monthlyShareCents, paymentsLeft, savedByNowCents, setAsideBill } from './set-aside';
 
 export type MonthState = 'paid' | 'missed' | 'upcoming' | 'none';
 
@@ -32,6 +33,14 @@ export interface RecurringItem {
   late: boolean;
   /** How far the statements from its account go (YYYY-MM-DD). */
   statementsTo: string;
+  /** A bill that isn't monthly: what it sets aside this month and about what should be saved toward it by now. */
+  setAside: { shareCents: number; savedByNowCents: number } | null;
+  /** Payments still to come through its end date ("· 9 left"); null for a bill with no end. */
+  left: number | null;
+  /** Past its last payment (or a one-time bill past its due date). */
+  ended: boolean;
+  /** A saved bill none of whose charges has come in yet. */
+  notChargedYet: boolean;
 }
 
 export type RecurringTrend = SpendTrend;
@@ -48,8 +57,9 @@ export interface RecurringsModel {
   archived: RecurringItem[];
   /** The newest transaction's day when the statements end before this month began (import newer ones), else null. */
   statementsEndOn: string | null;
-  /** The next 30 days of bills and what they all cost a month and a year, after credits. */
-  outlook: Outlook;
+  /** The next 30 days of bills and what they all cost a month and a year, after credits, and what bills that aren't
+   *  monthly set aside each month. */
+  outlook: Outlook & { setAsideCents: number };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -62,6 +72,7 @@ const CADENCE: Record<Recurring['cadence'], string> = {
   biennial: 'every 2 years',
   triennial: 'every 3 years',
   quadrennial: 'every 4 years',
+  once: 'once',
 };
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -160,9 +171,22 @@ export function buildRecurrings(input: {
     const coveredTo = (charges[0] ? seenUpTo.get(charges[0].sourceId) : undefined) ?? newest ?? today;
     const waiting = paidThisMonth == null && plusDays(date, POSTING_DAYS) > coveredTo;
 
+    // Set-aside, from the bill's own credit (paired across bills, as everywhere on this screen).
+    const sa = setAsideBill(r);
+    const b = sa && { ...sa, chargeCents: Math.max(0, Math.abs(r.typicalAmountCents) - latestBack) };
+    const ended = b != null && isEnded(b, today);
+    const setAside =
+      b && b.status === 'active' && !ended && isSpread(b.cadence)
+        ? { shareCents: monthlyShareCents(b, thisMonthKey), savedByNowCents: savedByNowCents(b, today) }
+        : null;
+
     return {
       key: r.saved ? String(r.saved.id) : r.merchant,
       recurring: r,
+      setAside: setAside && (setAside.shareCents > 0 || setAside.savedByNowCents > 0) ? setAside : null,
+      left: b ? paymentsLeft(b) : null,
+      ended,
+      notChargedYet: r.saved != null && charges.length === 0 && !ended,
       date,
       paid: paidThisMonth != null,
       charges,
@@ -220,11 +244,12 @@ export function buildRecurrings(input: {
       dayOfMonth: i.rules.day,
       chargeCents: i.recurring.typicalAmountCents,
       creditCents: latest ? (i.credits.get(latest.id)?.amountCents ?? 0) : 0,
-      state: status !== 'active' ? status : stale.includes(i) ? 'stale' : 'active',
+      // Ended bills, and a one-time bill once paid, aren't due again.
+      state: status !== 'active' ? status : stale.includes(i) || i.ended || (i.recurring.cadence === 'once' && i.charges.length > 0) ? 'stale' : 'active',
       paidOn: i.paid ? i.date : null,
     };
   });
-  const outlook = buildOutlook(outlookBills, today);
+  const outlook = { ...buildOutlook(outlookBills, today), setAsideCents: items.reduce((s, i) => s + (i.setAside?.shareCents ?? 0), 0) };
 
   return {
     trend,

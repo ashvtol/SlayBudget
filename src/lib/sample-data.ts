@@ -7,7 +7,7 @@ import { money } from './notification-producers';
 import { NEW_TAG_ORDER, TAG_PALETTE, type MemoryIpcSeed } from './ipc';
 import { IGNORED_TAGS_SETTING } from './habits-memory';
 import { STARTER_TAGS } from './starter-tags';
-import type { Category, CategoryGroup, Source, Transaction } from './types';
+import type { Category, CategoryGroup, NewRecurring, Source, Transaction } from './types';
 
 const GROUPS: CategoryGroup[] = [
   { id: 1, name: 'Home', emoji: '🏠', color: '#4c85ee', sortOrder: 0 },
@@ -244,6 +244,27 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
     });
   });
 
+  // Bills that aren't monthly, spread over the year in Free to spend: Amazon Prime (yearly, charged 8 months ago), a
+  // tax payment due in 4 months (one-time, saving for it since 2 months ago) and a laptop in 12 monthly payments.
+  const monthsFrom = (n: number, day: number) => new Date(end.getFullYear(), end.getMonth() + n, day);
+  push(monthsFrom(-8, 18), 'Amazon Prime', 301, -13900, 1);
+  const laptopFrom = monthsFrom(-3, 6);
+  for (let k = 0; k < 12; k++) {
+    const on = monthsFrom(-3 + k, 6);
+    if (on <= end) push(on, 'Affirm', 301, -10000, 3);
+  }
+  const bills: NewRecurring[] = [
+    { name: 'Amazon Prime', categoryId: 301, matchKind: 'contains', pattern: 'amazon prime pos', minCents: 12000, maxCents: 16000, frequency: 'yearly', dayOfMonth: 18 },
+    {
+      name: 'IRS', categoryId: null, matchKind: 'contains', pattern: 'irs usataxpymt', minCents: 100000, maxCents: 140000, frequency: 'once', dayOfMonth: null,
+      dueOn: iso(monthsFrom(4, 15)), saveFrom: iso(monthsFrom(-2, 1)),
+    },
+    {
+      name: 'Laptop', categoryId: 301, matchKind: 'merchant', pattern: 'affirm', minCents: 9000, maxCents: 11000, frequency: 'monthly', dayOfMonth: 6,
+      firstDue: iso(laptopFrom), endsOn: iso(monthsFrom(8, 6)),
+    },
+  ];
+
   // The last three months arrive as one statement per account, so Import shows Recent imports.
   const imports: NonNullable<MemoryIpcSeed['imports']> = [];
   for (let back = 3; back >= 1; back--) {
@@ -269,6 +290,7 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
   for (const f of duplicateFlags) f.importId = imports.find((im) => im.transactionIds.includes(f.txId!))?.id ?? null;
 
   return {
+    bills,
     imports,
     // The starter tags, as the app adds them on first open, each ignored by "higher than usual".
     tags: [tag, ...starters],

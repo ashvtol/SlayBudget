@@ -24,6 +24,8 @@ pub enum Cadence {
     Triennial,
     /// Every 4 years.
     Quadrennial,
+    /// A one-time bill (a tax payment, a deposit): due once, on its due date.
+    Once,
 }
 
 impl Cadence {
@@ -37,19 +39,25 @@ impl Cadence {
             Cadence::Biennial => "biennial",
             Cadence::Triennial => "triennial",
             Cadence::Quadrennial => "quadrennial",
+            Cadence::Once => "once",
         }
     }
-    /// How a saved bill stores it: the multi-year ones are 'yearly' with a count of years.
+    /// How a saved bill stores it: the multi-year ones are 'yearly' with a count of years, a one-time bill 'yearly'
+    /// with a due date (see `from_stored`).
     pub fn stored(self) -> (&'static str, u32) {
         match self {
             Cadence::Biennial => ("yearly", 2),
             Cadence::Triennial => ("yearly", 3),
             Cadence::Quadrennial => ("yearly", 4),
+            Cadence::Once => ("yearly", 1),
             other => (other.as_str(), 1),
         }
     }
-    /// A saved bill's frequency from its stored text and count of years.
-    pub fn from_stored(s: &str, years: u32) -> Cadence {
+    /// A saved bill's frequency from its stored text, count of years and whether it has a due date (one-time).
+    pub fn from_stored(s: &str, years: u32, once: bool) -> Cadence {
+        if once {
+            return Cadence::Once;
+        }
         match (Cadence::parse(s), years) {
             (Cadence::Yearly, 2) => Cadence::Biennial,
             (Cadence::Yearly, 3) => Cadence::Triennial,
@@ -66,6 +74,7 @@ impl Cadence {
             "biennial" => Cadence::Biennial,
             "triennial" => Cadence::Triennial,
             "quadrennial" => Cadence::Quadrennial,
+            "once" => Cadence::Once,
             _ => Cadence::Monthly,
         }
     }
@@ -80,6 +89,8 @@ impl Cadence {
             Cadence::Biennial => add_months(from, 24),
             Cadence::Triennial => add_months(from, 36),
             Cadence::Quadrennial => add_months(from, 48),
+            // A one-time bill doesn't come again.
+            Cadence::Once => from,
         }
     }
     fn classify(median_gap: i64) -> Option<Cadence> {
@@ -104,6 +115,12 @@ pub struct Recurring {
     pub last_date: NaiveDate,
     pub next_date: NaiveDate,
     pub occurrences: usize,
+    /// The charge before `last_date`, if any (a saved bill's; `None` for a detected series).
+    #[serde(default)]
+    pub previous_date: Option<NaiveDate>,
+    /// What came back for the latest charge, by the bill's "paid back by" names (positive cents).
+    #[serde(default)]
+    pub credit_cents: i64,
     /// The saved bill behind this view; `None` for a detected (suggested) series.
     #[serde(default)]
     pub saved: Option<crate::recurrings::SavedRecurring>,
@@ -202,6 +219,8 @@ pub fn detect(transactions: &[Transaction]) -> Vec<Recurring> {
             last_date: last.posted_on,
             next_date,
             occurrences: series.len(),
+            previous_date: None,
+            credit_cents: 0,
             saved: None,
         });
     }

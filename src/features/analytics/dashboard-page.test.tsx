@@ -29,6 +29,7 @@ async function setup(before?: () => Promise<void>) {
       tx({ id: 4, postedOn: '2026-08-20', amountCents: -1799, description: 'NETFLIX', merchant: 'netflix' }),
       tx({ id: 5, postedOn: '2026-09-20', amountCents: -1799, description: 'NETFLIX', merchant: 'netflix' }),
       tx({ id: 6, postedOn: '2026-10-20', amountCents: -1799, description: 'NETFLIX', merchant: 'netflix' }),
+      tx({ id: 7, postedOn: '2026-03-10', amountCents: -60000, categoryId: 20, description: 'GEICO', merchant: 'geico' }),
     ],
   }));
   await before?.();
@@ -60,6 +61,26 @@ describe('DashboardPage', () => {
     const spending = card('Monthly spending');
     expect(spending).toHaveTextContent('$532 left');
     expect(spending).toHaveTextContent('$98 in bills set aside');
+  });
+
+  it('spreads a yearly bill over the year and says why (set-aside)', async () => {
+    // Car insurance, $600 a year, charged in March: $50 a month is set aside, with Netflix ($18 due).
+    await setup(async () => {
+      await ipc().createRecurring({ name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 });
+    });
+    const spending = card('Monthly spending');
+    expect(spending).toHaveTextContent('$68 in bills set aside');
+    expect(spending).toHaveTextContent('Bills $68 this month, including $50 set aside for Car insurance (due Mar)');
+  });
+
+  it('with spreading switched off, the bills are this month\'s charges only and there is no line', async () => {
+    await setup(async () => {
+      await ipc().setSetting('spread_bills', '0');
+      await ipc().createRecurring({ name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 });
+    });
+    const spending = card('Monthly spending');
+    expect(spending).toHaveTextContent('$18 in bills set aside');
+    expect(spending).not.toHaveTextContent('including');
   });
 
   it('without any budget, shows what was spent instead of "over"', async () => {

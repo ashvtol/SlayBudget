@@ -330,6 +330,7 @@ fn parts_back(s: &slaybudget_core::fx::Shown, parent: &Transaction, typed: &[i64
 /// A recurring bill's amounts, shown.
 fn recurring_shown(s: &slaybudget_core::fx::Shown, mut r: Recurring) -> Recurring {
     r.typical_amount_cents = s.charge(r.typical_amount_cents);
+    r.credit_cents = s.charge(r.credit_cents);
     if let Some(saved) = r.saved.as_mut() {
         saved.min_cents = s.charge(saved.min_cents);
         saved.max_cents = s.charge(saved.max_cents);
@@ -2304,6 +2305,29 @@ pub fn undo_state(state: State<'_, AppState>) -> IpcResult<slaybudget_core::undo
 #[cfg(test)]
 mod undo_tests {
     use super::*;
+
+    #[test]
+    fn a_bills_credit_is_shown_in_the_display_currency_like_its_charge() {
+        let conn = slaybudget_core::db::open_in_memory().unwrap();
+        slaybudget_core::settings::set(&conn, "display_currency", "EUR").unwrap();
+        slaybudget_core::fx::refresh_display(&conn).unwrap();
+        let s = slaybudget_core::fx::Shown::of(&conn);
+        let r = Recurring {
+            merchant: "geico".into(),
+            category_id: None,
+            typical_amount_cents: 60_000,
+            cadence: slaybudget_core::analytics::recurring::Cadence::Yearly,
+            last_date: chrono::NaiveDate::from_ymd_opt(2026, 3, 10).unwrap(),
+            next_date: chrono::NaiveDate::from_ymd_opt(2027, 3, 10).unwrap(),
+            occurrences: 1,
+            previous_date: None,
+            credit_cents: 60_000,
+            saved: None,
+        };
+        let shown = recurring_shown(&s, r);
+        assert_ne!(shown.typical_amount_cents, 60_000, "EUR differs from USD");
+        assert_eq!(shown.credit_cents, shown.typical_amount_cents);
+    }
 
     fn patch(reviewed: Option<bool>, notes: bool, category: bool) -> TxPatchDto {
         TxPatchDto {

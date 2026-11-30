@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSeed } from './sample-data';
 import { createMemoryIpc } from './ipc';
+import { displayName } from '@/features/analytics/recurrings-model';
 
 const TODAY = new Date(2026, 10, 21); // Nov 21, 2026
 
@@ -93,5 +94,22 @@ describe('sampleSeed starter tags', () => {
     const starters = (seed.tags ?? []).filter((t) => ['Trip', 'One-off', 'Gift', 'Reimbursable'].includes(t.name));
     expect(starters.map((t) => t.name)).toEqual(['Trip', 'One-off', 'Gift', 'Reimbursable']);
     expect(JSON.parse(seed.settings?.insights_ignored_tags ?? '[]')).toEqual(starters.map((t) => t.id));
+  });
+});
+
+describe('sample bills that are spread over the year (set-aside)', () => {
+  it('has a yearly bill, a one-time bill and a 12-payment laptop, each as its own bill', async () => {
+    const ipc = createMemoryIpc(sampleSeed(TODAY));
+    const bills = await ipc.listRecurring(null);
+    const by = (name: string) => bills.find((b) => b.saved?.name === name);
+    // Its own name, not the merchant cleaned up.
+    expect(displayName(by('Amazon Prime')!)).toBe('Amazon Prime');
+    expect(by('Amazon Prime')).toMatchObject({ cadence: 'yearly', occurrences: 1, lastDate: '2026-03-18' });
+    expect(by('IRS')).toMatchObject({ cadence: 'once', occurrences: 0, nextDate: '2027-03-15' });
+    expect(by('IRS')?.saved).toMatchObject({ saveFrom: '2026-09-01' });
+    expect(by('Laptop')).toMatchObject({ cadence: 'monthly', occurrences: 4, nextDate: '2026-12-06' });
+    expect(by('Laptop')?.saved).toMatchObject({ firstDue: '2026-08-06', endsOn: '2027-07-06' });
+    // Detection doesn't make a second bill for charges a saved bill has.
+    expect(bills.filter((b) => b.merchant === 'affirm')).toHaveLength(1);
   });
 });

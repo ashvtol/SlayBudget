@@ -64,6 +64,7 @@ impl Db {
                 day_of_month: Some(5),
                 also_matches: Vec::new(),
                 paid_back_by: None,
+                schedule: Default::default(),
             },
         )
         .unwrap()

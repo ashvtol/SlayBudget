@@ -5,6 +5,7 @@ import { cleanMerchant } from '@/lib/merchant';
 import type { Cadence, Category, NewRecurring, SavedRecurring, Transaction } from '@/lib/types';
 import { Select } from '@/components/select';
 import { MatchList } from '@/features/transactions/match-list';
+import { useProfileStore } from '@/lib/stores/profile-store';
 
 const FREQUENCIES: [Cadence, string][] = [
   ['weekly', 'Weekly'],
@@ -15,7 +16,32 @@ const FREQUENCIES: [Cadence, string][] = [
   ['biennial', 'Every 2 years'],
   ['triennial', 'Every 3 years'],
   ['quadrennial', 'Every 4 years'],
+  ['once', 'Once'],
 ];
+
+const MONTHS_STEP: Partial<Record<Cadence, number>> = { monthly: 1, quarterly: 3, yearly: 12, biennial: 24, triennial: 36, quadrennial: 48 };
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad = (n: number) => String(n).padStart(2, '0');
+const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+/** `n` payments after `first` on its cadence (a due day past a short month's end falls on its last day). */
+function stepDate(first: string, cadence: Cadence, n: number): string {
+  const [y, m, d] = first.split('-').map(Number);
+  if (cadence === 'weekly' || cadence === 'biweekly') {
+    const at = new Date(Date.UTC(y, m - 1, d + n * (cadence === 'weekly' ? 7 : 14)));
+    return at.toISOString().slice(0, 10);
+  }
+  const total = y * 12 + (m - 1) + n * (MONTHS_STEP[cadence] ?? 1);
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${pad(nm)}-${pad(Math.min(d, new Date(Date.UTC(ny, nm, 0)).getUTCDate()))}`;
+}
+/** How many payments from `first` through `last`, on its cadence. */
+function paymentsThrough(first: string, cadence: Cadence, last: string): number {
+  let n = 0;
+  while (n < 1000 && stepDate(first, cadence, n) <= last) n++;
+  return n;
+}
+const longDay = (d: string) => `${SHORT[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
 
 const dollars = (cents: number) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
 /** Dollars typed in a field as cents; empty or negative is not an amount (NaN). */
@@ -65,6 +91,23 @@ export function RecurringForm({
   const [categoryId, setCategoryId] = useState<number | null>(initial.categoryId);
   const [also, setAlso] = useState((initial.alsoMatches ?? []).join(', '));
   const [paidBack, setPaidBack] = useState((initial.paidBackBy ?? []).join(', '));
+  const [dueOn, setDueOn] = useState(initial.dueOn ?? '');
+  const [saveFrom, setSaveFrom] = useState(initial.saveFrom ?? '');
+  const [firstDue, setFirstDue] = useState(initial.firstDue ?? '');
+  const [endsOn, setEndsOn] = useState(initial.endsOn ?? '');
+  const [count, setCount] = useState('');
+  const profiles = useProfileStore((st) => st.profiles);
+  const viewing = useProfileStore((st) => st.activeProfileId);
+  const [profileId, setProfileId] = useState<number | null>(initial.profileId !== undefined ? initial.profileId : viewing);
+  const once = frequency === 'once';
+  /** Why the dates can't be saved, if they can't. */
+  const dateProblem = once && !isDate(dueOn)
+    ? 'A one-time bill needs a due date.'
+    : once && isDate(saveFrom) && saveFrom > dueOn
+      ? "Saving can't start after the due date."
+      : !once && isDate(firstDue) && isDate(endsOn) && endsOn < firstDue
+      ? "The last payment can't be before the first."
+      : null;
   const [matches, setMatches] = useState<Transaction[] | null>(null);
   /** Matching transactions you unticked; they stay unticked while the rule changes. */
   const [unticked, setUnticked] = useState<Set<number>>(new Set());
@@ -90,11 +133,27 @@ export function RecurringForm({
     const dayNum = day.trim() === '' ? null : Number(day);
     if (!name.trim() || !pattern.trim() || Number.isNaN(minCents) || Number.isNaN(maxCents) || maxCents < minCents) return null;
     if (dayNum != null && (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31)) return null;
+    if (dateProblem) return null;
+    const date = (d: string) => (isDate(d) ? d : null);
     const names = (text: string) => text.split(',').map((n) => n.trim()).filter(Boolean);
     // Left empty: still undecided if it never was decided, else "not paid back".
     const paidBackBy = names(paidBack).length > 0 ? names(paidBack) : initial.paidBackBy == null ? null : [];
-    return { name: name.trim(), categoryId, matchKind, pattern: pattern.trim(), minCents, maxCents, frequency, dayOfMonth: dayNum, alsoMatches: names(also), paidBackBy };
-  }, [name, categoryId, matchKind, pattern, min, max, frequency, day, also, paidBack, initial.paidBackBy]);
+    return {
+      name: name.trim(), categoryId, matchKind, pattern: pattern.trim(), minCents, maxCents, frequency, dayOfMonth: once ? null : dayNum,
+      alsoMatches: names(also), paidBackBy,
+      dueOn: once ? date(dueOn) : null, saveFrom: once ? date(saveFrom) : null,
+      firstDue: once ? null : date(firstDue), endsOn: once ? null : date(endsOn),
+      profileId,
+    };
+  }, [name, categoryId, matchKind, pattern, min, max, frequency, day, also, paidBack, initial.paidBackBy, once, dateProblem, dueOn, saveFrom, firstDue, endsOn, profileId]);
+
+  /** "Number of payments": the end date is the first payment and that many less one steps of its cadence. */
+  function setPayments(text: string) {
+    setCount(text);
+    const n = Number(text);
+    if (isDate(firstDue) && Number.isInteger(n) && n >= 1) setEndsOn(stepDate(firstDue, frequency, n - 1));
+  }
+  const payments = !once && isDate(firstDue) && isDate(endsOn) && endsOn >= firstDue ? paymentsThrough(firstDue, frequency, endsOn) : null;
 
   useEffect(() => {
     if (!preview || !rule) return;
@@ -150,16 +209,64 @@ export function RecurringForm({
           <input aria-label="Maximum amount" value={max} onChange={(e) => setMax(e.target.value)} className={fieldClass} style={fieldStyle} />
         </Field>
         <Field label="Frequency">
-          <Select className="w-full" selectClassName="h-[34px]" aria-label="Frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as Cadence)}>
+          <Select className="w-full" selectClassName="h-[34px]" aria-label="Frequency" value={frequency} onChange={(e) => { setFrequency(e.target.value as Cadence); setCount(''); }}>
             {FREQUENCIES.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Day of month (blank = any)">
-          <input aria-label="Day of month" value={day} onChange={(e) => setDay(e.target.value)} className={fieldClass} style={fieldStyle} />
-        </Field>
+        {once ? (
+          <Field label="Due date">
+            <input type="date" aria-label="Due date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className={fieldClass} style={fieldStyle} />
+          </Field>
+        ) : (
+          <Field label="Day of month (blank = any)">
+            <input aria-label="Day of month" value={day} onChange={(e) => setDay(e.target.value)} className={fieldClass} style={fieldStyle} />
+          </Field>
+        )}
+        {once ? (
+          <Field label="Start saving from (blank = today)">
+            <input type="date" aria-label="Start saving from" value={saveFrom} onChange={(e) => setSaveFrom(e.target.value)} className={fieldClass} style={fieldStyle} />
+          </Field>
+        ) : (
+          <>
+            <Field label="First payment (optional)">
+              <input type="date" aria-label="First payment" value={firstDue} onChange={(e) => { setFirstDue(e.target.value); setCount(''); }} className={fieldClass} style={fieldStyle} />
+            </Field>
+            <Field label="Ends on (blank = no end)">
+              <input type="date" aria-label="Ends on" value={endsOn} onChange={(e) => { setEndsOn(e.target.value); setCount(''); }} className={fieldClass} style={fieldStyle} />
+            </Field>
+            <Field label="Or calculate from number of payments">
+              <input
+                type="number"
+                min={1}
+                aria-label="Number of payments"
+                value={count}
+                disabled={!isDate(firstDue)}
+                placeholder={isDate(firstDue) ? 'e.g. 12' : 'Set the first payment'}
+                onChange={(e) => setPayments(e.target.value)}
+                className={`${fieldClass} disabled:opacity-50`}
+                style={fieldStyle}
+              />
+            </Field>
+          </>
+        )}
       </div>
+      {payments != null && (
+        <p className="m-0 -mt-1 text-[12px]" style={{ color: 'var(--muted)' }}>
+          {payments} payment{payments === 1 ? '' : 's'}, the last on {longDay(endsOn)}
+        </p>
+      )}
+      {profiles.length > 1 && (
+        <Field label="Profile">
+          <Select className="w-full" selectClassName="h-[34px]" aria-label="Profile" value={profileId == null ? '' : String(profileId)} onChange={(e) => setProfileId(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Anyone</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={String(p.id)}>{p.name}</option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label="Category">
         <CategoryPopup
           className="w-full"
@@ -183,7 +290,11 @@ export function RecurringForm({
           categoriesById={Object.fromEntries(categories.map((c) => [c.id, c]))}
         />
       )}
-      {!rule && <p className="m-0 text-[12px]" style={{ color: 'var(--warn)' }}>Fill in a name, what to match, and an amount range (from is at most to).</p>}
+      {dateProblem ? (
+        <p className="m-0 text-[12px]" style={{ color: 'var(--warn)' }}>{dateProblem}</p>
+      ) : (
+        !rule && <p className="m-0 text-[12px]" style={{ color: 'var(--warn)' }}>Fill in a name, what to match, and an amount range (from is at most to).</p>
+      )}
       {twin && <p className="m-0 text-[12px]" style={{ color: 'var(--warn)' }}>You already have {twin.name} with this rule. Saving makes a second bill.</p>}
       {error && <p className="m-0 text-[12px]" style={{ color: 'var(--neg)' }}>{error}</p>}
       <div className="flex justify-end gap-2">

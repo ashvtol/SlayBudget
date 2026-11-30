@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RecurringForm } from './recurring-form';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
+import { useProfileStore } from '@/lib/stores/profile-store';
 
 afterEach(() => cleanup());
 
@@ -63,7 +64,7 @@ describe('RecurringForm frequency', () => {
     render(<RecurringForm initial={initial} categories={[]} onSave={onSave} onCancel={() => {}} />);
     const frequency = screen.getByRole('combobox', { name: 'Frequency' });
     const options = [...frequency.querySelectorAll('option')].map((o) => o.textContent);
-    expect(options).toEqual(['Weekly', 'Every 2 weeks', 'Monthly', 'Quarterly', 'Annually', 'Every 2 years', 'Every 3 years', 'Every 4 years']);
+    expect(options).toEqual(['Weekly', 'Every 2 weeks', 'Monthly', 'Quarterly', 'Annually', 'Every 2 years', 'Every 3 years', 'Every 4 years', 'Once']);
     await user.selectOptions(frequency, 'Every 3 years');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ frequency: 'triennial' }), []);
@@ -134,5 +135,100 @@ describe('RecurringForm matching transactions', () => {
   it('editing a bill shows no list', () => {
     render(<RecurringForm initial={initial} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
     expect(screen.queryByText(/^Matches \d+ transaction/)).toBeNull();
+  });
+});
+
+describe('RecurringForm: one-time bills and installments (set-aside)', () => {
+  const blank = { name: 'IRS', categoryId: null, matchKind: 'contains' as const, pattern: 'irs usataxpymt', minCents: 100000, maxCents: 140000, frequency: 'monthly' as const, dayOfMonth: null };
+
+  it('Once shows Due date and Start saving from, hides the day of month, and saves them', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    render(<RecurringForm initial={blank} categories={[]} onSave={onSave} onCancel={() => {}} />);
+    await user.selectOptions(screen.getByLabelText('Frequency'), 'once');
+    expect(screen.queryByLabelText('Day of month')).toBeNull();
+    expect(screen.queryByLabelText('Ends on')).toBeNull();
+    // 17. A one-time bill needs a due date.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText('A one-time bill needs a due date.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-15' } });
+    fireEvent.change(screen.getByLabelText('Start saving from'), { target: { value: '2026-11-01' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ frequency: 'once', dueOn: '2027-04-15', saveFrom: '2026-11-01', dayOfMonth: null, endsOn: null }), []);
+  });
+
+  it('15. calculates the end date from a number of payments: monthly from Dec 1 × 12 ends Nov 1', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    render(<RecurringForm initial={{ ...blank, name: 'Laptop', pattern: 'affirm', dayOfMonth: 1 }} categories={[]} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('First payment'), { target: { value: '2026-12-01' } });
+    await user.type(screen.getByLabelText('Number of payments'), '12');
+    expect(screen.getByLabelText('Ends on')).toHaveValue('2027-11-01');
+    expect(screen.getByText('12 payments, the last on Nov 1, 2027')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ firstDue: '2026-12-01', endsOn: '2027-11-01', dueOn: null }), []);
+  });
+
+  it('15b. quarterly × 4 ends 9 months on', async () => {
+    const user = userEvent.setup();
+    render(<RecurringForm initial={{ ...blank, frequency: 'quarterly', dayOfMonth: 1 }} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('First payment'), { target: { value: '2026-12-01' } });
+    await user.type(screen.getByLabelText('Number of payments'), '4');
+    expect(screen.getByLabelText('Ends on')).toHaveValue('2027-09-01');
+  });
+
+  it('17b. an end before the first payment is refused with a clear message', () => {
+    render(<RecurringForm initial={{ ...blank, dayOfMonth: 1 }} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('First payment'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Ends on'), { target: { value: '2026-11-01' } });
+    expect(screen.getByText("The last payment can't be before the first.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('20. the match name stays required for a one-time bill', async () => {
+    const user = userEvent.setup();
+    render(<RecurringForm initial={{ ...blank, frequency: 'once', dueOn: '2027-04-15' }} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    await user.clear(screen.getByLabelText('Match text'));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('asks whose bill it is when there are profiles, starting with the one being viewed', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    useProfileStore.setState({
+      profiles: [{ id: 1, name: 'Alex', color: '#5b8cff', sortOrder: 0 }, { id: 2, name: 'Sam', color: '#ff8c5b', sortOrder: 1 }],
+      activeProfileId: 2,
+    });
+    render(<RecurringForm initial={blank} categories={[]} onSave={onSave} onCancel={() => {}} />);
+    expect(screen.getByLabelText('Profile')).toHaveValue('2');
+    await user.selectOptions(screen.getByLabelText('Profile'), '1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ profileId: 1 }), []);
+    useProfileStore.setState({ profiles: [], activeProfileId: null });
+  });
+
+  it('with one profile there is no Profile field', () => {
+    useProfileStore.setState({ profiles: [{ id: 1, name: 'Me', color: '#5b8cff', sortOrder: 0 }], activeProfileId: null });
+    render(<RecurringForm initial={blank} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    expect(screen.queryByLabelText('Profile')).toBeNull();
+  });
+
+  it('refuses a start-saving date after the due date', async () => {
+    const user = userEvent.setup();
+    render(<RecurringForm initial={blank} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    await user.selectOptions(screen.getByLabelText('Frequency'), 'once');
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-04-15' } });
+    fireEvent.change(screen.getByLabelText('Start saving from'), { target: { value: '2027-05-01' } });
+    expect(screen.getByText("Saving can't start after the due date.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('a changed first payment clears the number of payments, so the two never disagree', async () => {
+    const user = userEvent.setup();
+    render(<RecurringForm initial={{ ...blank, dayOfMonth: 1 }} categories={[]} onSave={async () => {}} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('First payment'), { target: { value: '2026-12-01' } });
+    await user.type(screen.getByLabelText('Number of payments'), '12');
+    fireEvent.change(screen.getByLabelText('First payment'), { target: { value: '2027-02-01' } });
+    expect(screen.getByLabelText('Number of payments')).toHaveValue(null);
   });
 });

@@ -3,7 +3,7 @@
 // generator (crates/core/src/bench_data.rs), not byte-identical: screens time the app's own code, not Rust.
 
 import type { MemoryIpcSeed } from './ipc';
-import type { Transaction } from './types';
+import type { NewRecurring, Transaction } from './types';
 import { sampleSeed } from './sample-data';
 
 export type BenchSize = 'S' | 'M' | 'L';
@@ -65,11 +65,20 @@ export function benchSeed(size: BenchSize, seed = 42): MemoryIpcSeed {
     out.push({ id: out.length + 1, profileId: 1, sourceId, postedOn, description, merchant, amountCents, currency: 'USD', categoryId, categoryLocked: false, reviewed: out.length % 7 !== 0, notes: null, refundOf: null, txType });
     return true;
   };
+  // Bills that aren't monthly (set-aside), as the Rust bench data has: car insurance once a year from a month in, a
+  // laptop paid off monthly from the first 6th.
+  const renewal = new Date(last - (days - 30) * 86_400_000);
+  let firstLaptop: string | null = null;
   let cardSpent = 0;
   for (let d = days; d >= 0 && out.length < total; d--) {
     const date = new Date(last - d * 86_400_000);
     const day = date.toISOString().slice(0, 10);
     const dom = date.getUTCDate();
+    if (date.getUTCMonth() === renewal.getUTCMonth() && dom === renewal.getUTCDate()) add(day, checking, 'GEICO AUTO INSURANCE', -60_000, byName('Insurance'), 'regular');
+    if (dom === 6) {
+      firstLaptop ??= day;
+      add(day, card, 'AFFIRM INC PAYMENT', -10_000, byName(''), 'regular');
+    }
     BILLS.forEach(([name, cents, category], i) => {
       if (dom !== 1 + ((i * 7) % 28)) return;
       if (add(day, i % 3 === 0 ? checking : card, name, -cents, byName(category), 'regular') && i % 3 !== 0) cardSpent += cents;
@@ -92,5 +101,13 @@ export function benchSeed(size: BenchSize, seed = 42): MemoryIpcSeed {
     const m = merchants[random(merchants.length)];
     add('2026-11-28', card, `${m.name} EXTRA`, -(Math.floor(m.typical / 2) + random(m.typical)), m.categoryId, 'regular', m.name.toLowerCase());
   }
-  return { ...base, transactions: out, imports: [], duplicateFlags: [] };
+  const bill = (name: string, pattern: string, cents: number, frequency: NewRecurring['frequency'], dayOfMonth: number | null, more: Partial<NewRecurring> = {}): NewRecurring => ({
+    name, categoryId: null, matchKind: 'contains', pattern, minCents: Math.trunc((cents * 8) / 10), maxCents: Math.trunc((cents * 12) / 10), frequency, dayOfMonth, ...more,
+  });
+  const bills = [
+    bill('Car insurance', 'geico auto insurance', 60_000, 'yearly', renewal.getUTCDate()),
+    bill('Laptop', 'affirm inc payment', 10_000, 'monthly', 6, { firstDue: firstLaptop, endsOn: '2027-08-06' }),
+    bill('IRS', 'irs usataxpymt', 120_000, 'once', null, { dueOn: '2027-04-15', saveFrom: '2026-11-01' }),
+  ];
+  return { ...base, bills, transactions: out, imports: [], duplicateFlags: [] };
 }

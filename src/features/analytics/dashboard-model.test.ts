@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, CategoryGroup, Recurring, Transaction } from '@/lib/types';
-import { buildDashboard } from './dashboard-model';
+import { billsLine, buildDashboard } from './dashboard-model';
 
 const groups: CategoryGroup[] = [
   { id: 1, name: 'Food & Drink', emoji: '🍔', color: '#e8743b', sortOrder: 0 },
@@ -167,5 +167,131 @@ describe('buildDashboard weekly bills', () => {
     // Today Nov 5: due Nov 8, 15, 22, 29.
     const m = buildDashboard({ transactions: [], categories, groups, recurring: [weekly], today, plan: undefined });
     expect(m.month.billsCents).toBe(4000);
+  });
+});
+
+describe('buildDashboard: bills that aren\'t monthly are spread (set-aside)', () => {
+  // Today Nov 5, 2026. Budget 2,700 (300 + 200 + 2,200).
+  const saved = (id: number, name: string, frequency: Recurring['cadence'], over: Record<string, unknown> = {}) => ({
+    id, name, status: 'active', matchKind: 'merchant', pattern: `${name.toLowerCase()} 1234`, minCents: 0, maxCents: 1_000_000, frequency,
+    dayOfMonth: 10, categoryId: null, createdOn: '2025-01-05', alsoMatches: [], paidBackBy: null, ...over,
+  });
+  const bill = (id: number, name: string, cadence: Recurring['cadence'], cents: number, over: Partial<Recurring> = {}, savedOver = {}): Recurring =>
+    ({ merchant: name.toLowerCase(), categoryId: null, typicalAmountCents: cents, cadence, lastDate: '2026-03-10', nextDate: '2027-03-10', occurrences: 2,
+      previousDate: '2025-03-10', creditCents: 0, saved: saved(id, name, cadence, savedOver), ...over }) as unknown as Recurring;
+  const insurance = bill(1, 'Car insurance', 'yearly', 60000);
+  const rentBill = bill(2, 'Rent', 'monthly', 220000, { lastDate: '2026-10-01', nextDate: '2026-11-01' }, { dayOfMonth: 1 });
+  const rentPaid = { ...tx('2026-11-01', -220000, 20), recurringId: 2 };
+
+  it('7. bills = the yearly bill\'s share + monthly bills paid and due', () => {
+    const m = buildDashboard({ transactions: [rentPaid], categories, groups, recurring: [insurance, rentBill], today, spread: true });
+    expect(m.month.billsCents).toBe(220000 + 5000);
+    expect(m.month.setAside).toEqual([{ name: 'Car insurance', cents: 5000, catchUpCents: 0, due: '2027-03-10' }]);
+  });
+
+  it('7b. the month the yearly charge lands, only its share counts (no double count)', () => {
+    const march = buildDashboard({
+      transactions: [{ ...tx('2026-03-10', -60000, null), recurringId: 1 }],
+      categories, groups, recurring: [insurance], today: '2026-03-20', spread: true,
+    });
+    expect(march.month.billsCents).toBe(5000);
+    // Money really spent still counts as spent.
+    expect(march.month.spentCents).toBe(60000);
+    expect(march.month.daily.at(-1)).toBe(0);
+  });
+
+  it('8. a charge that lands early catches up the part not set aside', () => {
+    const early = bill(1, 'Car insurance', 'yearly', 60000, { previousDate: null }, { createdOn: '2026-02-12' });
+    const m = buildDashboard({ transactions: [{ ...tx('2026-03-10', -60000, null), recurringId: 1 }], categories, groups, recurring: [early], today: '2026-03-20', spread: true });
+    expect(m.month.billsCents).toBe(5000 + 50000);
+    expect(m.month.setAside[0]).toMatchObject({ cents: 5000, catchUpCents: 50000 });
+  });
+
+  it('3. a paused bill has no share: its charge this month counts in full', () => {
+    const paused = bill(1, 'Car insurance', 'yearly', 60000, {}, { status: 'paused' });
+    const m = buildDashboard({ transactions: [{ ...tx('2026-11-03', -60000, null), recurringId: 1 }], categories, groups, recurring: [paused], today, spread: true });
+    expect(m.month.billsCents).toBe(60000);
+    expect(m.month.setAside).toEqual([]);
+  });
+
+  it('a once bill sets aside its month\'s part', () => {
+    const irs = bill(3, 'IRS', 'once', 120000, { occurrences: 0, previousDate: null, nextDate: '2027-04-15' }, { dueOn: '2027-04-15', saveFrom: '2026-11-01', dayOfMonth: null });
+    const m = buildDashboard({ transactions: [], categories, groups, recurring: [irs], today, spread: true });
+    expect(m.month.billsCents).toBe(20000);
+  });
+
+  it('9. switched off, Free to spend is today\'s figure', () => {
+    const off = buildDashboard({ transactions: [rentPaid], categories, groups, recurring: [insurance, rentBill], today, spread: false });
+    expect(off.month.billsCents).toBe(220000);
+    expect(off.month.setAside).toEqual([]);
+  });
+});
+
+describe('billsLine: why Free to spend sets this much aside (10)', () => {
+  const $ = (c: number) => `$${c / 100}`;
+  const item = (name: string, cents: number, due: string, catchUpCents = 0) => ({ name, cents, catchUpCents, due });
+
+  it('names one spread bill with its due month', () => {
+    expect(billsLine(43000, [item('Car insurance', 5000, '2027-03-10')], '2026-11-05', $)).toBe('Bills $430 this month, including $50 set aside for Car insurance (due Mar)');
+  });
+
+  it('names the biggest and counts the others', () => {
+    const items = [item('Domain', 1000, '2027-06-01'), item('Car insurance', 5000, '2027-03-10'), item('IRS', 20000, '2027-04-15')];
+    expect(billsLine(50000, items, '2026-11-05', $)).toBe('Bills $500 this month, including $260 set aside for IRS (due Apr) and 2 others');
+    expect(billsLine(50000, items.slice(1), '2026-11-05', $)).toBe('Bills $500 this month, including $250 set aside for IRS (due Apr) and 1 other');
+  });
+
+  it('says what a charge that came early adds', () => {
+    expect(billsLine(55000, [item('Car insurance', 5000, '2027-03-10', 50000)], '2026-03-20', $)).toBe(
+      'Bills $550 this month, including $50 set aside for Car insurance (due Mar) and $500 not yet set aside for it',
+    );
+  });
+
+  it('a due date more than a year out says the year', () => {
+    expect(billsLine(2000, [item('Passport', 2000, '2028-02-01')], '2026-11-05', $)).toBe('Bills $20 this month, including $20 set aside for Passport (due Feb 2028)');
+  });
+
+  it('nothing spread, no line', () => {
+    expect(billsLine(43000, [], '2026-11-05', $)).toBeNull();
+  });
+});
+
+describe('buildDashboard: review fixes (set-aside)', () => {
+  const saved = (id: number, name: string, frequency: Recurring['cadence'], over: Record<string, unknown> = {}) => ({
+    id, name, status: 'active', matchKind: 'merchant', pattern: `${name.toLowerCase()} 1234`, minCents: 0, maxCents: 1_000_000, frequency,
+    dayOfMonth: 15, categoryId: null, createdOn: '2025-01-05', alsoMatches: [], paidBackBy: null, ...over,
+  });
+  const bill = (id: number, name: string, cadence: Recurring['cadence'], cents: number, over: Partial<Recurring> = {}, savedOver = {}): Recurring =>
+    ({ merchant: name.toLowerCase(), categoryId: null, typicalAmountCents: cents, cadence, lastDate: '2026-03-10', nextDate: '2027-03-10', occurrences: 2,
+      previousDate: '2025-03-10', creditCents: 0, saved: saved(id, name, cadence, savedOver), ...over }) as unknown as Recurring;
+
+  it('an installment past its last payment is not due again', () => {
+    const laptop = bill(1, 'Laptop', 'monthly', 10000, { lastDate: '2026-10-15', nextDate: '2026-11-15', occurrences: 12 }, { endsOn: '2026-10-15' });
+    for (const spread of [true, false]) {
+      const m = buildDashboard({ transactions: [], categories, groups, recurring: [laptop], today, spread });
+      expect(m.month.billsCents).toBe(0);
+      expect(m.upcoming).toEqual([]);
+    }
+  });
+
+  it('a one-time bill already paid is not due again (setting off)', () => {
+    const irs = bill(2, 'IRS', 'once', 120000, { lastDate: '2026-10-20', nextDate: '2026-11-15', occurrences: 1 }, { dueOn: '2026-11-15', saveFrom: '2026-06-01', dayOfMonth: null });
+    const m = buildDashboard({ transactions: [], categories, groups, recurring: [irs], today, spread: false });
+    expect(m.month.billsCents).toBe(0);
+    expect(m.upcoming).toEqual([]);
+  });
+
+  it('the catch-up comes from what was charged, so a price rise is never hidden', () => {
+    // Usually $600, charged $700 a full year after the last: $50 share + the $100 more.
+    const rose = bill(3, 'Car insurance', 'yearly', 60000, { lastDate: '2026-11-03', previousDate: '2025-11-03' });
+    const m = buildDashboard({ transactions: [{ ...tx('2026-11-03', -70000, null), recurringId: 3 }], categories, groups, recurring: [rose], today, spread: true });
+    expect(m.month.billsCents).toBe(5000 + 10000);
+  });
+
+  it('a full year of rounded shares leaves no catch-up of a few cents', () => {
+    // $139 a year sets aside $11.58 a month: 12 of them are $138.96.
+    const prime = bill(4, 'Amazon Prime', 'yearly', 13900, { lastDate: '2026-11-03', previousDate: '2025-11-03' });
+    const m = buildDashboard({ transactions: [{ ...tx('2026-11-03', -13900, null), recurringId: 4 }], categories, groups, recurring: [prime], today, spread: true });
+    expect(m.month.setAside).toEqual([{ name: 'Amazon Prime', cents: 1158, catchUpCents: 0, due: '2027-03-10' }]);
   });
 });

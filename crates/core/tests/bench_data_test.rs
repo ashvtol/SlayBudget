@@ -68,3 +68,28 @@ fn it_looks_like_real_money_bills_paychecks_transfers_and_refunds() {
         .unwrap();
     assert_eq!(accounts, 3);
 }
+
+#[test]
+fn it_has_bills_that_arent_monthly_a_yearly_a_one_time_and_an_installment() {
+    use slaybudget_core::analytics::recurring::Cadence;
+    let conn = open_in_memory().unwrap();
+    generate(&conn, Size::S, 7).unwrap();
+    let bills = slaybudget_core::recurrings::list(&conn).unwrap();
+    let yearly = bills
+        .iter()
+        .find(|b| b.name == "Car insurance")
+        .expect("yearly bill");
+    assert_eq!(yearly.frequency, Cadence::Yearly);
+    assert!(bills
+        .iter()
+        .any(|b| b.frequency == Cadence::Once && b.schedule.due_on.is_some()));
+    assert!(bills.iter().any(|b| b.schedule.ends_on.is_some()));
+    let charged: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM transactions WHERE recurring_id = ?1",
+            [yearly.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(charged >= 1, "the yearly bill has its charge");
+}

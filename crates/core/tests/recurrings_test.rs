@@ -71,6 +71,7 @@ fn netflix() -> NewRecurring {
         day_of_month: Some(5),
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     }
 }
 
@@ -508,6 +509,7 @@ fn a_bill_paid_every_few_years_is_next_due_that_many_years_on() {
             day_of_month: Some(18),
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         };
         let id = recurrings::create(&db.conn, &rule).unwrap();
         assert_eq!(recurrings::get(&db.conn, id).unwrap().frequency, frequency);
@@ -543,6 +545,7 @@ fn walmart(pattern: &str) -> NewRecurring {
         day_of_month: Some(22),
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     }
 }
 
@@ -660,6 +663,7 @@ fn recurrings_rule(s: &recurrings::SavedRecurring) -> NewRecurring {
         day_of_month: s.day_of_month,
         also_matches: s.also_matches.clone(),
         paid_back_by: s.paid_back_by.clone(),
+        schedule: Default::default(),
     }
 }
 
@@ -716,6 +720,7 @@ fn nespresso() -> NewRecurring {
         day_of_month: Some(8),
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     }
 }
 

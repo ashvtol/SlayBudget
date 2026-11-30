@@ -450,3 +450,57 @@ describe('buildRecurrings outlook', () => {
     expect(m.outlook.days.filter((d) => d.bills.length).map((d) => d.date)).toEqual(['2026-12-13']);
   });
 });
+
+describe('buildRecurrings: set-aside, installments and one-time bills', () => {
+  const savedBill = (id: number, name: string, frequency: Recurring['cadence'], over: Record<string, unknown> = {}) => ({
+    id, name, status: 'active', matchKind: 'merchant', pattern: `${name.toLowerCase()} 1234`, minCents: 0, maxCents: 1_000_000, frequency,
+    dayOfMonth: 10, categoryId: null, createdOn: '2025-01-05', alsoMatches: [], paidBackBy: null, ...over,
+  });
+  const charge = (bill: number, postedOn: string, cents: number): Transaction => ({ ...tx(`bill${bill}`, postedOn, cents), recurringId: bill });
+  const view = (id: number, name: string, cadence: Recurring['cadence'], cents: number, over: Partial<Recurring>, savedOver = {}): Recurring =>
+    ({ merchant: `bill${id}`, categoryId: null, typicalAmountCents: cents, cadence, lastDate: '2026-05-10', nextDate: '2027-05-10', occurrences: 1,
+      previousDate: null, creditCents: 0, saved: savedBill(id, name, cadence, savedOver), ...over }) as unknown as Recurring;
+
+  const insurance = view(1, 'Car insurance', 'yearly', 60000, {});
+  const laptop = view(2, 'Laptop', 'monthly', 10000, { lastDate: '2026-11-01', nextDate: '2026-12-01', occurrences: 3 }, { dayOfMonth: 1, endsOn: '2027-08-01' });
+  const irs = view(3, 'IRS', 'once', 120000, { lastDate: '2026-01-01', nextDate: '2027-04-15', occurrences: 0 }, { dueOn: '2027-04-15', saveFrom: '2026-11-01', dayOfMonth: null });
+  const old = view(4, 'Phone plan', 'monthly', 5000, { lastDate: '2026-09-01', nextDate: '2026-10-01', occurrences: 6 }, { dayOfMonth: 1, endsOn: '2026-09-01' });
+  const charges = [
+    charge(1, '2026-05-10', -60000),
+    charge(2, '2026-09-01', -10000), charge(2, '2026-10-01', -10000), charge(2, '2026-11-01', -10000),
+    charge(4, '2026-09-01', -5000),
+  ];
+  const m = buildRecurrings({ recurring: [insurance, laptop, irs, old], transactions: charges, today: TODAY });
+  const item = (name: string) => [...m.thisMonth, ...m.future, ...m.stale].find((i) => i.rules.name === name)!;
+
+  it('a yearly bill sets aside $50 a month, with about $300 saved by now (6 months on)', () => {
+    expect(item('Car insurance').setAside).toEqual({ shareCents: 5000, savedByNowCents: 30000 });
+  });
+
+  it('monthly bills set nothing aside', () => {
+    expect(item('Laptop').setAside).toBeNull();
+  });
+
+  it('16. an installment counts the payments left; one past its end date is Ended', () => {
+    expect(item('Laptop').left).toBe(9);
+    expect(item('Laptop').ended).toBe(false);
+    expect(item('Phone plan').ended).toBe(true);
+    expect(item('Phone plan').left).toBe(0);
+  });
+
+  it('12. a one-time bill with no charge yet is "Not charged yet", saving $200 a month', () => {
+    expect(item('IRS').notChargedYet).toBe(true);
+    expect(item('IRS').setAside).toEqual({ shareCents: 20000, savedByNowCents: 20000 });
+    expect(item('Car insurance').notChargedYet).toBe(false);
+  });
+
+  it('the summary totals what is set aside each month', () => {
+    expect(m.outlook.setAsideCents).toBe(5000 + 20000);
+  });
+
+  it('ended bills leave the next 30 days', () => {
+    const ended = view(5, 'Gym', 'monthly', 4000, { lastDate: '2026-11-15', nextDate: '2026-12-15', occurrences: 4 }, { dayOfMonth: 15, endsOn: '2026-11-15' });
+    const mm = buildRecurrings({ recurring: [ended], transactions: [charge(5, '2026-11-15', -4000)], today: TODAY });
+    expect(mm.outlook.dueCents).toBe(0);
+  });
+});

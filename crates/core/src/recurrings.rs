@@ -7,7 +7,7 @@ use crate::error::{CoreError, Result};
 use crate::profiles::ProfileId;
 use crate::settings;
 use crate::transactions::{self, TransactionId};
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Duration, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
@@ -46,6 +46,37 @@ impl Status {
     }
 }
 
+/// When a bill is due beyond its frequency: a one-time bill's dates, an installment's end, a hand-added bill's first
+/// payment, and whose bill it is. All optional; an ordinary bill has none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Schedule {
+    /// A one-time bill's due date (frequency `Once`).
+    pub due_on: Option<NaiveDate>,
+    /// When to start saving for a one-time bill; `None` = the day it was added.
+    pub save_from: Option<NaiveDate>,
+    /// A repeating bill's last payment (included).
+    pub ends_on: Option<NaiveDate>,
+    /// A hand-added bill's first payment, before any charge links.
+    pub first_due: Option<NaiveDate>,
+    /// Whose bill it is, when profiles exist.
+    pub profile_id: Option<ProfileId>,
+}
+
+impl Schedule {
+    /// Only what applies to `frequency`: a one-time bill has no end, a repeating one no due or start-saving date.
+    fn for_frequency(&self, frequency: Cadence) -> Schedule {
+        let once = frequency == Cadence::Once;
+        Schedule {
+            due_on: self.due_on.filter(|_| once),
+            save_from: self.save_from.filter(|_| once),
+            ends_on: self.ends_on.filter(|_| !once),
+            first_due: self.first_due.filter(|_| !once),
+            profile_id: self.profile_id,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewRecurring {
@@ -65,6 +96,8 @@ pub struct NewRecurring {
     /// Names of credits that pay it back; `None` = never decided, empty = not paid back.
     #[serde(default)]
     pub paid_back_by: Option<Vec<String>>,
+    #[serde(flatten, default)]
+    pub schedule: Schedule,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +117,8 @@ pub struct SavedRecurring {
     pub created_on: String,
     pub also_matches: Vec<String>,
     pub paid_back_by: Option<Vec<String>>,
+    #[serde(flatten)]
+    pub schedule: Schedule,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +129,10 @@ pub struct MatchReport {
 }
 
 const DAY_WINDOW: i64 = 3;
+/// A one-time bill's charge can post up to this many days after its due date.
+const ONCE_LATE_DAYS: i64 = 7;
+/// With no start-saving date, a one-time bill's charge is looked for from this many days before its due date.
+const ONCE_EARLY_DAYS: i64 = 30;
 const SEEDED_KEY: &str = "recurrings_seeded";
 
 fn validate(r: &NewRecurring) -> Result<()> {
@@ -113,6 +152,27 @@ fn validate(r: &NewRecurring) -> Result<()> {
             "the day of the month must be 1 to 31".into(),
         ));
     }
+    if r.frequency == Cadence::Once && r.schedule.due_on.is_none() {
+        return Err(CoreError::Invalid(
+            "a one-time bill needs a due date".into(),
+        ));
+    }
+    if let (Cadence::Once, Some(due), Some(from)) =
+        (r.frequency, r.schedule.due_on, r.schedule.save_from)
+    {
+        if from > due {
+            return Err(CoreError::Invalid(
+                "saving can't start after the due date".into(),
+            ));
+        }
+    }
+    if let (Some(first), Some(end)) = (r.schedule.first_due, r.schedule.ends_on) {
+        if r.frequency != Cadence::Once && end < first {
+            return Err(CoreError::Invalid(
+                "the last payment can't be before the first".into(),
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -124,6 +184,17 @@ fn row_to_saved(r: &rusqlite::Row<'_>) -> rusqlite::Result<SavedRecurring> {
     let years: u32 = r.get(11)?;
     let also: String = r.get(12)?;
     let credits: Option<String> = r.get(13)?;
+    let date = |i: usize| -> rusqlite::Result<Option<NaiveDate>> {
+        Ok(r.get::<_, Option<String>>(i)?
+            .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok()))
+    };
+    let schedule = Schedule {
+        due_on: date(14)?,
+        save_from: date(15)?,
+        ends_on: date(16)?,
+        first_due: date(17)?,
+        profile_id: r.get(18)?,
+    };
     Ok(SavedRecurring {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -136,12 +207,13 @@ fn row_to_saved(r: &rusqlite::Row<'_>) -> rusqlite::Result<SavedRecurring> {
         pattern: r.get(4)?,
         min_cents: r.get(5)?,
         max_cents: r.get(6)?,
-        frequency: Cadence::from_stored(&freq, years),
+        frequency: Cadence::from_stored(&freq, years, schedule.due_on.is_some()),
         day_of_month: r.get(8)?,
         status: Status::parse(&status),
         created_on: created.get(..10).unwrap_or(&created).to_string(),
         also_matches: split_names(&also),
         paid_back_by: credits.as_deref().map(split_names),
+        schedule,
     })
 }
 
@@ -169,7 +241,7 @@ pub(crate) fn join_names(names: &[String]) -> String {
     out.join("\n")
 }
 
-const COLS: &str = "id, name, category_id, match_kind, pattern, min_cents, max_cents, frequency, day_of_month, status, created_at, every_years, also_names, credit_names";
+const COLS: &str = "id, name, category_id, match_kind, pattern, min_cents, max_cents, frequency, day_of_month, status, created_at, every_years, also_names, credit_names, due_on, save_from, ends_on, first_due, profile_id";
 
 pub fn list(conn: &Connection) -> Result<Vec<SavedRecurring>> {
     let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM recurrings ORDER BY id"))?;
@@ -257,6 +329,26 @@ fn fits(r: &NewRecurring, c: &Candidate) -> bool {
         .chain(&r.also_matches)
         .any(|p| one_name_fits(r.match_kind, p, c));
     if !name_ok {
+        return false;
+    }
+    // A one-time bill's charge comes while you save for it or just after it's due; nothing after an installment's last
+    // payment (and the days a charge takes to post).
+    if r.frequency == Cadence::Once {
+        let Some(due) = r.schedule.due_on else {
+            return false;
+        };
+        let from = r
+            .schedule
+            .save_from
+            .unwrap_or(due - Duration::days(ONCE_EARLY_DAYS));
+        if c.posted_on < from || c.posted_on > due + Duration::days(ONCE_LATE_DAYS) {
+            return false;
+        }
+    }
+    if r.schedule
+        .ends_on
+        .is_some_and(|end| c.posted_on > end + Duration::days(DAY_WINDOW))
+    {
         return false;
     }
     match r.day_of_month {
@@ -380,6 +472,10 @@ pub fn refresh_counts_on(conn: &Connection) -> Result<usize> {
 /// Whether two charges fall in the same billing period, so the bill already has its charge for `date`. A monthly bill
 /// with a due day: they pay the same due date. Otherwise: within half a period of each other.
 fn same_period(date: NaiveDate, other: NaiveDate, frequency: Cadence, day: Option<u32>) -> bool {
+    // A one-time bill has one period: it takes one charge.
+    if frequency == Cadence::Once {
+        return true;
+    }
     if let (Cadence::Monthly, Some(d)) = (frequency, day) {
         return due_paid(date, d) == due_paid(other, d);
     }
@@ -444,6 +540,7 @@ fn rule_of(s: &SavedRecurring) -> NewRecurring {
         day_of_month: s.day_of_month,
         also_matches: s.also_matches.clone(),
         paid_back_by: s.paid_back_by.clone(),
+        schedule: s.schedule.clone(),
     }
 }
 
@@ -526,6 +623,15 @@ pub fn rematch(conn: &Connection, id: i64) -> Result<MatchReport> {
             dates.push(c.posted_on);
         }
     }
+    // A one-time bill keeps one charge: the nearest its due date (the earlier on a tie).
+    if let (Cadence::Once, Some(due)) = (saved.frequency, saved.schedule.due_on) {
+        let keep = all
+            .iter()
+            .filter(|c| after.contains(&c.id))
+            .min_by_key(|c| ((c.posted_on - due).num_days().abs(), c.posted_on, c.id))
+            .map(|c| c.id);
+        after = keep.into_iter().collect();
+    }
     crate::db::atomically(conn, |tx| {
         for gone in before.difference(&after) {
             tx.execute(
@@ -549,10 +655,15 @@ pub fn rematch(conn: &Connection, id: i64) -> Result<MatchReport> {
 
 pub fn create(conn: &Connection, r: &NewRecurring) -> Result<i64> {
     validate(r)?;
+    let mut sched = r.schedule.for_frequency(r.frequency);
+    // A one-time bill saves from the day it's added unless told otherwise (the set-aside maths and matching agree).
+    if r.frequency == Cadence::Once && sched.save_from.is_none() {
+        sched.save_from = Some(chrono::Utc::now().date_naive());
+    }
     conn.execute(
         "INSERT INTO recurrings (name, category_id, match_kind, pattern, min_cents, max_cents, frequency, day_of_month, every_years,
-            also_names, credit_names)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            also_names, credit_names, due_on, save_from, ends_on, first_due, profile_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         params![
             r.name.trim(),
             r.category_id,
@@ -564,7 +675,12 @@ pub fn create(conn: &Connection, r: &NewRecurring) -> Result<i64> {
             r.day_of_month,
             r.frequency.stored().1,
             join_names(&r.also_matches),
-            r.paid_back_by.as_deref().map(join_names)
+            r.paid_back_by.as_deref().map(join_names),
+            sched.due_on.map(|d| d.to_string()),
+            sched.save_from.map(|d| d.to_string()),
+            sched.ends_on.map(|d| d.to_string()),
+            sched.first_due.map(|d| d.to_string()),
+            sched.profile_id
         ],
     )?;
     let id = conn.last_insert_rowid();
@@ -574,10 +690,19 @@ pub fn create(conn: &Connection, r: &NewRecurring) -> Result<i64> {
 
 pub fn update(conn: &Connection, id: i64, r: &NewRecurring) -> Result<MatchReport> {
     validate(r)?;
+    let mut sched = r.schedule.for_frequency(r.frequency);
+    if r.frequency == Cadence::Once && sched.save_from.is_none() {
+        let before = get(conn, id)?;
+        sched.save_from = before
+            .schedule
+            .save_from
+            .or_else(|| NaiveDate::parse_from_str(&before.created_on, "%Y-%m-%d").ok());
+    }
     let n = conn.execute(
         "UPDATE recurrings SET name = ?1, category_id = ?2, match_kind = ?3, pattern = ?4, min_cents = ?5,
             max_cents = ?6, frequency = ?7, day_of_month = ?8, every_years = ?10, also_names = ?11,
-            credit_names = ?12 WHERE id = ?9",
+            credit_names = ?12, due_on = ?13, save_from = ?14, ends_on = ?15, first_due = ?16, profile_id = ?17
+         WHERE id = ?9",
         params![
             r.name.trim(),
             r.category_id,
@@ -590,7 +715,12 @@ pub fn update(conn: &Connection, id: i64, r: &NewRecurring) -> Result<MatchRepor
             id,
             r.frequency.stored().1,
             join_names(&r.also_matches),
-            r.paid_back_by.as_deref().map(join_names)
+            r.paid_back_by.as_deref().map(join_names),
+            sched.due_on.map(|d| d.to_string()),
+            sched.save_from.map(|d| d.to_string()),
+            sched.ends_on.map(|d| d.to_string()),
+            sched.first_due.map(|d| d.to_string()),
+            sched.profile_id
         ],
     )?;
     if n == 0 {
@@ -697,7 +827,10 @@ pub fn match_new(conn: &Connection, tx_ids: &[TransactionId]) -> Result<usize> {
     // Charges on the usual day first, so a one-off earlier in the month can't take the period.
     let mut taken: HashSet<TransactionId> = HashSet::new();
     for c in &fresh {
-        if let Some(s) = saved.iter().find(|s| fits(&rule_of(s), c)) {
+        let open = |s: &&SavedRecurring| {
+            s.frequency != Cadence::Once || dates.get(&s.id).is_none_or(|ds| ds.is_empty())
+        };
+        if let Some(s) = saved.iter().filter(open).find(|s| fits(&rule_of(s), c)) {
             link(conn, s, c, &mut linked)?;
             dates.entry(s.id).or_default().push(c.posted_on);
             taken.insert(c.id);
@@ -776,6 +909,7 @@ fn from_detected(r: &Recurring) -> NewRecurring {
         day_of_month: day_for(r.cadence, r.last_date),
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     }
 }
 
@@ -889,6 +1023,60 @@ fn median(mut xs: Vec<i64>) -> i64 {
     }
 }
 
+/// What came back for a bill's latest charge: money in carrying one of its "paid back by" names, within
+/// `CREDIT_WINDOW_DAYS` of the charge and no bigger than it, the nearest (then the closest amount), as the Recurrings
+/// screen pairs them. Positive cents, 0 when none.
+fn latest_credit(
+    conn: &Connection,
+    s: &SavedRecurring,
+    charged_on: NaiveDate,
+    size: i64,
+    profile_id: Option<ProfileId>,
+) -> Result<i64> {
+    let names: Vec<String> = s
+        .paid_back_by
+        .iter()
+        .flatten()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| !n.is_empty())
+        .collect();
+    if names.is_empty() {
+        return Ok(0);
+    }
+    let window = Duration::days(crate::credits::CREDIT_WINDOW_DAYS);
+    let mut stmt = conn.prepare_cached(
+        "SELECT posted_on, amount_cents, merchant, description FROM transactions
+         WHERE parent_id IS NULL AND amount_cents > 0 AND posted_on BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR profile_id = ?3)",
+    )?;
+    let rows: Vec<(String, i64, String, String)> = stmt
+        .query_map(
+            params![
+                (charged_on - window).to_string(),
+                (charged_on + window).to_string(),
+                profile_id
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter(|(_, cents, merchant, description)| {
+            *cents <= size
+                && names.iter().any(|n| {
+                    merchant.trim().to_lowercase() == *n
+                        || normalize_description(description).contains(&normalize_description(n))
+                })
+        })
+        .filter_map(|(d, cents, _, _)| {
+            let day = NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()?;
+            Some(((day - charged_on).num_days().abs(), size - cents, cents))
+        })
+        .min()
+        .map(|(_, _, cents)| cents)
+        .unwrap_or(0))
+}
+
 /// Each saved recurring as the Recurrings screen's view, built from its linked charges.
 pub fn views(conn: &Connection, profile_id: Option<ProfileId>) -> Result<Vec<Recurring>> {
     let mut out = Vec::new();
@@ -902,9 +1090,16 @@ pub fn views(conn: &Connection, profile_id: Option<ProfileId>) -> Result<Vec<Rec
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })?
             .collect::<std::result::Result<_, _>>()?;
-        // A profile sees only bills it pays.
+        // A profile sees only bills it pays, and a bill with no charges at all yet that's its own.
         if profile_id.is_some() && charges.is_empty() {
-            continue;
+            let charged_anywhere: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM transactions WHERE recurring_id = ?1)",
+                [s.id],
+                |r| r.get(0),
+            )?;
+            if charged_anywhere || s.schedule.profile_id != profile_id {
+                continue;
+            }
         }
         let last_date = charges
             .last()
@@ -926,6 +1121,25 @@ pub fn views(conn: &Connection, profile_id: Option<ProfileId>) -> Result<Vec<Rec
         let category_id = s
             .category_id
             .or_else(|| charges.iter().rev().find_map(|(_, _, c)| *c));
+        // Before its first charge, a bill is due on its first payment (or a one-time bill's due date); a one-time
+        // bill stays on its due date once paid.
+        let next_date = match (charges.is_empty(), s.schedule.due_on) {
+            (_, Some(due)) => due,
+            (true, None) => s
+                .schedule
+                .first_due
+                .unwrap_or_else(|| next_due(&s, last_date)),
+            (false, None) => next_due(&s, last_date),
+        };
+        let previous_date = charges
+            .iter()
+            .rev()
+            .nth(1)
+            .and_then(|(d, _, _)| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
+        let credit_cents = match charges.last() {
+            Some((_, amount, _)) => latest_credit(conn, &s, last_date, -amount, profile_id)?,
+            None => 0,
+        };
         out.push(Recurring {
             merchant: if s.match_kind == MatchKind::Merchant {
                 s.pattern.clone()
@@ -936,8 +1150,10 @@ pub fn views(conn: &Connection, profile_id: Option<ProfileId>) -> Result<Vec<Rec
             typical_amount_cents: typical,
             cadence: s.frequency,
             last_date,
-            next_date: next_due(&s, last_date),
+            next_date,
             occurrences: charges.len(),
+            previous_date,
+            credit_cents,
             saved: Some(s),
         });
     }
@@ -1009,5 +1225,6 @@ pub fn draft_from_transaction(conn: &Connection, tx_id: TransactionId) -> Result
         day_of_month: day_for(frequency, t.posted_on),
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     })
 }

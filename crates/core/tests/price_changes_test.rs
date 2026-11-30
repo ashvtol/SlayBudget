@@ -60,6 +60,7 @@ impl Db {
                 day_of_month: Some(5),
                 also_matches: Vec::new(),
                 paid_back_by: None,
+                schedule: Default::default(),
             },
         )
         .unwrap()
@@ -83,6 +84,7 @@ impl Db {
                 day_of_month: None,
                 also_matches: Vec::new(),
                 paid_back_by: None,
+                schedule: Default::default(),
             },
         )
         .unwrap();
@@ -234,6 +236,7 @@ fn editing_a_bill_after_a_price_change_keeps_its_older_charges() {
         day_of_month: s.day_of_month,
         also_matches: Vec::new(),
         paid_back_by: None,
+        schedule: Default::default(),
     };
     recurrings::update(&db.conn, bill, &edit).unwrap();
     assert_eq!(db.count(bill), 7);
@@ -326,6 +329,7 @@ fn bills_that_share_a_name_are_suggested_for_merging() {
             day_of_month: None,
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         },
     )
     .unwrap();
@@ -505,6 +509,7 @@ fn monthly(db: &Db, name: &str, pattern: &str, cents: i64, day: Option<u32>) -> 
             day_of_month: day,
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         },
     )
     .unwrap()
@@ -619,6 +624,7 @@ fn a_payment_app_charge_to_someone_else_is_not_asked_about_as_a_new_price() {
             day_of_month: Some(28),
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         },
     )
     .unwrap();
@@ -658,6 +664,7 @@ fn renamed_bills_with_different_frequencies_are_not_suggested() {
             day_of_month: Some(13),
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         },
     )
     .unwrap();
@@ -687,6 +694,7 @@ fn a_big_payment_to_the_person_a_bill_names_is_asked_about() {
             day_of_month: Some(28),
             also_matches: Vec::new(),
             paid_back_by: None,
+            schedule: Default::default(),
         },
     )
     .unwrap();

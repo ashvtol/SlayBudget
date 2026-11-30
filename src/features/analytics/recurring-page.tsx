@@ -35,6 +35,7 @@ const CADENCE_LABEL: Record<Recurring['cadence'], string> = {
   biennial: 'Every 2 years',
   triennial: 'Every 3 years',
   quadrennial: 'Every 4 years',
+  once: 'Once',
 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -649,6 +650,28 @@ function PaybackPairs({ suggestion, billName, onClose }: { suggestion: PaybackSu
 }
 
 /** "Nov 21, 2026". */
+/** A bill's set-aside and dates: what it sets aside and should be saved by now, a one-time bill's due and saving dates,
+ *  an installment's last payment and how many are left. */
+function ScheduleLines({ item, currency }: { item: RecurringItem; currency: string }) {
+  const s = item.recurring.saved;
+  const lines: string[] = [];
+  if (item.setAside) {
+    lines.push(
+      `Set aside ${formatWholeMoney(item.setAside.shareCents, currency)} a month · about ${formatWholeMoney(item.setAside.savedByNowCents, currency)} should be saved by now`,
+    );
+  }
+  if (s?.frequency === 'once' && s.dueOn) lines.push(`Due ${longDay(s.dueOn)} · saving since ${longDay(s.saveFrom ?? s.createdOn)}`);
+  if (s?.endsOn) lines.push(`Last payment ${longDay(s.endsOn)}${item.ended ? ' · Ended' : item.left != null ? ` · ${item.left} left` : ''}`);
+  if (lines.length === 0) return null;
+  return (
+    <div className="-mt-4 flex flex-col gap-0.5 text-[13px]" style={{ color: 'var(--muted)' }}>
+      {lines.map((l) => (
+        <p key={l} className="m-0">{l}</p>
+      ))}
+    </div>
+  );
+}
+
 function longDay(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   return `${MONTHS[m - 1]} ${d}, ${y}`;
@@ -788,9 +811,23 @@ function BillList({
               <span className="max-w-[55%] shrink-0 truncate">{i.rules.name}</span>
               <span className="min-w-0 truncate text-[12px]" style={{ color: 'var(--muted)' }}>
                 {CADENCE_LABEL[i.recurring.cadence]}
-                {yearly?.has(i.key) && ` · ${formatWholeMoney(yearly.get(i.key) ?? 0, currency)} a year`}
+                {/* One fact after the cadence, so it isn't cut off: what a bill that isn't monthly sets aside, the payments left
+                    on one that ends, else what it costs a year. */}
+                {i.setAside && i.setAside.shareCents > 0
+                  ? ` · Set aside ${formatWholeMoney(i.setAside.shareCents, currency)}/mo`
+                  : i.left != null && !i.ended
+                    ? ` · ${i.left} left`
+                    : yearly?.has(i.key) && ` · ${formatWholeMoney(yearly.get(i.key) ?? 0, currency)} a year`}
               </span>
-              {!stale && i.late && i.recurring.saved?.status !== 'paused' && (
+              {i.ended ? (
+                <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--muted)' }} title="Past its last payment">
+                  Ended
+                </span>
+              ) : i.notChargedYet ? (
+                <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--accent)' }} title="No charge for it has come in yet">
+                  Not charged yet
+                </span>
+              ) : !stale && i.late && i.recurring.saved?.status !== 'paused' && (
                 <span
                   className="shrink-0 text-[11px] font-semibold"
                   style={{ color: 'var(--warn)' }}
@@ -888,6 +925,7 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
         </div>
       </header>
 
+      <ScheduleLines item={item} currency={currency} />
       {recent && <PriceChangeBox change={recent} currency={currency} dismissed={src.dismissedPrices} onChanged={onChanged} />}
       {checks.map((c) => (
         <PriceCheckBox

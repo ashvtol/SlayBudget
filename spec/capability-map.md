@@ -31,7 +31,7 @@ Build order:
 
 `set-aside` (added 2026-11-29, approved in another chat): its approved design is
 [docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md](../docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md);
-when its turn comes it's converted to `spec/SPEC-set-aside.md` for review.
+converted to [SPEC-set-aside.md](SPEC-set-aside.md), approved and built; shipped in 0.13.0.
 
 Anytime (small jobs, no spec needed):
 

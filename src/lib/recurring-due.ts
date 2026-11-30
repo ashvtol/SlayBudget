@@ -13,11 +13,20 @@ function addDays(day: string, n: number): string {
  * date: a weekly bill can be due several times in the rest of a month, a monthly one once.
  */
 export function dueCharges(r: Recurring, from: string, to: string): number {
+  if (!stillDue(r)) return 0;
   const step = STEP_DAYS[r.cadence];
+  const end = r.saved?.endsOn ?? null;
   let n = 0;
-  for (let day = r.nextDate; day <= to; day = step ? addDays(day, step) : '9999-12-31') {
+  for (let day = r.nextDate; day <= to && (end == null || day <= end); day = step ? addDays(day, step) : '9999-12-31') {
     if (day >= from) n++;
     if (!step) break;
   }
   return n;
+}
+
+/** Whether a bill has a charge still to come: not a one-time bill already paid, nor one past its last payment. */
+export function stillDue(r: Recurring): boolean {
+  if (r.cadence === 'once' && r.occurrences > 0) return false;
+  const end = r.saved?.endsOn;
+  return end == null || r.nextDate <= end;
 }

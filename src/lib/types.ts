@@ -262,7 +262,9 @@ export interface CashFlow {
 }
 
 /** biennial, triennial, quadrennial: every 2, 3 and 4 years (multi-year subscriptions). */
-export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'biennial' | 'triennial' | 'quadrennial';
+export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'biennial' | 'triennial' | 'quadrennial' | 'once';
+/** "Spread bills that aren't monthly over the year" in Free to spend: absent or '1' on, '0' off. */
+export const SPREAD_BILLS_SETTING = 'spread_bills';
 
 /** A charge that may be a bill at a new price, asked about once (amounts are positive cents). */
 export interface PriceCheck {
@@ -294,6 +296,10 @@ export interface Recurring {
   lastDate: string;
   nextDate: string;
   occurrences: number;
+  /** The charge before `lastDate`, if any. */
+  previousDate?: string | null;
+  /** What came back for the latest charge (its "paid back by" credit), positive cents. */
+  creditCents?: number;
   /** The saved bill behind this view; absent for a detected suggestion. */
   saved?: SavedRecurring | null;
 }
@@ -317,6 +323,16 @@ export interface NewRecurring {
   alsoMatches?: string[];
   /** Names of credits that pay it back; null = never decided, [] = not paid back. */
   paidBackBy?: string[] | null;
+  /** A one-time bill's due date (frequency 'once'). */
+  dueOn?: string | null;
+  /** When to start saving for a one-time bill; null = the day it was added. */
+  saveFrom?: string | null;
+  /** A repeating bill's last payment (included); null = no end. */
+  endsOn?: string | null;
+  /** A hand-added bill's first payment date, before any charge links. */
+  firstDue?: string | null;
+  /** Whose bill it is, when profiles exist. */
+  profileId?: number | null;
 }
 
 export interface SavedRecurring extends NewRecurring {

@@ -102,6 +102,8 @@ pub fn open_db(path: &Path) -> Result<Connection> {
     crate::recurrings::seed_if_needed(&conn)?;
     // Charges an earlier version's rules skipped join their bills now.
     crate::recurrings::link_unlinked(&conn)?;
+    // Each payment plan is its own bill, also for a bill an earlier version filled with every plan on the card.
+    crate::recurrings::plan_bills(&conn)?;
     // Credits that pay a charge back count in its category; bills paid around a month's end count in their month.
     crate::upkeep::after_change(&conn)?;
     Ok(conn)

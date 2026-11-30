@@ -5,6 +5,30 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-11-30
+### Added
+- **Payment plans become bills on their own.** A charge that says where it is in a plan ("MONTHLY INSTALLMENTS (8 OF
+  12)", "PAYMENT 3 of 4") is saved as a bill the first time it's seen, ending with its last payment ("· 4 left", then
+  Ended). A bill you already have takes its end date from such a charge; an end date you set is kept.
+- **Each payment plan is its own bill.** A card that writes every plan the same way ("MONTHLY INSTALLMENTS (n OF 12)")
+  no longer piles them into one bill: plans are told apart by price and by the count, each with its own first and last
+  payment. A bill that already held several keeps the newest (your name and category stay); the older ones become
+  their own bills, ended. A bill with a first payment date no longer claims charges from before it. The last payment
+  can be a smaller remainder, and a plan you paid ahead (4 OF 24, then 22 OF 24) stays one plan; a plan charged at
+  month end ends at a month end.
+### Changed
+- **Changing a category asks first.** On Transactions, the merchant's other transactions no longer move by themselves:
+  "Apply Coffee to other transactions?" lists them behind an ⓘ, all ticked, and they move only when you say (or keep
+  Just this one). SlayBudget still remembers the choice for future imports.
+- **An amount range when applying a category to others** ("Amount from $0.50 to $1"): only those rows are listed and
+  ticked, for a merchant whose prices are different things. **Also file future transactions this way** saves a rule
+  for that range: Apple at $0.99 to Productivity and at $21.57 to Insurance are two rules, and future imports follow
+  each.
+- **Reviewing a statement: a category you set follows right away.** The file's other rows from that merchant show it
+  before you import, with a note listing them ("Also in Transfer: 5 other ACH DEPOSIT rows") to untick any or keep
+  Only this one. Two categories for one merchant (AppleCare and iCloud from Apple) each go to the rows closest in
+  amount.
+
 ## [0.13.0] - 2026-11-29
 ### Added
 - **Bills that aren't monthly are spread over the year.** A quarterly, yearly (up to every 4 years) or one-time bill sets

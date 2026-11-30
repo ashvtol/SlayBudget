@@ -524,3 +524,117 @@ fn a_preview_leaves_nothing_to_undo() {
         "no Undo step for an import that saved nothing"
     );
 }
+
+#[test]
+fn each_preview_row_has_its_merchant_so_look_alikes_can_follow_a_category() {
+    let conn = open_in_memory().unwrap();
+    let text = csv(&[
+        ("2026-11-12", "APPLE.COM/BILL ONE APPLE PARK WA", "-21.57"),
+        ("2026-10-05", "APPLE.COM/BILL ONE APPLE PARK CU", "-0.99"),
+        ("2026-11-30", "ACH DEPOSIT INTERNET TRANSFER FR", "247.83"),
+    ]);
+    let r = import_with(
+        &conn,
+        1,
+        "Statements/Apple/nov.csv",
+        StatementFile::Csv(&text),
+        new_card("Apple Card"),
+        &opts(ReviewMode::Auto),
+    )
+    .unwrap();
+    let p = r.needs_review.expect("a review");
+    let merchant = |d: &str| {
+        p.rows
+            .iter()
+            .find(|row| row.description == d)
+            .unwrap()
+            .merchant
+            .clone()
+    };
+    assert_eq!(
+        merchant("APPLE.COM/BILL ONE APPLE PARK WA"),
+        merchant("APPLE.COM/BILL ONE APPLE PARK CU")
+    );
+    assert_eq!(
+        merchant("APPLE.COM/BILL ONE APPLE PARK WA"),
+        slaybudget_core::categorize::merchant::extract_merchant("APPLE.COM/BILL ONE APPLE PARK WA")
+    );
+    assert_ne!(
+        merchant("ACH DEPOSIT INTERNET TRANSFER FR"),
+        merchant("APPLE.COM/BILL ONE APPLE PARK WA")
+    );
+}
+
+#[test]
+fn two_categories_for_one_merchant_in_review_each_stay_where_you_put_them() {
+    let conn = open_in_memory().unwrap();
+    let cat = |name: &str| {
+        categories::list(&conn)
+            .unwrap()
+            .into_iter()
+            .find(|c| c.name == name)
+            .unwrap()
+            .id
+    };
+    let (insurance, groceries) = (cat("Insurance"), cat("Groceries"));
+    let text = csv(&[
+        ("2026-11-12", "APPLE.COM/BILL ONE APPLE PARK WA", "-21.57"),
+        ("2026-11-05", "APPLE.COM/BILL ONE APPLE PARK WA", "-0.99"),
+        ("2026-10-12", "APPLE.COM/BILL ONE APPLE PARK WA", "-21.57"),
+        ("2026-10-05", "APPLE.COM/BILL ONE APPLE PARK CU", "-0.99"),
+    ]);
+    let path = "Statements/Apple/nov.csv";
+    let p = import_with(
+        &conn,
+        1,
+        path,
+        StatementFile::Csv(&text),
+        new_card("Apple Card"),
+        &opts(ReviewMode::Auto),
+    )
+    .unwrap()
+    .needs_review
+    .unwrap();
+    let place = |date: &str| p.rows.iter().find(|r| r.posted_on == date).unwrap().place;
+    // What the review sends: your two choices, and each look-alike with the one it follows.
+    let go = ImportOptions {
+        reviewed_hash: Some(p.file_hash.clone()),
+        categories: vec![
+            RowCategory {
+                place: place("2026-11-12"),
+                category_id: insurance,
+            },
+            RowCategory {
+                place: place("2026-11-05"),
+                category_id: groceries,
+            },
+            RowCategory {
+                place: place("2026-10-12"),
+                category_id: insurance,
+            },
+            RowCategory {
+                place: place("2026-10-05"),
+                category_id: groceries,
+            },
+        ],
+        ..Default::default()
+    };
+    import_with(
+        &conn,
+        1,
+        path,
+        StatementFile::Csv(&text),
+        new_card("Apple Card"),
+        &go,
+    )
+    .unwrap();
+    let got = |cents: i64| -> Vec<Option<i64>> {
+        all(&conn)
+            .into_iter()
+            .filter(|t| t.amount_cents == cents)
+            .map(|t| t.category_id)
+            .collect()
+    };
+    assert_eq!(got(-2157), vec![Some(insurance), Some(insurance)]);
+    assert_eq!(got(-99), vec![Some(groceries), Some(groceries)]);
+}

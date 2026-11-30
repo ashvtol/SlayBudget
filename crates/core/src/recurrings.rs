@@ -351,6 +351,13 @@ fn fits(r: &NewRecurring, c: &Candidate) -> bool {
     {
         return false;
     }
+    // Nothing from before its first payment (an earlier plan written the same way isn't this one).
+    if r.schedule
+        .first_due
+        .is_some_and(|first| c.posted_on < first - Duration::days(DAY_WINDOW))
+    {
+        return false;
+    }
     match r.day_of_month {
         None => true,
         Some(day) => days_from_due(c.posted_on, day) <= DAY_WINDOW,
@@ -647,6 +654,7 @@ pub fn rematch(conn: &Connection, id: i64) -> Result<MatchReport> {
         }
         Ok(())
     })?;
+    fill_plan_end(conn, id)?;
     Ok(MatchReport {
         added: after.difference(&before).count(),
         removed: before.difference(&after).count(),
@@ -975,10 +983,276 @@ fn seed_all(conn: &Connection) -> Result<usize> {
 /// After a bulk import: seed if this is the first data, else link unlinked charges to bills.
 pub fn after_import(conn: &Connection) -> Result<()> {
     if seed_if_needed(conn)? > 0 {
+        plan_bills(conn)?;
         return Ok(());
     }
     link_unlinked(conn)?;
+    plan_bills(conn)?;
+    for s in list(conn)? {
+        fill_plan_end(conn, s.id)?;
+    }
     crate::price_changes::detect(conn)?;
+    Ok(())
+}
+
+/// A payment plan's last payment from a charge that says where it is in the plan ("MONTHLY INSTALLMENTS (8 OF 12)",
+/// "PAYMENT 3 of 4"): the charge's date and as many more payments as are left, on the bill's cadence. `None` when the
+/// text has no "N OF M" with N from 1 to M (M at most 120).
+pub fn plan_end(description: &str, posted_on: NaiveDate, cadence: Cadence) -> Option<NaiveDate> {
+    use crate::analytics::aggregate::add_months;
+    let (n, m) = plan_numbers(description)?;
+    let left = m - n;
+    Some(match cadence {
+        Cadence::Weekly => posted_on + Duration::days(7 * left as i64),
+        Cadence::Biweekly => posted_on + Duration::days(14 * left as i64),
+        Cadence::Once => return None,
+        c => {
+            let months = match c {
+                Cadence::Quarterly => 3,
+                Cadence::Yearly => 12,
+                Cadence::Biennial => 24,
+                Cadence::Triennial => 36,
+                Cadence::Quadrennial => 48,
+                _ => 1,
+            };
+            let to = add_months(posted_on, months * left);
+            // Charged on a month's last day: the last payment is on its month's last day too.
+            if (posted_on + Duration::days(1)).month() != posted_on.month() {
+                add_months(to.with_day(1).unwrap_or(to), 1)
+                    .pred_opt()
+                    .unwrap_or(to)
+            } else {
+                to
+            }
+        }
+    })
+}
+
+/// Where a charge is in a payment plan, from its text: (N, M) for "N OF M", N from 1 to M, M from 2 to 120.
+fn plan_numbers(description: &str) -> Option<(u32, u32)> {
+    let words: Vec<String> = description
+        .split_whitespace()
+        .map(|w| {
+            w.trim_matches(|c: char| c == '(' || c == ')' || c == ',')
+                .to_lowercase()
+        })
+        .collect();
+    let number = |w: &str| {
+        (!w.is_empty() && w.chars().all(|c| c.is_ascii_digit()))
+            .then(|| w.parse::<u32>().ok())
+            .flatten()
+    };
+    words.windows(3).find_map(|w| {
+        let (n, m) = (number(&w[0])?, number(&w[2])?);
+        (w[1] == "of" && (1..=m).contains(&n) && (2..=120).contains(&m)).then_some((n, m))
+    })
+}
+
+/// One payment plan in your charges: the same merchant and price, counting up "N OF M" about a month apart.
+struct Plan {
+    merchant: String,
+    cents: i64,
+    m: u32,
+    last_n: u32,
+    first_on: NaiveDate,
+    last_on: NaiveDate,
+    last_description: String,
+    ids: Vec<TransactionId>,
+}
+
+/// A plan's price, give or take rounding.
+fn same_price(a: i64, b: i64) -> bool {
+    (a - b).abs() <= (a.abs() * 2 / 100).max(100)
+}
+
+/// The payment plans in your charges. Every plan on a card is often written the same way ("MONTHLY INSTALLMENTS
+/// (n OF 12)"), so they're told apart by price and by the count. A charge continues a plan at its price whose count it
+/// follows: the next month (even jumping ahead, when you paid extra) or after a missed statement or two. The last
+/// payment ("24 OF 24") can be the remainder, at a lower price.
+fn find_plans(conn: &Connection) -> Result<Vec<Plan>> {
+    let mut charges: Vec<(Candidate, u32, u32)> = candidates(conn, None)?
+        .into_iter()
+        .filter_map(|c| plan_numbers(&c.description).map(|(n, m)| (c, n, m)))
+        .collect();
+    charges.sort_by_key(|(c, _, _)| (c.posted_on, c.id));
+    let mut plans: Vec<Plan> = Vec::new();
+    for (c, n, m) in charges {
+        let cents = -c.amount_cents;
+        let follows = |p: &Plan| {
+            let step = n.saturating_sub(p.last_n);
+            let gap = (c.posted_on - p.last_on).num_days();
+            p.merchant == c.merchant
+                && p.m == m
+                && step >= 1
+                && (gap <= 46 || (step <= 3 && gap <= 31 * step as i64 + 15))
+        };
+        let at = plans
+            .iter()
+            .position(|p| follows(p) && same_price(p.cents, cents))
+            .or_else(|| {
+                (n == m)
+                    .then(|| plans.iter().position(|p| follows(p) && cents < p.cents))
+                    .flatten()
+            });
+        match at {
+            Some(k) => {
+                let p = &mut plans[k];
+                p.last_n = n;
+                p.last_on = c.posted_on;
+                p.last_description = c.description.clone();
+                p.ids.push(c.id);
+            }
+            None => plans.push(Plan {
+                merchant: c.merchant.clone(),
+                cents,
+                m,
+                last_n: n,
+                first_on: c.posted_on,
+                last_on: c.posted_on,
+                last_description: c.description.clone(),
+                ids: vec![c.id],
+            }),
+        }
+    }
+    Ok(plans)
+}
+
+/// Each payment plan is its own bill, even the first time it's seen ("MONTHLY INSTALLMENTS (8 OF 12)"): monthly on
+/// its day, from its first payment to its last, at its price, with exactly its charges. A bill already holding a
+/// plan's charges keeps the newest plan it holds (your name and category stay); older plans it held get bills of their
+/// own, ended. Not for a merchant you dismissed. Returns how many bills were saved.
+pub fn plan_bills(conn: &Connection) -> Result<usize> {
+    let dismissed = dismissed_merchants(conn)?;
+    let mut plans = find_plans(conn)?;
+    // Newest first: a bill holding several plans keeps the newest, and the others get their own.
+    plans.sort_by_key(|p| std::cmp::Reverse((p.first_on, p.ids.last().copied())));
+    let mut taken: HashSet<i64> = HashSet::new();
+    // Bills that held a plan's charges: one left with none (its plan joined another bill) is removed.
+    let mut emptied: HashSet<i64> = HashSet::new();
+    let mut made = 0;
+    for p in plans {
+        let Some(end) = plan_end(&p.last_description, p.last_on, Cadence::Monthly) else {
+            continue;
+        };
+        let min_cents = (p.cents * 98 / 100).min(p.cents - 100);
+        let max_cents = (p.cents * 102 / 100).max(p.cents + 100);
+        let day = day_for(Cadence::Monthly, p.last_on);
+        // The bill holding most of this plan's charges (on a tie, the newest), unless another plan took it this pass.
+        let mut held: Vec<(i64, usize, usize)> = Vec::new();
+        for (k, id) in p.ids.iter().enumerate() {
+            let r: Option<i64> = conn.query_row(
+                "SELECT recurring_id FROM transactions WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )?;
+            if let Some(b) = r {
+                emptied.insert(b);
+                match held.iter_mut().find(|h| h.0 == b) {
+                    Some(h) => {
+                        h.1 += 1;
+                        h.2 = k;
+                    }
+                    None => held.push((b, 1, k)),
+                }
+            }
+        }
+        let holder = held
+            .into_iter()
+            .filter(|h| !taken.contains(&h.0))
+            .max_by_key(|h| (h.1, h.2))
+            .map(|h| h.0);
+        let bill = match holder {
+            Some(b) => {
+                let s = get(conn, b)?;
+                if s.schedule.ends_on != Some(end) || s.schedule.first_due != Some(p.first_on) {
+                    conn.execute(
+                        "UPDATE recurrings SET min_cents = ?1, max_cents = ?2, day_of_month = ?3, ends_on = ?4,
+                            first_due = ?5 WHERE id = ?6",
+                        params![min_cents, max_cents, day, end.to_string(), p.first_on.to_string(), b],
+                    )?;
+                }
+                b
+            }
+            None if dismissed.contains(&p.merchant) => continue,
+            None => {
+                made += 1;
+                create(
+                    conn,
+                    &NewRecurring {
+                        name: title_case(&p.merchant),
+                        category_id: None,
+                        match_kind: MatchKind::Merchant,
+                        pattern: p.merchant.clone(),
+                        min_cents,
+                        max_cents,
+                        frequency: Cadence::Monthly,
+                        day_of_month: day,
+                        also_matches: Vec::new(),
+                        paid_back_by: None,
+                        schedule: Schedule {
+                            first_due: Some(p.first_on),
+                            ends_on: Some(end),
+                            ..Schedule::default()
+                        },
+                    },
+                )?
+            }
+        };
+        taken.insert(bill);
+        // Exactly this plan's charges: its last payment can be the remainder, outside the price range.
+        for id in &p.ids {
+            conn.execute(
+                "UPDATE transactions SET recurring_id = ?1 WHERE id = ?2 AND recurring_id IS NOT ?1",
+                params![bill, id],
+            )?;
+        }
+    }
+    for b in emptied.difference(&taken) {
+        let left: i64 = conn.query_row(
+            "SELECT count(*) FROM transactions WHERE recurring_id = ?1",
+            [b],
+            |r| r.get(0),
+        )?;
+        if left == 0 {
+            delete(conn, *b)?;
+        }
+    }
+    Ok(made)
+}
+
+fn dismissed_merchants(conn: &Connection) -> Result<HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT merchant FROM recurring_dismissals")?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+/// A repeating bill with no end date takes one from its latest charge when that charge says "N OF M". An end date
+/// you set is kept.
+fn fill_plan_end(conn: &Connection, id: i64) -> Result<()> {
+    let s = get(conn, id)?;
+    if s.schedule.ends_on.is_some() || s.frequency == Cadence::Once {
+        return Ok(());
+    }
+    let latest: Option<(String, String)> = conn
+        .query_row(
+            "SELECT description, posted_on FROM transactions WHERE recurring_id = ?1
+             ORDER BY posted_on DESC, id DESC LIMIT 1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((description, day)) = latest else {
+        return Ok(());
+    };
+    let Ok(day) = NaiveDate::parse_from_str(&day, "%Y-%m-%d") else {
+        return Ok(());
+    };
+    if let Some(end) = plan_end(&description, day, s.frequency) {
+        conn.execute(
+            "UPDATE recurrings SET ends_on = ?1 WHERE id = ?2",
+            params![end.to_string(), id],
+        )?;
+    }
     Ok(())
 }
 

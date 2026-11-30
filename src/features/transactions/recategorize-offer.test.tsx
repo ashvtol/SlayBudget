@@ -233,4 +233,26 @@ describe('RecategorizeOffer', () => {
     await user.click(within(panel()).getByRole('button', { name: 'Apply to 5' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(5));
   });
+
+  it('an amount range narrows the rows it applies to (two prices of one merchant), and the rule for the future keeps the range', async () => {
+    const user = userEvent.setup();
+    const apple = [
+      tx(1, '2026-11-11', 'APPLE.COM/BILL ONE', 'wsdot goodtogo', { amountCents: -2157 }),
+      tx(2, '2026-10-04', 'APPLE.COM/BILL ONE', 'wsdot goodtogo', { amountCents: -99 }),
+      tx(3, '2026-09-04', 'APPLE.COM/BILL ONE', 'wsdot goodtogo', { amountCents: -99 }),
+    ];
+    const onDone = setup(apple);
+    const save = vi.spyOn(ipc(), 'saveRule');
+    await ready();
+    expect(rows()).toHaveLength(3);
+    await user.type(within(panel()).getByLabelText('Amount from'), '0.50');
+    await user.type(within(panel()).getByLabelText('Amount to'), '1');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(within(panel()).getByRole('switch', { name: 'Also file future transactions this way' })).toBeEnabled();
+    await user.click(within(panel()).getByRole('button', { name: 'Apply to 2' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    const cats = Object.fromEntries((await ipc().listTransactions({})).map((t) => [t.id, t.categoryId]));
+    expect([cats[1], cats[2], cats[3]]).toEqual([1, 2, 2]);
+    expect(save).toHaveBeenCalledWith({ kind: 'merchant', pattern: 'wsdot goodtogo', categoryId: 2, minCents: 50, maxCents: 100 });
+  });
 });

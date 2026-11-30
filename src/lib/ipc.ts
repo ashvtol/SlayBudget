@@ -1,3 +1,4 @@
+import { planEnd, planNumbers } from './plan-end';
 /**
  * The boundary between the React app and the Rust core.
  * Components never call Tauri directly; they go through `ipc()` so tests can
@@ -73,7 +74,6 @@ import {
   resolveRange,
 } from './analytics';
 import { amountOff, byAmount, parseQuery, runSearch, splitAmount, type AmountQuery } from './search';
-import { cleanMerchant } from './merchant';
 import { normalizedName } from './category-names';
 import { budgetsForMonth } from './budget-plan';
 
@@ -640,6 +640,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       if (t.postedOn < from || t.postedOn > addDays(r.dueOn, 7)) return false;
     }
     if (r.endsOn && t.postedOn > addDays(r.endsOn, 3)) return false;
+    // Nothing from before its first payment (an earlier plan written the same way isn't this one).
+    if (r.firstDue && t.postedOn < addDays(r.firstDue, -3)) return false;
     if (r.dayOfMonth == null) return true;
     return daysFromDue(t.postedOn, r.dayOfMonth) <= 3;
   };
@@ -729,6 +731,11 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         added++;
       }
     }
+    // Mirrors `recurrings::fill_plan_end`: a bill with no end takes one from a latest charge that says "N OF M".
+    if (!r.endsOn && r.frequency !== 'once') {
+      const latest = transactions.filter((t) => t.recurringId === id).sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id)[0];
+      if (latest) r.endsOn = planEnd(latest.description, latest.postedOn, r.frequency) ?? r.endsOn ?? null;
+    }
     // A one-time bill keeps one charge: the nearest its due date (the earlier on a tie).
     if (r.frequency === 'once' && r.dueOn) {
       const dist = (d: string) => Math.abs(Date.parse(d) - Date.parse(r.dueOn!));
@@ -808,6 +815,66 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         bill.dayOfMonth = null;
         rematchRecurring(id);
       }
+    }
+    planBills();
+  };
+  /** Mirrors `recurrings::plan_bills`: a charge that says "N OF M" is a bill even the first time it's seen. */
+  /** Mirrors `recurrings::plan_bills`: each payment plan is its own bill. Plans are told apart by price and by the count
+   *  ("N OF M" counting up about a month apart); a bill holding several keeps the newest, older ones get their own. */
+  const planBills = () => {
+    type Plan = { merchant: string; cents: number; m: number; lastN: number; firstOn: string; lastOn: string; last: Transaction; ids: number[] };
+    const samePrice = (a: number, b: number) => Math.abs(a - b) <= Math.max(100, Math.trunc((Math.abs(a) * 2) / 100));
+    const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+    const plans: Plan[] = [];
+    const charges = transactions
+      .filter((t) => isCandidate(t) && planNumbers(t.description) != null)
+      .sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.id - b.id);
+    for (const t of charges) {
+      const [n, m] = planNumbers(t.description)!;
+      const cents = -t.amountCents;
+      // The next month (even jumping ahead, paid extra) or after a missed statement or two; the last payment can be
+      // the remainder, at a lower price.
+      const follows = (p: Plan) => {
+        const step = n - p.lastN;
+        const gap = days(p.lastOn, t.postedOn);
+        return p.merchant === t.merchant && p.m === m && step >= 1 && (gap <= 46 || (step <= 3 && gap <= 31 * step + 15));
+      };
+      const open = plans.find((p) => follows(p) && samePrice(p.cents, cents)) ?? (n === m ? plans.find((p) => follows(p) && cents < p.cents) : undefined);
+      if (open) Object.assign(open, { lastN: n, lastOn: t.postedOn, last: t, ids: [...open.ids, t.id] });
+      else plans.push({ merchant: t.merchant, cents, m, lastN: n, firstOn: t.postedOn, lastOn: t.postedOn, last: t, ids: [t.id] });
+    }
+    plans.sort((a, b) => b.firstOn.localeCompare(a.firstOn) || b.last.id - a.last.id);
+    const taken = new Set<number>();
+    const emptied = new Set<number>();
+    for (const p of plans) {
+      const end = planEnd(p.last.description, p.lastOn, 'monthly');
+      if (!end) continue;
+      const minCents = Math.min(Math.trunc((p.cents * 98) / 100), p.cents - 100);
+      const maxCents = Math.max(Math.trunc((p.cents * 102) / 100), p.cents + 100);
+      // The bill holding most of this plan's charges (on a tie, the newest), unless another plan took it.
+      const held = new Map<number, [number, number]>();
+      p.ids.forEach((id, k) => {
+        const b = transactions.find((t) => t.id === id)?.recurringId;
+        if (b == null) return;
+        emptied.add(b);
+        held.set(b, [(held.get(b)?.[0] ?? 0) + 1, k]);
+      });
+      const holderId = [...held].filter(([b]) => !taken.has(b)).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0]?.[0];
+      let bill = saved.find((b) => b.id === holderId);
+      if (bill) {
+        if (bill.endsOn !== end || bill.firstDue !== p.firstOn) Object.assign(bill, { minCents, maxCents, dayOfMonth: dayFor('monthly', p.lastOn), endsOn: end, firstDue: p.firstOn });
+      } else if (dismissed.has(p.merchant)) {
+        continue;
+      } else {
+        const id = createSaved({ name: titleCase(p.merchant), categoryId: null, matchKind: 'merchant', pattern: p.merchant, minCents, maxCents, frequency: 'monthly', dayOfMonth: dayFor('monthly', p.lastOn), firstDue: p.firstOn, endsOn: end });
+        bill = saved.find((b) => b.id === id)!;
+      }
+      taken.add(bill.id);
+      for (const t of transactions) if (p.ids.includes(t.id)) t.recurringId = bill.id;
+    }
+    for (const b of emptied) {
+      if (taken.has(b) || transactions.some((t) => t.recurringId === b)) continue;
+      saved.splice(saved.findIndex((s) => s.id === b), 1);
     }
   };
   const lastChargeOf = (bill: number) =>
@@ -925,7 +992,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   };
 
   const learned = new Map<string, number>();
-  const rules: { id: number; kind: RuleInputDto['kind']; pattern: string; categoryId: number }[] = [];
+  const rules: { id: number; kind: RuleInputDto['kind']; pattern: string; categoryId: number; minCents?: number; maxCents?: number }[] = [];
   let nextRuleId = 1;
 
   /** The type a category implies (as the core does). */
@@ -999,7 +1066,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       if (!t) throw new Error('not_found');
       setOnly(t, categoryId);
       const platform = isPaymentPlatform(t.merchant) || isPaymentPlatform(t.description);
-      const change: CategoryChange = { moved: 0, merchant: t.merchant, suggested: 0, platform, held: 0, step: null };
+      // Mirrors `set_transaction_category` (`change_category_asking`): asks first, so nothing else moves.
+      const change: CategoryChange = { moved: 0, merchant: t.merchant, suggested: 0, platform, held: 0, waiting: 0, step: null };
       if (!t.merchant || platform) return change;
       learned.set(t.merchant, categoryId);
       for (const o of transactions) {
@@ -1009,11 +1077,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
           change.held++;
           continue;
         }
-        o.categoryId = categoryId;
-        o.txType = typeOfCategory(categoryId);
-        o.categorySource = 'learned';
-        o.categoryReason = `Moved with your change to ${cleanMerchant(t.merchant)}`;
-        change.moved++;
+        change.waiting++;
       }
       followCharges([id]);
       return change;
@@ -1105,10 +1169,12 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     async saveRule(rule) {
       const pattern = normalizeDescription(rule.pattern);
       for (let i = rules.length - 1; i >= 0; i--) {
-        if (rules[i].kind === rule.kind && rules[i].pattern === pattern) rules.splice(i, 1);
+        // Mirrors `rules::save_or_replace`: the same name and amount range is replaced; another range is another rule.
+        const same = rules[i].kind === rule.kind && rules[i].pattern === pattern && rules[i].minCents === rule.minCents && rules[i].maxCents === rule.maxCents;
+        if (same) rules.splice(i, 1);
       }
       const id = nextRuleId++;
-      rules.unshift({ id, kind: rule.kind, pattern, categoryId: rule.categoryId });
+      rules.unshift({ id, kind: rule.kind, pattern, categoryId: rule.categoryId, minCents: rule.minCents, maxCents: rule.maxCents });
       return id;
     },
     async otherGroups() {
@@ -1887,7 +1953,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
             first: dates[0] ?? null,
             last: dates.at(-1) ?? null,
             rows: list.map((r) => ({
-              place: r.place, postedOn: r.postedOn, description: r.description, amountCents: r.amountCents,
+              place: r.place, postedOn: r.postedOn, description: r.description, merchant: r.description.toLowerCase(), amountCents: r.amountCents,
               status: r.already ? 'alreadyImported' : 'new', categoryId: null, categorySource: null, suggestedCategoryId: null, duplicateReason: null, duplicateOf: null,
             })),
           };
@@ -1924,6 +1990,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         for (const t of transactions) if (added.includes(t.id) && t.merchant === merchant) t.categoryId = categoryId;
       }
       importsLog.push({ id: Math.max(0, ...importsLog.map((i) => i.id)) + 1, sourceId: target.id, sourceName: target.name, fileName: name, importedAt: new Date().toISOString(), importedRows: added.length, skippedRows: duplicates, transactionIds: added });
+      // Mirrors `recurrings::after_import`: a payment plan that says "N OF M" becomes a bill.
+      if (seeded) planBills();
       return { sourceId: target.id, sourceName: target.name, inserted: added.length, duplicates, skipped: 0, alreadyImported: false };
     },
     async importOfxText() {

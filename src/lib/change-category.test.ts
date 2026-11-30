@@ -22,10 +22,10 @@ const seed = () =>
 const cat = async (ipc: ReturnType<typeof seed>, id: number) => (await ipc.listTransactions({})).find((t) => t.id === id)?.categoryId;
 
 describe('changing a category', () => {
-  it('moves the merchant’s other rows, not yours or locked ones, and says how many', async () => {
+  it('asks first: moves nothing else, and counts the rows waiting (not yours or locked ones) and yours', async () => {
     const ipc = seed();
-    expect(await ipc.setTransactionCategory(1, 20)).toMatchObject({ moved: 1, merchant: 'starbucks', suggested: 0, held: 1 });
-    expect(await cat(ipc, 2)).toBe(20);
+    expect(await ipc.setTransactionCategory(1, 20)).toMatchObject({ moved: 0, waiting: 1, merchant: 'starbucks', suggested: 0, held: 1 });
+    expect(await cat(ipc, 2)).toBe(1);
     expect(await cat(ipc, 3)).toBe(1);
     expect(await cat(ipc, 4)).toBe(1);
     expect(await cat(ipc, 5)).toBe(1);
@@ -57,11 +57,11 @@ describe('changing a category', () => {
     await ipc.updateTransaction(5, { notes: 'later edit' });
     await expect(ipc.keepOnlyThisOne(1, 20, step!)).rejects.toThrow();
     await expect(ipc.undoStep(step!)).rejects.toThrow();
-    expect(await cat(ipc, 2)).toBe(20);
+    expect(await cat(ipc, 1)).toBe(20);
     expect((await ipc.listTransactions({})).find((t) => t.id === 5)?.notes).toBe('later edit');
     await ipc.undo();
     expect(await ipc.undoStep(step!)).toBe('Change Category');
-    expect(await cat(ipc, 2)).toBe(1);
+    expect(await cat(ipc, 1)).toBe(1);
   });
 
   it('sets one category on several rows, makes them yours, and moves nothing else', async () => {

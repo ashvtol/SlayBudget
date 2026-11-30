@@ -273,3 +273,40 @@ fn rules_never_file_payment_platform_rows() {
     };
     assert_eq!(rules::apply(&conn, &venmo).unwrap(), None);
 }
+
+#[test]
+fn two_prices_of_one_merchant_keep_two_rules_and_each_applies_in_its_range() {
+    let conn = open_in_memory().unwrap();
+    let tolls = cat(&conn, "Transportation - Tolls");
+    let parking = cat(&conn, "Transportation - Parking");
+    let ranged = |cat: i64, min: i64, max: i64| NewRule {
+        min_cents: Some(min),
+        max_cents: Some(max),
+        ..rule("apple", MatchKind::Merchant, "apple.com/bill", cat)
+    };
+    rules::save_or_replace(&conn, &ranged(tolls, 50, 100)).unwrap();
+    rules::save_or_replace(&conn, &ranged(parking, 2100, 2200)).unwrap();
+    assert_eq!(
+        rules::list(&conn).unwrap().len(),
+        2,
+        "a different range is a different rule"
+    );
+    // The same range again replaces it.
+    rules::save_or_replace(&conn, &ranged(parking, 50, 100)).unwrap();
+    assert_eq!(rules::list(&conn).unwrap().len(), 2);
+    let at = |cents: i64| {
+        rules::apply(
+            &conn,
+            &RuleInput {
+                description: "APPLE.COM/BILL ONE",
+                merchant: "apple.com/bill",
+                amount_cents: cents,
+                source_id: 1,
+            },
+        )
+        .unwrap()
+    };
+    assert_eq!(at(-99), Some(parking));
+    assert_eq!(at(-2157), Some(parking));
+    assert_eq!(at(-1657), None, "outside both ranges: no rule");
+}

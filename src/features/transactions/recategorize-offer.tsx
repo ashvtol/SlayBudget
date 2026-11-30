@@ -37,6 +37,9 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
   // A payment app's rows each can be for something different: no rule for the future unless you ask.
   const [future, setFuture] = useState(!platform);
   const [busy, setBusy] = useState(false);
+  /** An amount range in dollars (either end blank = no limit): two prices of one merchant can be two things. */
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const key = names.join('\n');
 
   useEffect(() => {
@@ -74,7 +77,23 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
     [onlyOther, categoriesById],
   );
   const named = useMemo(() => inScope(exact ?? []), [inScope, exact]);
-  const shown = useMemo(() => (choice === 'merchant' ? named : choice === 'contains' ? inScope(contains) : []), [choice, named, contains, inScope]);
+  const cents = (text: string) => {
+    const n = Number(text.replace(/[$,\s]/g, ''));
+    return text.trim() === '' || !Number.isFinite(n) ? null : Math.round(n * 100);
+  };
+  const [lo, hi] = [cents(from), cents(to)];
+  const ranged = lo != null || hi != null;
+  const inRange = useMemo(
+    () => (rows: RecatMatch[]) => rows.filter((m) => {
+      const size = Math.abs(m.transaction.amountCents);
+      return (lo == null || size >= lo) && (hi == null || size <= hi);
+    }),
+    [lo, hi],
+  );
+  const shown = useMemo(
+    () => inRange(choice === 'merchant' ? named : choice === 'contains' ? inScope(contains) : []),
+    [choice, named, contains, inScope, inRange],
+  );
   // Clean up Other: nothing has moved yet, so "just this one" moves this name's rows that are in Other.
   const own = onlyOther ? named.filter((m) => !m.similar && !m.locked) : [];
   // Similar names, categories you chose yourself, and payment-app rows stay unticked unless you tick them.
@@ -89,10 +108,12 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
     setBusy(true);
     try {
       const moved = await ipc().applyRecategorize(ticked.map((m) => m.transaction.id), categoryId);
+      // The rule keeps the amount range, so two prices of one merchant can be two rules.
+      const range = ranged ? { minCents: lo ?? undefined, maxCents: hi ?? undefined } : {};
       if (future && choice === 'merchant') {
-        for (const pattern of names) await ipc().saveRule({ kind: 'merchant', pattern, categoryId });
+        for (const pattern of names) await ipc().saveRule({ kind: 'merchant', pattern, categoryId, ...range });
       } else if (future && choice === 'contains') {
-        await ipc().saveRule({ kind: 'contains', pattern: normalizeDescription(text), categoryId });
+        await ipc().saveRule({ kind: 'contains', pattern: normalizeDescription(text), categoryId, ...range });
       }
       onDone(moved);
     } finally {
@@ -155,6 +176,15 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
       </div>
 
       {choice !== 'one' && (
+        <div className="mt-2 flex items-center gap-2 pl-6 text-[12px]" style={{ color: 'var(--muted)' }}>
+          <span>Amount from $</span>
+          <input aria-label="Amount from" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="any" className="w-[72px] rounded-md border bg-transparent px-2 py-1 tabular-nums" style={{ borderColor: 'var(--line)', color: 'var(--text)' }} />
+          <span>to $</span>
+          <input aria-label="Amount to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="any" className="w-[72px] rounded-md border bg-transparent px-2 py-1 tabular-nums" style={{ borderColor: 'var(--line)', color: 'var(--text)' }} />
+        </div>
+      )}
+
+      {choice !== 'one' && (
         <div className="mt-3 border-t pt-2" style={{ borderColor: 'var(--line)' }}>
           <MatchList
             rows={shown}
@@ -173,7 +203,11 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
       )}
 
       <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--line)' }}>
-        {choice !== 'one' ? <Switch label="Also file future transactions this way" checked={future} onChange={setFuture} /> : <span />}
+        {choice !== 'one' ? (
+          <Switch label="Also file future transactions this way" checked={future} onChange={setFuture} />
+        ) : (
+          <span />
+        )}
         <div className="flex gap-2">
           <button type="button" onClick={() => onDone(null)} className="rounded-md px-3 py-1.5 text-[12px] font-semibold" style={{ color: 'var(--muted)' }}>
             Not now

@@ -1193,10 +1193,12 @@ pub struct ChangeDto {
     pub suggested: usize,
     pub platform: bool,
     pub held: usize,
+    /// The merchant's other rows waiting for your answer (asked first: nothing else moved).
+    pub waiting: usize,
     pub step: Option<u64>,
 }
 
-/// A category change, and the rest of history moving with it, as one undo step.
+/// A category change, as one undo step. Transactions asks first: the merchant's other rows wait for your answer.
 #[tauri::command]
 pub fn set_transaction_category(
     state: State<'_, AppState>,
@@ -1207,7 +1209,7 @@ pub fn set_transaction_category(
     let mut stack = state.undo.lock().unwrap_or_else(|p| p.into_inner());
     let before = stack.latest_id();
     let change = stack.record(&conn, "Change Category", |c| {
-        recategorize::change_category(c, id, category_id)
+        recategorize::change_category_asking(c, id, category_id)
     });
     show_undo_menu(&state, &stack);
     let change = change?;
@@ -1218,6 +1220,7 @@ pub fn set_transaction_category(
         suggested: change.suggested,
         platform: change.platform,
         held: change.held,
+        waiting: change.waiting,
         step: if after != before { after } else { None },
     })
 }
@@ -1418,6 +1421,11 @@ pub struct SaveRuleDto {
     pub kind: String,
     pub pattern: String,
     pub category_id: i64,
+    /// Only amounts in this range (positive cents, as shown; either end left out = no limit).
+    #[serde(default)]
+    pub min_cents: Option<i64>,
+    #[serde(default)]
+    pub max_cents: Option<i64>,
 }
 
 #[tauri::command]
@@ -1428,14 +1436,16 @@ pub fn save_rule(state: State<'_, AppState>, rule: SaveRuleDto) -> IpcResult<i64
         other => return Err(CoreError::Invalid(format!("unknown rule kind {other}")).into()),
     };
     recorded(&state, "Save Rule".to_string(), |c| {
+        // Typed in the display currency; rules compare against your statements' amounts.
+        let shown = slaybudget_core::fx::Shown::of(c);
         rules::save_or_replace(
             c,
             &NewRule {
                 name: rule.pattern.trim().to_string(),
                 match_kind,
                 pattern: rule.pattern,
-                min_cents: None,
-                max_cents: None,
+                min_cents: rule.min_cents.map(|m| shown.charge_back(m)),
+                max_cents: rule.max_cents.map(|m| shown.charge_back(m)),
                 source_id: None,
                 category_id: rule.category_id,
                 priority: 0,

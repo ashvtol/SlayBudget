@@ -103,8 +103,8 @@ pub fn normalize_description(s: &str) -> String {
         .join(" ")
 }
 
-/// Save a rule, replacing any with the same kind and pattern. It gets the highest
-/// priority, so the newest rule runs first.
+/// Save a rule, replacing any with the same kind, pattern and amount range (two prices of one merchant can be two
+/// rules). It gets the highest priority, so the newest rule runs first.
 pub fn save_or_replace(conn: &Connection, rule: &NewRule) -> Result<i64> {
     let pattern = match rule.match_kind {
         MatchKind::Contains | MatchKind::Merchant => normalize_description(&rule.pattern),
@@ -112,8 +112,14 @@ pub fn save_or_replace(conn: &Connection, rule: &NewRule) -> Result<i64> {
     };
     let tx = conn.unchecked_transaction()?;
     tx.execute(
-        "DELETE FROM rules WHERE match_kind = ?1 AND lower(pattern) = lower(?2)",
-        params![rule.match_kind.as_str(), pattern],
+        "DELETE FROM rules WHERE match_kind = ?1 AND lower(pattern) = lower(?2)
+            AND min_cents IS ?3 AND max_cents IS ?4",
+        params![
+            rule.match_kind.as_str(),
+            pattern,
+            rule.min_cents,
+            rule.max_cents
+        ],
     )?;
     let top: i64 = tx.query_row("SELECT coalesce(max(priority), 0) FROM rules", [], |r| {
         r.get(0)

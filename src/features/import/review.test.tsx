@@ -11,7 +11,7 @@ beforeEach(() => setIpc(createMemoryIpc({ categories })));
 const cat = (id: number, name: string): Category => ({ id, groupId: 1, name, emoji: null, color: null, budgetCents: null, excluded: false, kind: 'expense', sortOrder: id, archived: false });
 const categories = [cat(1, 'Coffee'), cat(2, 'Groceries'), cat(3, 'Parking')];
 const row = (place: number, description: string, amountCents: number, over: Partial<PreviewRow> = {}): PreviewRow => ({
-  place, postedOn: `2026-11-0${place + 1}`, description, amountCents, status: 'new', categoryId: null, categorySource: null, suggestedCategoryId: null, duplicateReason: null, duplicateOf: null, ...over,
+  place, postedOn: `2026-11-0${place + 1}`, description, merchant: description.toLowerCase(), amountCents, status: 'new', categoryId: null, categorySource: null, suggestedCategoryId: null, duplicateReason: null, duplicateOf: null, ...over,
 });
 const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   fileHash: 'h', sourceId: null, sourceName: 'Ally Checking', balance: { cents: 841277, on: '2026-10-31' }, first: '2026-11-01', last: '2026-11-09',
@@ -74,6 +74,49 @@ describe('ImportReview', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Choose category' })).getByRole('button', { name: /Groceries/ }));
     await user.click(within(review).getByRole('button', { name: 'Import 2' }));
     expect(onImport).toHaveBeenCalledWith({ leaveOut: [2], categories: [{ place: 1, categoryId: 2 }] });
+  });
+
+  it('a category you set follows to the other rows from that merchant, before you import', async () => {
+    const user = userEvent.setup();
+    const apple = (place: number, description: string, amountCents: number) => row(place, description, amountCents, { merchant: 'apple.com/bill' });
+    const { review, onImport } = setup(preview({
+      rows: [apple(0, 'APPLE.COM/BILL ONE APPLE PARK WA', -2157), apple(1, 'APPLE.COM/BILL ONE APPLE PARK CU', -99), apple(2, 'APPLE.COM/BILL ONE APPLE PARK TX', -2157), row(3, 'TRADER JOES 130', -4177)],
+    }));
+    await user.click(within(review).getByRole('button', { name: 'Category for APPLE.COM/BILL ONE APPLE PARK WA' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Choose category' })).getByRole('button', { name: /Parking/ }));
+    expect(within(review).getByRole('button', { name: 'Category for APPLE.COM/BILL ONE APPLE PARK TX' })).toHaveTextContent('Parking');
+    expect(within(review).getByRole('button', { name: 'Category for APPLE.COM/BILL ONE APPLE PARK CU' })).toHaveTextContent('Parking');
+    expect(within(review).getByRole('button', { name: 'Category for TRADER JOES 130' })).not.toHaveTextContent('Parking');
+    expect(within(review).getByText('2 more like it follow')).toBeInTheDocument();
+    // The $0.99 one is something else: it and its look-alikes take that instead.
+    await user.click(within(review).getByRole('button', { name: 'Category for APPLE.COM/BILL ONE APPLE PARK CU' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Choose category' })).getByRole('button', { name: /Coffee/ }));
+    expect(within(review).getByRole('button', { name: 'Category for APPLE.COM/BILL ONE APPLE PARK TX' })).toHaveTextContent('Parking');
+    await user.click(within(review).getByRole('button', { name: 'Import 4' }));
+    expect(onImport).toHaveBeenCalledWith({
+      leaveOut: [],
+      categories: expect.arrayContaining([{ place: 0, categoryId: 3 }, { place: 1, categoryId: 1 }, { place: 2, categoryId: 3 }]),
+    });
+  });
+
+  it('lists the rows that follow, like Transactions: untick one or choose Only this one', async () => {
+    const user = userEvent.setup();
+    const ach = (place: number, cents: number) => row(place, `ACH DEPOSIT ${place}`, cents, { merchant: 'ach deposit internet transfer' });
+    const { review, onImport } = setup(preview({ rows: [ach(0, 24783), ach(1, 154360), ach(2, 24783), row(3, 'TRADER JOES 130', -4177)] }));
+    await user.click(within(review).getByRole('button', { name: 'Category for ACH DEPOSIT 0' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Choose category' })).getByRole('button', { name: /Parking/ }));
+    const note = within(review).getByRole('status', { name: 'Rows that follow' });
+    expect(note).toHaveTextContent('Also in Parking: 2 other ACH DEPOSIT 0 rows');
+    await user.click(within(note).getByRole('button', { name: 'Show the rows that follow' }));
+    const one = within(note).getByRole('checkbox', { name: 'ACH DEPOSIT 1 on Nov 2' });
+    expect(one).toBeChecked();
+    await user.click(one);
+    expect(within(review).getByRole('button', { name: 'Category for ACH DEPOSIT 1' })).not.toHaveTextContent('Parking');
+    expect(within(review).getByRole('button', { name: 'Category for ACH DEPOSIT 2' })).toHaveTextContent('Parking');
+    await user.click(within(note).getByRole('button', { name: 'Only this one' }));
+    expect(within(review).getByRole('button', { name: 'Category for ACH DEPOSIT 2' })).not.toHaveTextContent('Parking');
+    await user.click(within(review).getByRole('button', { name: 'Import 4' }));
+    expect(onImport).toHaveBeenCalledWith({ leaveOut: [], categories: [{ place: 0, categoryId: 3 }] });
   });
 
   it('8. a file with nothing new says so and Import is off', () => {

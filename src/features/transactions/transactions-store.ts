@@ -200,9 +200,11 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
     set((s) => ({
       transactions: s.transactions.map((t) => (t.id === id ? { ...t, categoryId, reviewed: true, categorySource: 'user', categoryReason: null, suggestedCategoryId: null, suggestedReason: null } : t)),
       moveNote: null,
+      // Asked first: the merchant's other rows (yours too, since they share this one's exact name) are listed, ticked,
+      // and move only when you say. A payment app's start unticked.
       platformOffer: change.platform
         ? { transactionId: id, categoryId, merchant: change.merchant }
-        : change.held > 0
+        : change.waiting > 0 || change.held > 0
           ? { transactionId: id, categoryId, merchant: change.merchant, yours: true }
           : null,
     }));

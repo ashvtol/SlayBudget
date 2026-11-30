@@ -60,6 +60,9 @@ pub struct PreviewRow {
     pub place: u32,
     pub posted_on: String,
     pub description: String,
+    /// The merchant it's filed under (as Transactions groups them), so a category set on one row can follow to its
+    /// look-alikes in the review.
+    pub merchant: String,
     pub amount_cents: i64,
     pub status: RowStatus,
     /// The category it would get, where that came from, and a better fit to check, if any.
@@ -205,6 +208,7 @@ fn preview_of(
             place: o.place,
             posted_on: o.row.posted_on.to_string(),
             description: o.row.description.clone(),
+            merchant: crate::categorize::merchant::extract_merchant(&o.row.description),
             amount_cents: o.row.amount_cents,
             status: if o.already {
                 RowStatus::AlreadyImported

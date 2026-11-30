@@ -3,6 +3,8 @@
 // leave them out, set a row's category, then Import or Cancel. Nothing is saved until Import.
 
 import { useMemo, useState } from 'react';
+import { followCategories } from './review-follow';
+import { InfoButton } from '@/features/transactions/statement-box';
 import { Button } from '@/components/button';
 import { CategoryPopup } from '@/components/category-popup';
 import { formatMoney } from '@/lib/format';
@@ -95,6 +97,23 @@ export function ImportReview({
   const [chosen, setChosen] = useState<Map<number, number>>(new Map());
   const [showAlready, setShowAlready] = useState(false);
   const picked = importable.length - importable.filter((r) => off.has(r.place)).length;
+  /** Rows you unticked from following (they keep their own category), and the row you set last. */
+  const [kept, setKept] = useState<Set<number>>(new Set());
+  const [last, setLast] = useState<number | null>(null);
+  const [showFollowers, setShowFollowers] = useState(false);
+  // A category you set follows to the rows from the same merchant, so you see it here, not after importing.
+  const followed = useMemo(() => {
+    const all = followCategories(importable, chosen);
+    for (const place of kept) all.delete(place);
+    return all;
+  }, [importable, chosen, kept]);
+  // The rows that follow your latest choice: the same merchant, money in or out alike, not set by you.
+  const lastRow = last == null ? undefined : importable.find((r) => r.place === last);
+  const lastCategory = last == null ? undefined : chosen.get(last);
+  const sameKind = (a: PreviewRow, b: PreviewRow) => a.merchant === b.merchant && a.amountCents > 0 === b.amountCents > 0;
+  const followers = lastRow && lastCategory != null ? importable.filter((r) => r.place !== last && !chosen.has(r.place) && sameKind(r, lastRow)) : [];
+  const followingLast = followers.filter((r) => !kept.has(r.place) && followed.get(r.place) === lastCategory);
+  const following = [...followed].filter(([place, id]) => importable.find((r) => r.place === place)?.categoryId !== id).length;
   const spending = categories.filter((c) => !c.archived);
 
   const toggle = (place: number) => {
@@ -109,15 +128,18 @@ export function ImportReview({
       key={r.place}
       r={r}
       ticked={!off.has(r.place)}
-      categoryId={chosen.get(r.place) ?? r.categoryId}
+      categoryId={chosen.get(r.place) ?? followed.get(r.place) ?? r.categoryId}
       categories={spending}
       money={money}
       onToggle={() => toggle(r.place)}
       onCategory={(id) => {
         const next = new Map(chosen);
-        if (id == null) next.delete(r.place);
-        else next.set(r.place, id);
+        // Set again, it counts as your latest choice (look-alikes at an equal distance follow the latest).
+        next.delete(r.place);
+        if (id != null) next.set(r.place, id);
         setChosen(next);
+        setLast(id == null ? null : r.place);
+        setShowFollowers(false);
       }}
     />
   );
@@ -138,6 +160,42 @@ export function ImportReview({
           </div>
         )}
       </header>
+
+      {lastRow && followers.length > 0 && (
+        <div role="status" aria-label="Rows that follow" className="flex flex-col gap-2 rounded-md border px-3 py-2 text-[12.5px]" style={{ borderColor: 'var(--line)', background: 'var(--bg)' }}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              Also in {spending.find((c) => c.id === lastCategory)?.name ?? 'this category'}: {followingLast.length} other {lastRow.description} row{followingLast.length === 1 ? '' : 's'}
+            </span>
+            <InfoButton label="Show the rows that follow" title="The rows that follow" open={showFollowers} onToggle={() => setShowFollowers(!showFollowers)} />
+            <button type="button" className="font-semibold" style={{ color: 'var(--accent)' }} onClick={() => setKept(new Set([...kept, ...followers.map((r) => r.place)]))}>
+              Only this one
+            </button>
+          </div>
+          {showFollowers && (
+            <ul className="m-0 flex max-h-[30vh] list-none flex-col overflow-y-auto p-0">
+              {followers.map((r) => (
+                <li key={r.place} className="flex h-[28px] items-center gap-3 px-1">
+                  <input
+                    type="checkbox"
+                    aria-label={`${r.description} on ${short(r.postedOn)}`}
+                    checked={!kept.has(r.place)}
+                    onChange={() => {
+                      const next = new Set(kept);
+                      if (next.has(r.place)) next.delete(r.place);
+                      else next.add(r.place);
+                      setKept(next);
+                    }}
+                  />
+                  <span className="w-[52px] shrink-0 tabular-nums" style={{ color: 'var(--muted)' }}>{short(r.postedOn)}</span>
+                  <span className="min-w-0 flex-1 truncate">{r.description}</span>
+                  <span className="w-[92px] shrink-0 text-right tabular-nums">{money(r.amountCents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {importable.length === 0 && <p className="m-0 text-[13px]">Nothing new in this file: every row is already imported.</p>}
 
@@ -184,6 +242,12 @@ export function ImportReview({
       <footer className="flex items-center justify-between gap-4 border-t pt-4" style={{ borderColor: 'var(--line)' }}>
         <span className="text-[12.5px] tabular-nums" style={{ color: 'var(--muted)' }}>
           {picked} of {importable.length} to import
+          {following > 0 && (
+            <>
+              {' · '}
+              <span>{following} more like it follow</span>
+            </>
+          )}
         </span>
         <span className="flex items-center gap-2">
           {extra}
@@ -194,7 +258,7 @@ export function ImportReview({
             onClick={() =>
               onImport({
                 leaveOut: importable.filter((r) => off.has(r.place)).map((r) => r.place),
-                categories: [...chosen].filter(([place]) => !off.has(place)).map(([place, categoryId]) => ({ place, categoryId })),
+                categories: [...chosen, ...followed].filter(([place]) => !off.has(place)).map(([place, categoryId]) => ({ place, categoryId })),
               })
             }
           >

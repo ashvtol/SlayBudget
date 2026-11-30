@@ -434,6 +434,8 @@ export interface PreviewRow {
   place: number;
   postedOn: string;
   description: string;
+  /** The merchant it's filed under (as Transactions groups them): look-alikes follow a category you set. */
+  merchant: string;
   amountCents: number;
   status: RowStatus;
   categoryId: number | null;
@@ -496,6 +498,9 @@ export interface RuleInputDto {
   kind: 'merchant' | 'contains';
   pattern: string;
   categoryId: number;
+  /** Only amounts in this range (positive cents; either end left out = no limit). */
+  minCents?: number;
+  maxCents?: number;
 }
 export interface OtherGroup {
   merchant: string;
@@ -634,6 +639,8 @@ export interface CategoryChange {
   platform: boolean;
   /** The merchant's other rows in another category that didn't move because you set them yourself: ask about them. */
   held: number;
+  /** Asked first: the merchant's other rows that would move, waiting for your answer (nothing else moved). */
+  waiting: number;
   /** The undo step this change made (for the note's Undo and Only this one); null when nothing changed. */
   step: number | null;
 }

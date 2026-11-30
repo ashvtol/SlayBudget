@@ -302,3 +302,31 @@ fn other_groups_leave_out_transfers() {
     );
     assert_eq!(recategorize::other_count(&db.conn).unwrap(), 1);
 }
+
+#[test]
+fn asking_first_moves_nothing_else_counts_whats_waiting_and_still_learns_the_merchant() {
+    let db = setup();
+    let other = db.other();
+    let transfer = cat(&db.conn, "Transfer");
+    let changed = db.add(30, "ACH DEPOSIT INTERNET TRANSFER FR", 24_783, Some(other));
+    let a = db.add(15, "ACH DEPOSIT INTERNET TRANSFER FR", 154_360, Some(other));
+    let b = db.add(16, "ACH DEPOSIT INTERNET TRANSFER FR", 24_783, Some(other));
+    let change = recategorize::change_category_asking(&db.conn, changed, transfer).unwrap();
+    assert_eq!((change.moved, change.waiting), (0, 2));
+    assert_eq!(
+        transactions::get(&db.conn, changed).unwrap().category_id,
+        Some(transfer)
+    );
+    for id in [a, b] {
+        assert_eq!(
+            transactions::get(&db.conn, id).unwrap().category_id,
+            Some(other),
+            "nothing else moves until you say"
+        );
+    }
+    // A later import of this merchant still gets your category: the merchant is learned.
+    assert!(learning::list(&db.conn)
+        .unwrap()
+        .iter()
+        .any(|r| r.merchant == change.merchant && r.category_id == transfer));
+}

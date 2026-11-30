@@ -467,3 +467,124 @@ fn before_its_payment_new_price_makes_that_charge_a_one_time_bills_one_payment()
     assert_eq!(db.link(another), None);
     assert!(price_changes::open_checks(&db.conn).unwrap().is_empty());
 }
+
+fn apple_installments() -> NewRecurring {
+    NewRecurring {
+        name: "Apple Card installments".into(),
+        category_id: None,
+        match_kind: MatchKind::Contains,
+        pattern: "monthly installments".into(),
+        min_cents: 20_000,
+        max_cents: 30_000,
+        frequency: Cadence::Monthly,
+        day_of_month: None,
+        also_matches: Vec::new(),
+        paid_back_by: None,
+        schedule: Schedule::default(),
+    }
+}
+
+#[test]
+fn a_plan_says_where_it_is_n_of_m_and_the_bill_ends_with_its_last_payment() {
+    let db = setup();
+    db.add("2026-09-30", "MONTHLY INSTALLMENTS (7 OF 12)", -24_783);
+    db.add("2026-10-31", "MONTHLY INSTALLMENTS (8 OF 12)", -24_783);
+    let id = recurrings::create(&db.conn, &apple_installments()).unwrap();
+    // 8 of 12 on Oct 31: four more, the last on Feb 28 (month end).
+    assert_eq!(
+        recurrings::get(&db.conn, id).unwrap().schedule.ends_on,
+        Some(d("2027-02-28"))
+    );
+    // The statement name is the same merchant each month, so it's found as one bill.
+    let m = |s: &str| slaybudget_core::categorize::merchant::extract_merchant(s);
+    assert_eq!(
+        m("MONTHLY INSTALLMENTS (7 OF 12)"),
+        m("MONTHLY INSTALLMENTS (8 OF 12)")
+    );
+}
+
+#[test]
+fn a_later_charge_fills_the_end_date_of_a_bill_saved_before_it_said_n_of_m() {
+    let db = setup();
+    let id = recurrings::create(&db.conn, &apple_installments()).unwrap();
+    assert_eq!(
+        recurrings::get(&db.conn, id).unwrap().schedule.ends_on,
+        None
+    );
+    db.add("2026-11-30", "MONTHLY INSTALLMENTS (9 OF 12)", -24_783);
+    recurrings::after_import(&db.conn).unwrap();
+    assert_eq!(
+        recurrings::get(&db.conn, id).unwrap().schedule.ends_on,
+        Some(d("2027-02-28"))
+    );
+}
+
+#[test]
+fn an_end_date_you_set_is_kept_and_ordinary_numbers_are_not_a_plan() {
+    let db = setup();
+    db.add("2026-10-31", "MONTHLY INSTALLMENTS (8 OF 12)", -24_783);
+    let mut r = apple_installments();
+    r.schedule.ends_on = Some(d("2027-06-30"));
+    let id = recurrings::create(&db.conn, &r).unwrap();
+    assert_eq!(
+        recurrings::get(&db.conn, id).unwrap().schedule.ends_on,
+        Some(d("2027-06-30"))
+    );
+    for text in [
+        "STORE 12 OF MAIN ST",
+        "SPOTIFY P1234 OF 5678",
+        "PLAN (13 OF 12)",
+    ] {
+        assert_eq!(
+            recurrings::plan_end(text, d("2026-10-31"), Cadence::Monthly),
+            None,
+            "{text}"
+        );
+    }
+    assert_eq!(
+        recurrings::plan_end("PAYMENT 3 of 4", d("2026-10-31"), Cadence::Monthly),
+        Some(d("2026-11-30"))
+    );
+}
+
+fn plan_bills(db: &Db) -> Vec<slaybudget_core::recurrings::SavedRecurring> {
+    recurrings::list(&db.conn)
+        .unwrap()
+        .into_iter()
+        .filter(|b| b.schedule.ends_on.is_some())
+        .collect()
+}
+
+#[test]
+fn a_charge_that_says_n_of_m_becomes_a_bill_on_its_own_with_its_end_date() {
+    let db = setup();
+    // The first database open saves detected bills once; a later import is what this is about.
+    slaybudget_core::settings::set(&db.conn, "recurrings_seeded", "1").unwrap();
+    let tx = db.add("2026-10-31", "MONTHLY INSTALLMENTS (8 OF 12)", -24_783);
+    db.add("2026-10-12", "STORE 12 OF MAIN ST", -2_000);
+    recurrings::after_import(&db.conn).unwrap();
+    let bills = plan_bills(&db);
+    assert_eq!(bills.len(), 1, "one plan, nothing for ordinary numbers");
+    let b = &bills[0];
+    assert_eq!(
+        (b.frequency, b.schedule.ends_on, b.day_of_month),
+        (Cadence::Monthly, Some(d("2027-02-28")), Some(31))
+    );
+    assert_eq!(db.link(tx), Some(b.id));
+    // A second import doesn't make another.
+    db.add("2026-11-30", "MONTHLY INSTALLMENTS (9 OF 12)", -24_783);
+    recurrings::after_import(&db.conn).unwrap();
+    assert_eq!(recurrings::list(&db.conn).unwrap().len(), 1);
+}
+
+#[test]
+fn a_plan_you_dismissed_or_already_have_is_left_alone() {
+    let db = setup();
+    slaybudget_core::settings::set(&db.conn, "recurrings_seeded", "1").unwrap();
+    db.add("2026-10-31", "MONTHLY INSTALLMENTS (8 OF 12)", -24_783);
+    let merchant =
+        slaybudget_core::categorize::merchant::extract_merchant("MONTHLY INSTALLMENTS (8 OF 12)");
+    recurrings::dismiss(&db.conn, &merchant).unwrap();
+    recurrings::after_import(&db.conn).unwrap();
+    assert!(recurrings::list(&db.conn).unwrap().is_empty());
+}

@@ -158,12 +158,30 @@ pub struct Change {
     /// (they're listed by `preview` for this merchant).
     #[serde(default)]
     pub held: usize,
+    /// Asking first (`change_category_asking`): the merchant's other rows that would move, waiting for your answer.
+    #[serde(default)]
+    pub waiting: usize,
 }
 
 /// You changed one transaction's category: it becomes yours, SlayBudget learns the merchant and the classifier learns
 /// the example, the merchant's other rows move too (never yours, locked ones or payment apps), and similar merchants
 /// get it as a suggestion.
 pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -> Result<Change> {
+    change(conn, id, category_id, false)
+}
+
+/// The same, but asking first (Transactions): nothing else moves. SlayBudget still learns the merchant and suggests
+/// similar ones; the merchant's other rows that would have moved are counted in `waiting`, to ask about with
+/// `preview` (all ticked).
+pub fn change_category_asking(
+    conn: &Connection,
+    id: TransactionId,
+    category_id: i64,
+) -> Result<Change> {
+    change(conn, id, category_id, true)
+}
+
+fn change(conn: &Connection, id: TransactionId, category_id: i64, ask: bool) -> Result<Change> {
     set_only(conn, id, category_id)?;
     let t = transactions::get(conn, id)?;
     let merchant = t.merchant.trim().to_lowercase();
@@ -176,6 +194,7 @@ pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -
         suggested: 0,
         platform,
         held: 0,
+        waiting: 0,
     };
     if merchant.is_empty() || platform {
         return Ok(change);
@@ -186,7 +205,14 @@ pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -
     const MOVABLE: &str =
         "id != ?2 AND parent_id IS NULL AND category_locked = 0 AND category_source != 'user'
         AND transfer_pair_id IS NULL AND category_id IS NOT ?1";
-    change.moved = conn.execute(
+    if ask {
+        change.waiting = conn.query_row(
+            &format!("SELECT count(*) FROM transactions WHERE merchant = ?3 AND {MOVABLE}"),
+            params![category_id, id, merchant],
+            |r| r.get::<_, i64>(0),
+        )? as usize;
+    } else {
+        change.moved = conn.execute(
         &format!(
             "UPDATE transactions SET category_id = ?1, type = {ty}, category_source = 'learned', category_reason = ?4,
                 suggested_category_id = NULL, suggested_reason = NULL,
@@ -201,6 +227,7 @@ pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -
             format!("Moved with your change to {}", super::model::title(&merchant))
         ],
     )?;
+    }
     // Yours (not locked, not split parts or transfers) in another category: held back, so you're asked about them.
     change.held = conn.query_row(
         "SELECT count(*) FROM transactions WHERE merchant = ?3 AND id != ?2 AND parent_id IS NULL

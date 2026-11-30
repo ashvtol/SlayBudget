@@ -87,4 +87,61 @@ describe('set-aside bills: memory IPC and Rust agree', () => {
     const bill = (await unpaid.listRecurring(null)).find((r) => r.saved?.id === id)!;
     expect([bill.occurrences, bill.saved?.dayOfMonth]).toEqual([1, null]);
   });
+
+  it('a plan that says "8 OF 12" ends with its last payment, as in Rust', async () => {
+    const plan = (id: number, postedOn: string, n: number): Transaction => ({
+      id, profileId: 1, sourceId: 1, postedOn, description: `MONTHLY INSTALLMENTS (${n} OF 12)`, merchant: 'monthly installments', amountCents: -24783,
+      currency: 'USD', categoryId: null, categoryLocked: false, reviewed: true, notes: null, refundOf: null, txType: 'regular',
+    });
+    const ipc = createMemoryIpc({ settings: { recurrings_seeded: '1' }, transactions: [plan(1, '2026-09-30', 7), plan(2, '2026-10-31', 8)] });
+    const id = await ipc.createRecurring({ name: 'Apple Card installments', categoryId: null, matchKind: 'contains', pattern: 'monthly installments', minCents: 20000, maxCents: 30000, frequency: 'monthly', dayOfMonth: null });
+    expect((await ipc.listRecurring(null)).find((r) => r.saved?.id === id)?.saved?.endsOn).toBe('2027-02-28');
+  });
+
+  it('a charge that says "N OF M" becomes a bill on its own, as in Rust', async () => {
+    const t = (id: number, postedOn: string, description: string, amountCents: number): Transaction => ({
+      id, profileId: 1, sourceId: 1, postedOn, description, merchant: description.toLowerCase().replace(/\s*\(\d+ of \d+\)/, ''), amountCents,
+      currency: 'USD', categoryId: null, categoryLocked: false, reviewed: true, notes: null, refundOf: null, txType: 'regular',
+    });
+    // On first open (as after an import in the app), with nothing else to detect.
+    const ipc = createMemoryIpc({ transactions: [t(1, '2026-10-31', 'MONTHLY INSTALLMENTS (8 OF 12)', -24783), t(2, '2026-10-12', 'STORE 12 OF MAIN ST', -2000)] });
+    const bills = await ipc.listRecurring(null);
+    expect(bills).toHaveLength(1);
+    expect(bills[0].saved).toMatchObject({ frequency: 'monthly', endsOn: '2027-02-28', dayOfMonth: 31 });
+    expect(bills[0].occurrences).toBe(1);
+  });
+
+  it('each payment plan is its own bill, even when every plan is written the same way (as in Rust)', async () => {
+    const monthEnd = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const txs: Transaction[] = [];
+    const plan = (y: number, startMonth: number, from: number, to: number) => {
+      for (let n = from; n <= to; n++) {
+        const total = startMonth - 1 + (n - 1);
+        txs.push({
+          id: txs.length + 1, profileId: 1, sourceId: 1, postedOn: monthEnd(y + Math.floor(total / 12), (total % 12) + 1), description: `MONTHLY INSTALLMENTS (${n} OF 12)`,
+          merchant: 'monthly installments', amountCents: -24783, currency: 'USD', categoryId: null, categoryLocked: false, reviewed: true, notes: null, refundOf: null, txType: 'regular',
+        });
+      }
+    };
+    plan(2024, 1, 1, 12);
+    plan(2025, 3, 1, 8);
+    const ipc = createMemoryIpc({ transactions: txs });
+    const bills = (await ipc.listRecurring(null)).filter((r) => r.merchant === 'monthly installments');
+    expect(bills.map((b) => [b.saved?.endsOn, b.occurrences]).sort()).toEqual([['2024-12-31', 12], ['2026-02-28', 8]]);
+  });
+
+  it('the last payment at a different amount and a count that jumps ahead stay in their plan (as in Rust)', async () => {
+    const t = (id: number, postedOn: string, n: number, m: number, cents: number): Transaction => ({
+      id, profileId: 1, sourceId: 1, postedOn, description: `MONTHLY INSTALLMENTS (${n} OF ${m})`, merchant: 'monthly installments', amountCents: -cents,
+      currency: 'USD', categoryId: null, categoryLocked: false, reviewed: true, notes: null, refundOf: null, txType: 'regular',
+    });
+    const ipc = createMemoryIpc({
+      transactions: [
+        t(1, '2024-11-30', 21, 24, 3454), t(2, '2024-12-31', 22, 24, 3454), t(3, '2025-01-31', 23, 24, 3454), t(4, '2025-02-28', 24, 24, 3073),
+        t(5, '2026-01-31', 3, 24, 4870), t(6, '2026-02-28', 4, 24, 4870), t(7, '2026-03-31', 22, 24, 4870),
+      ],
+    });
+    const bills = await ipc.listRecurring(null);
+    expect(bills.map((b) => [b.occurrences, b.saved?.endsOn]).sort()).toEqual([[3, '2026-05-31'], [4, '2025-02-28']]);
+  });
 });

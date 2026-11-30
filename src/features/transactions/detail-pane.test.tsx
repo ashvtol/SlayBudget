@@ -130,17 +130,15 @@ describe('DetailPane', () => {
     expect(screen.queryByLabelText('Part 3 amount')).not.toBeInTheDocument();
   });
 
-  it('after a change that moved other rows, says so with Undo and Only this one', async () => {
+  it('asks first: nothing else moves until you choose, with the others listed and ticked', async () => {
     const user = userEvent.setup();
     await renderPane(2);
-    const keep = vi.spyOn(ipc(), 'keepOnlyThisOne');
     await act(() => useTransactionsStore.getState().setCategory(2, 20));
-    const note = await screen.findByRole('status');
-    expect(note).toHaveTextContent('Moved 1 other Whole Foods transaction to Fuel');
-    expect(within(note).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
-    await user.click(within(note).getByRole('button', { name: 'Only this one' }));
-    expect(keep).toHaveBeenCalledWith(2, 20, expect.any(Number));
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    const offer = await screen.findByRole('region', { name: /Apply .Fuel. to other transactions/ });
+    // The other Whole Foods row hasn't moved yet.
+    expect((await ipc().listTransactions({})).find((t) => t.id === 1)?.categoryId).not.toBe(20);
+    await user.click(within(offer).getByRole('button', { name: /Apply to 1/ }));
+    await waitFor(async () => expect((await ipc().listTransactions({})).find((t) => t.id === 1)?.categoryId).toBe(20));
   });
 
   it('makes a transaction recurring, leaving out a matching charge you untick', async () => {
@@ -163,11 +161,11 @@ describe('DetailPane', () => {
     expect(rows.find((t) => t.id === 2)?.recurringId ?? null).toBeNull();
   });
 
-  it('does not show the note on another transaction', async () => {
+  it('does not show the question on another transaction', async () => {
     await renderPane(3);
     await act(() => useTransactionsStore.getState().setCategory(2, 20));
-    expect(useTransactionsStore.getState().moveNote).not.toBeNull();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(useTransactionsStore.getState().platformOffer).not.toBeNull();
+    expect(screen.queryByRole('region', { name: /to other transactions/ })).not.toBeInTheDocument();
   });
 
   it('changes the type; a transfer shows Transfer instead of a category', async () => {
@@ -413,7 +411,7 @@ describe('DetailPane in another display currency', () => {
     expect(useTransactionsStore.getState().byId(10)?.categoryId).toBe(10);
   });
 
-  it('nothing held back: no question, only the note', async () => {
+  it('nothing of yours: still asked first, and nothing moves until you say', async () => {
     setIpc(createMemoryIpc({ sources, transactions: [
       tx({ id: 7, postedOn: '2026-11-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10 }),
       tx({ id: 8, postedOn: '2026-10-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10 }),
@@ -422,8 +420,8 @@ describe('DetailPane in another display currency', () => {
     await useTransactionsStore.getState().load(null);
     render(<DetailPane id={7} onPickCategory={() => {}} />);
     await act(() => useTransactionsStore.getState().setCategory(7, 20));
-    await waitFor(() => expect(useTransactionsStore.getState().byId(8)?.categoryId).toBe(20));
-    expect(screen.queryByRole('region', { name: /to other transactions/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /to other transactions/ })).toBeInTheDocument();
+    expect(useTransactionsStore.getState().byId(8)?.categoryId).toBe(10);
   });
 
   it('Not now closes the question without moving anything', async () => {

@@ -64,6 +64,8 @@ export interface HabitsContext {
   budgets?: Record<number, number | null>;
   /** This month's spending against each budget, for the budget cards. */
   statuses?: BudgetStatus[];
+  /** "Month starts on": budget cards count the pay cycle (1, the default, is the calendar month). */
+  startDay?: number;
   /** Every bill with its usual charge and credit, for the overlapping-services card. */
   bills?: OutlookBill[];
   /** Categories switched off in What to watch. */
@@ -410,7 +412,7 @@ export function buildTips(c: HabitsContext): Tip[] {
 
   // Things that need attention this month come first: budgets, higher than usual, overlapping services.
   const names = new Map(c.categories.map((x) => [x.id, x.name]));
-  const budget = budgetCards({ budgets: c.statuses ?? [], names, today: c.today, currency: c.currency, spending: d.spending });
+  const budget = budgetCards({ budgets: c.statuses ?? [], names, today: c.today, currency: c.currency, spending: d.spending, startDay: c.startDay });
   // One card per category: one with a budget card doesn't also get "higher than usual".
   const carded = new Set(budget.flatMap((t) => (t.action && 'categoryId' in t.action ? [t.action.categoryId] : [])));
   const cards = [

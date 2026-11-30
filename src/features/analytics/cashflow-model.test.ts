@@ -226,3 +226,30 @@ describe('choosing which categories Cash flow counts, and who each month came fr
     expect(c.categoriesUsed.spend.map((x) => x.name)).toEqual(['Groceries', 'Restaurants']);
   });
 });
+
+describe('Cash flow on a pay cycle (Month starts on the 15th)', () => {
+  const cats = [cat(1, 'Food')];
+  const rows = [tx('2026-11-10', -5000, 1), tx('2026-11-16', -3000, 1), tx('2026-11-15', 400000), tx('2026-10-20', -1000, 1), tx('2026-10-14', -700, 1)];
+  const build = (period: Parameters<typeof buildCashflow>[0]['period'], startDay = 15) =>
+    buildCashflow({ transactions: rows, categories: cats, groups, today: TODAY, period, compare: 'previousPeriod', includeExcluded: false, startDay });
+
+  it('this month runs from the 15th, against the same days of the previous cycle', () => {
+    expect(periodRange('month', 'previousPeriod', TODAY, 15)).toMatchObject({ from: '2026-11-15', to: '2026-11-21', previous: { from: '2026-10-15', to: '2026-10-21' } });
+    const m = build('month');
+    expect(m.current).toEqual({ incomeCents: 400000, spendCents: 3000, netCents: 397000 });
+    expect(m.previous.spendCents).toBe(1000);
+  });
+
+  it('months are cycles: Nov 10 is in October, Oct 14 in September', () => {
+    const m = build('last12');
+    const point = (k: string) => m.months.find((p) => p.month === k)!;
+    expect(point('2026-11').spendCents).toBe(3000);
+    expect(point('2026-10').spendCents).toBe(6000);
+    expect(point('2026-09').spendCents).toBe(700);
+  });
+
+  it('starting on the 1st is unchanged', () => {
+    expect(periodRange('month', 'previousPeriod', TODAY, 1)).toEqual(periodRange('month', 'previousPeriod', TODAY));
+    expect(build('last12', 1).months.find((p) => p.month === '2026-11')!.spendCents).toBe(8000);
+  });
+});

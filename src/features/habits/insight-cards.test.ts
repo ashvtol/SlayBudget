@@ -17,6 +17,7 @@ const budget = (categoryId: number, budgetCents: number, spentCents: number, pro
   remainingCents: budgetCents - spentCents,
   projectedCents,
   overBudget: spentCents > budgetCents,
+  billCents: 0,
 });
 const b = (budgets: BudgetStatus[], today = '2026-11-20', spending: CategoryMonth[] = []) => budgetCards({ budgets, names, today, currency: 'USD', spending });
 
@@ -225,5 +226,22 @@ describe('serviceGroup: which kind of service a bill is', () => {
   it('YouTube Music is music, YouTube Premium is video', () => {
     expect(serviceGroup('YouTube Music')).toBe('music');
     expect(serviceGroup('YouTube Premium')).toBe('video');
+  });
+});
+
+describe('budgetCards on a pay cycle (Month starts on the 15th)', () => {
+  it('the month is Nov 15 – Dec 14: day 7 of 30, "from Nov 15", and bills as the status says', () => {
+    // $120 spent of $200 by Nov 21, $60 of it a bill: 60 + 60 × 30 / 7 = $317 by Dec 14.
+    const [card] = budgetCards({ budgets: [{ ...budget(1, 20000, 12000), billCents: 6000 }], names, today: '2026-11-21', currency: 'USD', startDay: 15 });
+    expect(card.id).toBe('pace:1:2026-11');
+    expect(card.detail).toBe('$120 of $200 spent; at this pace about $317 by Dec 14.');
+    expect(card.why).toContain('Spent: $120 from Nov 15 to today');
+    expect(card.why).toContain('7 of 30 days gone');
+  });
+
+  it('before day 7 of the cycle there is no pace card, whatever the calendar day', () => {
+    // Day 18 of November would project 150 × 30 / 18 = $250; it's day 4 of the cycle.
+    expect(budgetCards({ budgets: [budget(1, 20000, 15000)], names, today: '2026-11-18', currency: 'USD' })).toHaveLength(1);
+    expect(budgetCards({ budgets: [budget(1, 20000, 15000)], names, today: '2026-11-18', currency: 'USD', startDay: 15 })).toEqual([]);
   });
 });

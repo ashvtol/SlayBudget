@@ -222,3 +222,18 @@ describe('CashflowPage', () => {
   });
 });
 
+
+describe('CashflowPage on a pay cycle', () => {
+  it('Month starts on the 15th: This month runs from Nov 15', async () => {
+    const user = userEvent.setup();
+    const mem = createMemoryIpc({ categories, transactions: [tx('2026-11-03', -12000, 10), tx('2026-11-16', 400000)] });
+    await mem.setSetting('month_start_day', '15');
+    setIpc(mem);
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<CashflowPage />);
+    await screen.findByRole('region', { name: 'Net income' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'month');
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Income' })).toHaveTextContent('Nov 15, 2026 - Nov 21, 2026'));
+  });
+});

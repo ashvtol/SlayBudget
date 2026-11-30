@@ -314,7 +314,7 @@ describe('hidden tips', () => {
 
 describe('insight cards in the tips', () => {
   const ms = months(20);
-  const over = { categoryId: 2, budgetCents: 20000, spentCents: 30000, remainingCents: -10000, projectedCents: 40000, overBudget: true };
+  const over = { categoryId: 2, budgetCents: 20000, spentCents: 30000, remainingCents: -10000, projectedCents: 40000, overBudget: true, billCents: 0 };
   const music = (name: string) => ({ key: name, name, cadence: 'monthly' as const, nextDate: '2026-12-01', dayOfMonth: 1, chargeCents: 1099, creditCents: 0, state: 'active' as const, paidOn: null });
   const spending = [
     ...['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) => ({ categoryId: 3, month, cents: 10000, count: 2, billCents: 0 })),
@@ -353,5 +353,14 @@ describe('insight cards in the tips', () => {
     const card = (value: number) => ({ id: 'overlap:music', tone: 'warn' as const, title: '', detail: '', value });
     expect(visibleTips([card(27000)], hidden).shown).toEqual([]);
     expect(visibleTips([card(30000)], hidden).shown).toHaveLength(1);
+  });
+});
+
+describe('buildTips on a pay cycle', () => {
+  it('the budget card uses the start day from the context', () => {
+    const status = { categoryId: 2, budgetCents: 20000, spentCents: 15000, remainingCents: 5000, projectedCents: 25000, overBudget: false, billCents: 0 };
+    const at = (startDay?: number) => buildTips(ctx(data(months(14)), { statuses: [status], today: '2026-11-18', startDay })).filter((t) => t.id.startsWith('pace:'));
+    expect(at()).toHaveLength(1);
+    expect(at(15)).toEqual([]);
   });
 });

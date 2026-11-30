@@ -1,6 +1,7 @@
 // Your money style, targets and hidden tips (saved in settings), and the history they're worked out from. Shared by
 // Insights and the Dashboard so a choice made on one shows on the other.
 
+import { MONTH_START_SETTING, readStartDay } from '@/lib/cycle';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { ipc } from '@/lib/ipc';
@@ -39,6 +40,8 @@ interface HabitsState {
   data: HabitsData | null;
   /** This month against each budget, for the budget cards. */
   statuses: BudgetStatus[];
+  /** "Month starts on" (1 is calendar months). */
+  startDay: number;
   /** Every bill with its usual charge and credit, for the overlapping-services card. */
   bills: OutlookBill[];
   categories: Category[];
@@ -109,6 +112,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   budgets: {},
   data: null,
   statuses: [],
+  startDay: 1,
   bills: [],
   categories: [],
   recurring: [],
@@ -159,7 +163,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   async loadData(profileId, today) {
     // A year and a month of rows is enough for each bill's latest charge and the credit paired with it.
     const from = `${Number(today.slice(0, 4)) - 1}-${today.slice(5, 7)}-01`;
-    const [data, categories, recurring, sources, plan, statuses, saved, rows, tags] = await Promise.all([
+    const [data, categories, recurring, sources, plan, statuses, saved, rows, tags, start] = await Promise.all([
       ipc().moneyHabits(profileId, today),
       ipc().listCategories(),
       ipc().analyticsRecurring(profileId, today),
@@ -169,6 +173,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
       ipc().listRecurring(profileId),
       ipc().listTransactions({ profileId, from, to: today }),
       ipc().listTags(),
+      ipc().getSetting(MONTH_START_SETTING),
     ]);
     const bills = buildRecurrings({
       recurring: saved,
@@ -179,7 +184,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
     // Each category's budget this month, as Categories shows it (overrides and shared group budgets included).
     const month = budgetsForMonth(plan, categories, data.currentMonth).categories;
     const budgets = Object.fromEntries(month.filter((c) => c.budgetCents != null).map((c) => [c.id, c.budgetCents]));
-    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, bills, hasSavings: sources.some((s) => s.accountType === 'savings') });
+    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, startDay: readStartDay(start), bills, hasSavings: sources.some((s) => s.accountType === 'savings') });
   },
   async setStyle(style) {
     set({ style });

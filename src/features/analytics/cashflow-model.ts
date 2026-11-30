@@ -91,7 +91,6 @@ function shiftMonths(day: string, delta: number): string {
   return `${ny}-${pad(nm)}-${pad(Math.min(d, daysIn(ny, nm)))}`;
 }
 
-const monthKey = (y: number, m: number) => `${y}-${pad(m)}`;
 function shiftMonthKey(month: string, delta: number): string {
   return shiftMonths(`${month}-01`, delta).slice(0, 7);
 }
@@ -108,7 +107,17 @@ function addDays(day: string, n: number): string {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
-export function periodRange(period: CashflowPeriod, compare: Comparison, today: string): DayRange & { previous: DayRange } {
+/** On a pay cycle ("Month starts on" the 15th) the same ranges, worked out on dates shifted back (startDay − 1) days
+ *  and moved back: "this month" is Nov 15 to today, against Oct 15 to the same day. */
+export function periodRange(period: CashflowPeriod, compare: Comparison, today: string, startDay = 1): DayRange & { previous: DayRange } {
+  if (startDay <= 1) return calendarRange(period, compare, today);
+  const back = startDay - 1;
+  const r = calendarRange(period, compare, addDays(today, -back));
+  const un = (x: DayRange) => rangeOf(addDays(x.from, back), addDays(x.to, back));
+  return { ...un(r), previous: un(r.previous) };
+}
+
+function calendarRange(period: CashflowPeriod, compare: Comparison, today: string): DayRange & { previous: DayRange } {
   const [y, m] = today.split('-').map(Number);
   const byYear = compare === 'previousYear';
   if (period === 'last4w') {
@@ -153,6 +162,8 @@ export function buildCashflow(input: {
   includeExcluded: boolean;
   /** Categories you chose not to count, as spend and as income (ids as text, or 'uncat'). */
   hidden?: { spend: string[]; income: string[] };
+  /** "Month starts on": months are pay cycles (1, the default, is calendar months). */
+  startDay?: number;
 }): Cashflow {
   const { categories, groups, today, period, compare, includeExcluded } = input;
   const excluded = new Set(categories.filter((c) => c.excluded).map((c) => c.id));
@@ -167,14 +178,18 @@ export function buildCashflow(input: {
   });
   const between = (from: string, to: string) => txs.filter((t) => t.postedOn >= from && t.postedOn <= to);
 
-  const range = periodRange(period, compare, today);
+  const startDay = input.startDay ?? 1;
+  // Months are cycles: a date read shifted back (startDay − 1) days falls in its cycle's month.
+  const cycleKey = (d: string) => (startDay > 1 ? addDays(d, -(startDay - 1)) : d).slice(0, 7);
+  const range = periodRange(period, compare, today, startDay);
   const [y, m, day] = today.split('-').map(Number);
-  const thisMonth = monthKey(y, m);
+  const thisMonth = cycleKey(today);
+  const [cy] = thisMonth.split('-').map(Number);
 
   // Monthly buckets.
   const byMonth = new Map<string, Transaction[]>();
   for (const t of txs) {
-    const k = t.postedOn.slice(0, 7);
+    const k = cycleKey(t.postedOn);
     const list = byMonth.get(k);
     if (list) list.push(t);
     else byMonth.set(k, [t]);
@@ -188,7 +203,7 @@ export function buildCashflow(input: {
       previous: totalsOf(byMonth.get(shiftMonthKey(month, -12)) ?? []),
     };
   };
-  const firstChartMonth = period === 'ytd' ? `${y}-01` : shiftMonthKey(thisMonth, -11);
+  const firstChartMonth = period === 'ytd' ? `${cy}-01` : shiftMonthKey(thisMonth, -11);
   const chartKeys = Array.from({ length: 12 }, (_, i) => shiftMonthKey(firstChartMonth, i));
   const months = chartKeys.map((k, i) => point(k, i === 0));
   const history = Array.from({ length: 24 }, (_, i) => point(shiftMonthKey(thisMonth, i - 23), i === 0));
@@ -272,7 +287,7 @@ export function buildCashflow(input: {
   };
   // Every category with money in the two years, hidden or not, largest first.
   const usedOf = (kind: 'spend' | 'income'): CategoryChoice[] => {
-    const since = `${history[0].month}-01`;
+    const since = addDays(`${history[0].month}-01`, startDay - 1);
     const totals = new Map<string, number>();
     for (const t of counted) {
       if (t.postedOn < since || kindOf(t) !== kind) continue;

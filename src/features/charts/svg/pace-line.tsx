@@ -57,6 +57,7 @@ export function PaceLine({
   daysInMonth,
   budgetCents,
   month,
+  firstDay,
   height = 160,
   width,
   onHover,
@@ -67,6 +68,8 @@ export function PaceLine({
   budgetCents: number;
   /** "YYYY-MM", for the day labels. */
   month: string;
+  /** The month's first day (YYYY-MM-DD) when it doesn't start on the 1st ("Month starts on"). */
+  firstDay?: string;
   height?: number;
   width?: number;
   /** The hovered day (0 = the 1st), or null. */
@@ -85,8 +88,11 @@ export function PaceLine({
   );
   const colors = paceColors(daily, daysInMonth, budgetCents);
   const pill = pacePill(daily, daysInMonth, budgetCents);
-  const monthName = MONTHS[Number(month.slice(5, 7)) - 1];
-  const dayLabel = (day: number) => `${monthName} ${day + 1}`;
+  const start = Date.parse(`${firstDay ?? `${month}-01`}T00:00:00Z`);
+  const dayLabel = (day: number) => {
+    const d = new Date(start + day * 86_400_000);
+    return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  };
   const h = hover.index;
   const spentAt = (day: number) => (day <= last ? daily[day] : null);
   const budgetAt = (day: number) => (budgetCents > 0 ? evenPace(day, daysInMonth, budgetCents) : null);

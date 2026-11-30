@@ -295,3 +295,57 @@ describe('buildDashboard: review fixes (set-aside)', () => {
     expect(m.month.setAside).toEqual([{ name: 'Amazon Prime', cents: 1158, catchUpCents: 0, due: '2027-03-10' }]);
   });
 });
+
+describe('buildDashboard on a pay cycle (Month starts on the 15th)', () => {
+  const T = '2026-11-20';
+  const rentDue = (nextDate: string): Recurring => ({
+    merchant: 'landlord', name: 'Rent', cadence: 'monthly', typicalAmountCents: 220000, nextDate, lastDate: '2026-11-01', count: 3,
+    categoryId: 20, saved: { id: 1, status: 'active', name: 'Rent', matchKind: 'merchant', pattern: 'landlord', minCents: 210000, maxCents: 230000, frequency: 'monthly', dayOfMonth: 1, categoryId: 20 },
+  } as unknown as Recurring);
+  const rows = [
+    tx('2026-10-14', -700, 10), // the September cycle
+    tx('2026-10-16', -300, 10), // the October cycle, within its first 6 days
+    tx('2026-10-25', -999, 10), // the October cycle, after its first 6 days
+    tx('2026-11-10', -5000, 11), // the October cycle
+    tx('2026-11-16', -3000, 11),
+    tx('2026-11-20', -1000, 10),
+    tx('2026-11-18', 9000, null),
+  ];
+  const d = buildDashboard({ transactions: rows, categories, groups, recurring: [], today: T, startDay: 15 });
+
+  it('the month runs Nov 15 to Dec 14: spending counts from the 15th, day by day', () => {
+    expect(d.month.daysInMonth).toBe(30);
+    expect(d.month.daily).toEqual([0, 3000, 3000, 3000, 3000, 4000]);
+    expect(d.month.spentCents).toBe(4000);
+  });
+
+  it('bills due run to Dec 14, so Rent on Dec 1 is still set aside', () => {
+    const m = buildDashboard({ transactions: [], categories, groups, recurring: [rentDue('2026-12-01')], today: T, startDay: 15 });
+    expect(m.month.billsCents).toBe(220000);
+    const calendar = buildDashboard({ transactions: [], categories, groups, recurring: [rentDue('2026-12-01')], today: T });
+    expect(calendar.month.billsCents).toBe(0);
+  });
+
+  it('net compares with the same days of the October cycle', () => {
+    expect(d.net.incomeCents).toBe(9000);
+    expect(d.net.previousNetCents).toBe(-300);
+    expect(d.net.previousLabel).toBe('Oct 15 - Oct 20, 2026');
+  });
+
+  it('today on the start day is day 1, compared with the previous cycle\'s first day', () => {
+    const first = buildDashboard({ transactions: [tx('2026-11-15', -100, 10), tx('2026-10-15', -40, 10), tx('2026-10-16', -50, 10)], categories, groups, recurring: [], today: '2026-11-15', startDay: 15 });
+    expect(first.month.daily).toEqual([100]);
+    expect(first.net.previousNetCents).toBe(-40);
+    expect(first.net.previousLabel).toBe('Oct 15 - Oct 15, 2026');
+  });
+
+  it('a one-time bill due Dec 10 is due in the November cycle (its shares follow cycles)', () => {
+    const saved = { id: 7, name: 'IRS', status: 'active', matchKind: 'merchant', pattern: 'irs', minCents: 0, maxCents: 1_000_000, frequency: 'once',
+      dayOfMonth: null, categoryId: null, createdOn: '2026-10-20', alsoMatches: [], paidBackBy: null, dueOn: '2026-12-10', saveFrom: '2026-10-20' };
+    const irs = { merchant: 'irs', categoryId: null, typicalAmountCents: -120000, cadence: 'once', lastDate: '2026-10-20', nextDate: '2026-12-10', occurrences: 0,
+      previousDate: null, creditCents: 0, saved } as unknown as Recurring;
+    // Saving from the October cycle to the November cycle: 2 months of $600. On calendar months it's Oct, Nov, Dec: $400.
+    expect(buildDashboard({ transactions: [], categories, groups, recurring: [irs], today: T, spread: true, startDay: 15 }).month.setAside[0].cents).toBe(60000);
+    expect(buildDashboard({ transactions: [], categories, groups, recurring: [irs], today: T, spread: true }).month.setAside[0].cents).toBe(40000);
+  });
+});

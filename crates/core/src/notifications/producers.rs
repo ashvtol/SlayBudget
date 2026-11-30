@@ -521,17 +521,6 @@ fn possible_duplicates(conn: &Connection, out: &mut Vec<NewNotification>) -> Res
     Ok(())
 }
 
-fn month_bounds(any_day: NaiveDate) -> (NaiveDate, NaiveDate) {
-    let first = any_day.with_day(1).unwrap_or(any_day);
-    let next = if first.month() == 12 {
-        NaiveDate::from_ymd_opt(first.year() + 1, 1, 1)
-    } else {
-        NaiveDate::from_ymd_opt(first.year(), first.month() + 1, 1)
-    }
-    .unwrap_or(first);
-    (first, next - Duration::days(1))
-}
-
 /// Net regular spending per category between two days (inclusive), in positive cents.
 fn spending_by_category(
     conn: &Connection,
@@ -586,9 +575,13 @@ fn budgets(
     today: NaiveDate,
     out: &mut Vec<NewNotification>,
 ) -> Result<()> {
-    let (first, last) = month_bounds(today);
-    let ym = today.format("%Y-%m").to_string();
-    let month_name = today.format("%B").to_string();
+    // This month, or this pay cycle with "Month starts on" (named by the month it starts in).
+    let start = crate::cycle::start_day(conn)?;
+    let (first, last) = crate::cycle::bounds(today, start);
+    let ym = crate::cycle::key(today, start);
+    let month_name = first.format("%B").to_string();
+    let day = (today - first).num_days() + 1;
+    let days = (last - first).num_days() + 1;
     let bills: std::collections::HashMap<i64, i64> = bill_spending_by_category(conn, first, today)?
         .into_iter()
         .collect();
@@ -626,10 +619,10 @@ fn budgets(
                 target,
                 profile_id: None,
             });
-        } else if s < budget && config.budget_on_pace && today.day() >= 8 {
+        } else if s < budget && config.budget_on_pace && day >= 8 {
             // Bills are paid once a month: count them as they are and project only everyday spending.
             let billed = bills.get(&cat).copied().unwrap_or(0).min(s);
-            let pace = billed + (s - billed) * i64::from(last.day()) / i64::from(today.day());
+            let pace = billed + (s - billed) * days / day;
             if pace > budget {
                 out.push(NewNotification {
                     key: format!("pace:{cat}:{ym}"),
@@ -649,13 +642,16 @@ fn budgets(
     Ok(())
 }
 
-/// On days 1 to 3: last month's spending against its budget, and the top category.
+/// On a month's first 3 days (a pay cycle's, with "Month starts on"): last month's spending against its budget, and
+/// the top category.
 fn recap(conn: &Connection, today: NaiveDate, out: &mut Vec<NewNotification>) -> Result<()> {
-    if today.day() > 3 {
+    let start = crate::cycle::start_day(conn)?;
+    let (this_first, _) = crate::cycle::bounds(today, start);
+    if (today - this_first).num_days() > 2 {
         return Ok(());
     }
-    let (first, last) = month_bounds(today.with_day(1).unwrap_or(today) - Duration::days(1));
-    let ym = first.format("%Y-%m").to_string();
+    let (first, last) = crate::cycle::bounds(this_first - Duration::days(1), start);
+    let ym = crate::cycle::key(first, start);
     let spent = spending_by_category(conn, first, last)?;
     let total: i64 = spent.iter().map(|(_, c)| c).sum();
     if total <= 0 {

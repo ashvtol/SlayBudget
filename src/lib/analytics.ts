@@ -1,3 +1,4 @@
+import { cycleOf, cycleRange } from './cycle';
 import { incomeOf, isRegular, spendOf } from './tx-type';
 // Pure analytics over in-memory transactions, mirroring crates/core/src/analytics.
 // The desktop app runs the Rust versions over SQLite; these back the memory IPC
@@ -118,15 +119,21 @@ export function budgetStatus(
   categories: CategoryMeta[],
   today: string,
   children: Map<number, Transaction[]>,
+  /** "Month starts on": the month is the pay cycle holding today (1 is the calendar month). */
+  startDay = 1,
 ): BudgetStatus[] {
-  const firstOfMonth = `${today.slice(0, 7)}-01`;
-  const range: DateRange = { from: firstOfMonth, to: today };
+  const { first, days: totalDays } = cycleRange(cycleOf(today, startDay), startDay);
+  const range: DateRange = { from: first, to: today };
   const spent = new Map<number | null, number>();
   for (const c of categoryTotals(txs, range, children)) spent.set(c.categoryId, c.totalCents);
+  // What bills charged this month, per category (as analytics/budgets.rs).
+  const billed = new Map<number, number>();
+  for (const t of txs) {
+    if (t.recurringId == null || t.categoryId == null || !isRegular(t) || t.postedOn < first || t.postedOn > today) continue;
+    billed.set(t.categoryId, (billed.get(t.categoryId) ?? 0) + spendOf(t));
+  }
 
-  const [y, m] = today.split('-').map(Number);
-  const day = Number(today.slice(8, 10));
-  const totalDays = lastDayOfMonth(y, m);
+  const day = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000) + 1;
 
   return categories
     .filter((c) => c.budgetCents != null && c.budgetCents > 0 && !c.excluded)
@@ -140,6 +147,7 @@ export function budgetStatus(
         remainingCents: budgetCents - spentCents,
         projectedCents: day > 0 ? Math.trunc((spentCents * totalDays) / day) : spentCents,
         overBudget: spentCents > budgetCents,
+        billCents: billed.get(c.id) ?? 0,
       };
     })
     .sort((a, b) => b.spentCents - a.spentCents);

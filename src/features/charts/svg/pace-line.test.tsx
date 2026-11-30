@@ -109,3 +109,11 @@ describe('PaceLine', () => {
     expect(rows[1].textContent).toBe('Nov 1$50.00$100.00');
   });
 });
+
+describe('PaceLine on a pay cycle', () => {
+  it('labels days from the month\'s first day (Nov 15 to Dec 14)', () => {
+    render(<PaceLine daily={[5000, 9000]} daysInMonth={30} budgetCents={300000} month="2026-11" firstDay="2026-11-15" width={600} />);
+    const chart = screen.getByRole('img', { name: 'Spending this month against budget' });
+    for (const label of ['Nov 15', 'Nov 22', 'Nov 29', 'Dec 6', 'Dec 14']) expect(within(chart).getByText(label)).toBeInTheDocument();
+  });
+});

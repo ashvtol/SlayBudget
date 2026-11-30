@@ -5,6 +5,16 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+### Added
+- **Left to plan.** A Plan block on Categories checks that your budget fits your pay: take-home (suggested from your
+  paychecks, or your 3-month average income; saved only when you click) minus budgets, bills no budget covers and what
+  you save each month. "$1,403 left to plan", "All planned" in green, or "Over-planned by $97".
+- **Months can start on payday.** Settings → Rollovers → **Month starts on** (the 1st to the 28th, suggested from when
+  your pay arrives). With the 15th, November runs Nov 15 to Dec 14 for budgets, rollovers, Free to spend, Cash flow,
+  budget alerts, the over-budget card and the monthly recap. Transactions, Recurrings and Money habits keep calendar
+  months.
+
 ## [0.13.1] - 2026-11-30
 ### Added
 - **Payment plans become bills on their own.** A charge that says where it is in a plan ("MONTHLY INSTALLMENTS (8 OF

@@ -20,8 +20,8 @@ describe('deriveInsights', () => {
 
   it('16. leaves budgets to the insight cards (said once, with a why and an action)', () => {
     const budgets: BudgetStatus[] = [
-      { categoryId: 10, budgetCents: 10000, spentCents: 12000, remainingCents: -2000, projectedCents: 12000, overBudget: true },
-      { categoryId: 20, budgetCents: 10000, spentCents: 6000, remainingCents: 4000, projectedCents: 14000, overBudget: false },
+      { categoryId: 10, budgetCents: 10000, spentCents: 12000, remainingCents: -2000, projectedCents: 12000, overBudget: true, billCents: 0 },
+      { categoryId: 20, budgetCents: 10000, spentCents: 6000, remainingCents: 4000, projectedCents: 14000, overBudget: false, billCents: 0 },
     ];
     const out = deriveInsights({ monthly: [], categories: [], budgets, cashflow: flow(1000, 500), recurring: [], categoryMeta: { 10: cat(10, 'Dining'), 20: cat(20, 'Shopping') } });
     expect(out.map((i) => i.id)).not.toContain('over-budget');

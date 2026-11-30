@@ -1,6 +1,7 @@
 // Notification producers for the in-memory IPC: a mirror of crates/core/src/notifications/producers.rs, kept in step
 // by notification-producers.test.ts. The desktop app uses the Rust version.
 
+import { cycleOf, cycleRange } from './cycle';
 import { budgetsForMonth } from './budget-plan';
 import type { NotificationConfig } from './notification-config';
 import type { BillPriceChange, BudgetPlan, Category, DuplicateFlag, NewNotification, PriceCheck, Recurring, Transaction } from './types';
@@ -26,6 +27,8 @@ export interface ProducerInput {
   /** Possible-duplicate flags and the file name of each import, for one item per import with open flags. */
   duplicateFlags?: DuplicateFlag[];
   importFileName?: (importId: number) => string | undefined;
+  /** "Month starts on": budgets and the recap run on pay cycles (1, the default, is calendar months). */
+  startDay?: number;
   /** Charges that may be a bill at a new price (open), and each bill's latest price change. */
   priceChecks?: PriceCheck[];
   priceChanges?: BillPriceChange[];
@@ -46,7 +49,6 @@ const day = (d: string) => {
 };
 const titleCase = (s: string) => s.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1];
-const lastDayOf = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
 
 /** One item per import that still has open possible-duplicate flags (mirrors `possible_duplicates`). */
 function possibleDuplicates(input: ProducerInput): NewNotification[] {
@@ -225,13 +227,16 @@ export function produceCandidates(input: ProducerInput): NewNotification[] {
   const budgetsFor = (ym: string) =>
     budgetsForMonth(input.plan, input.categories, ym).categories.filter((c) => c.budgetCents != null && c.budgetCents > 0);
 
-  const ym = today.slice(0, 7);
-  const dom = Number(today.slice(8, 10));
-  const spent = spendBy(`${ym}-01`, today);
+  // This month, or this pay cycle with "Month starts on" (named by the month it starts in).
+  const startDay = input.startDay ?? 1;
+  const ym = cycleOf(today, startDay);
+  const { first: monthFirst, days: monthDays } = cycleRange(ym, startDay);
+  const dom = Math.round((utc(today).getTime() - utc(monthFirst).getTime()) / 86_400_000) + 1;
+  const spent = spendBy(monthFirst, today);
   // Bills are paid once a month: count them as they are and project only everyday spending.
   const billed = new Map<number, number>();
   for (const t of transactions) {
-    if (t.recurringId == null || !regular(t) || t.categoryId == null || t.postedOn < `${ym}-01` || t.postedOn > today) continue;
+    if (t.recurringId == null || !regular(t) || t.categoryId == null || t.postedOn < monthFirst || t.postedOn > today) continue;
     billed.set(t.categoryId, (billed.get(t.categoryId) ?? 0) - t.amountCents);
   }
   for (const c of budgetsFor(ym)) {
@@ -245,7 +250,7 @@ export function produceCandidates(input: ProducerInput): NewNotification[] {
       out.push({ key: `near:${c.id}:${ym}`, kind: 'overBudget', title: `${c.name} has used ${Math.trunc((s * 100) / budget)}% of its budget`, body, target, profileId: null });
     } else if (s < budget && config.budgetOnPace && dom >= 8) {
       const bills = Math.min(s, billed.get(c.id) ?? 0);
-      const pace = bills + Math.trunc(((s - bills) * lastDayOf(ym)) / dom);
+      const pace = bills + Math.trunc(((s - bills) * monthDays) / dom);
       if (pace > budget) {
         out.push({ key: `pace:${c.id}:${ym}`, kind: 'overBudget', title: `${c.name} is on pace to overspend`, body: `On pace for ${money(pace)} of ${money(budget)} in ${monthName(ym)}`, target, profileId: null });
       }
@@ -253,9 +258,9 @@ export function produceCandidates(input: ProducerInput): NewNotification[] {
   }
 
   if (dom <= 3) {
-    const prevLast = addDays(`${ym}-01`, -1);
-    const prev = prevLast.slice(0, 7);
-    const byCat = spendBy(`${prev}-01`, prevLast);
+    const prevLast = addDays(monthFirst, -1);
+    const prev = cycleOf(prevLast, startDay);
+    const byCat = spendBy(cycleRange(prev, startDay).first, prevLast);
     const total = [...byCat.values()].reduce((a, b) => a + b, 0);
     if (total > 0) {
       const budget = budgetsFor(prev).reduce((a, c) => a + (c.budgetCents as number), 0);

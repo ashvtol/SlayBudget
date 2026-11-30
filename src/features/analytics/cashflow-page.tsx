@@ -10,6 +10,7 @@ import { monthInitial } from '@/features/charts/budget-history';
 import { BarChart } from '@/features/charts/svg/bar-chart';
 import { StackedBars } from '@/features/charts/svg/stacked-bars';
 import { ipc } from '@/lib/ipc';
+import { MONTH_START_SETTING, readStartDay } from '@/lib/cycle';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { Category, CategoryGroup, Transaction } from '@/lib/types';
 import { useAnalyticsStore } from './analytics-store';
@@ -39,13 +40,13 @@ function useCashflowSource() {
   const profileId = useProfileStore((s) => s.activeProfileId);
   const today = useAnalyticsStore((s) => s.today);
   const { activation } = useScreen();
-  const [src, setSrc] = useState<{ transactions: Transaction[]; categories: Category[]; groups: CategoryGroup[] } | null>(null);
+  const [src, setSrc] = useState<{ transactions: Transaction[]; categories: Category[]; groups: CategoryGroup[]; startDay: number } | null>(null);
   useEffect(() => {
     let live = true;
     const [y, m] = today.split('-').map(Number);
     const from = `${y - 3}-${pad(m)}-01`;
-    void Promise.all([ipc().listTransactions({ profileId, from, to: today }), ipc().listCategories(), ipc().listCategoryGroups()]).then(
-      ([transactions, categories, groups]) => live && setSrc({ transactions, categories, groups }),
+    void Promise.all([ipc().listTransactions({ profileId, from, to: today }), ipc().listCategories(), ipc().listCategoryGroups(), ipc().getSetting(MONTH_START_SETTING)]).then(
+      ([transactions, categories, groups, start]) => live && setSrc({ transactions, categories, groups, startDay: readStartDay(start) }),
     );
     return () => {
       live = false;

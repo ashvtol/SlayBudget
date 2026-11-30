@@ -203,3 +203,13 @@ describe('DashboardPage', () => {
     expect(overs.map((o) => o.textContent)).toContain('$250 over');
   });
 });
+
+describe('DashboardPage on a pay cycle', () => {
+  it('Month starts on the 6th: Monthly spending counts from Nov 6, so the Nov 5 groceries are last month', async () => {
+    await setup(() => ipc().setSetting('month_start_day', '6'));
+    const chart = within(card('Monthly spending')).getByRole('img', { name: 'Spending this month against budget' });
+    expect(within(chart).getByText('Nov 6')).toBeInTheDocument();
+    // Only Shell ($80) is in this month now.
+    expect(within(card('Monthly spending')).getByRole('table', { name: 'Spending this month: values', hidden: true }).textContent).toContain('Nov 6$80.00');
+  });
+});

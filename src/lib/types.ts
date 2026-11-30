@@ -247,6 +247,8 @@ export interface BudgetStatus {
   remainingCents: number;
   projectedCents: number;
   overBudget: boolean;
+  /** What its bills charged this month (a projection counts them as they are). */
+  billCents: number;
 }
 
 export interface Flow {
@@ -265,6 +267,9 @@ export interface CashFlow {
 export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'biennial' | 'triennial' | 'quadrennial' | 'once';
 /** "Spread bills that aren't monthly over the year" in Free to spend: absent or '1' on, '0' off. */
 export const SPREAD_BILLS_SETTING = 'spread_bills';
+/** Left to plan: your take-home and what you save each month, integer cents as text; absent until you set them. */
+export const PLAN_INCOME_SETTING = 'plan_income_cents';
+export const PLAN_SAVINGS_SETTING = 'plan_savings_cents';
 
 /** A charge that may be a bill at a new price, asked about once (amounts are positive cents). */
 export interface PriceCheck {

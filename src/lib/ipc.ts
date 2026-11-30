@@ -1,3 +1,4 @@
+import { MONTH_START_SETTING, cycleOf, readStartDay } from './cycle';
 import { planEnd, planNumbers } from './plan-end';
 /**
  * The boundary between the React app and the Rust core.
@@ -1272,6 +1273,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         plan,
         config,
         today,
+        startDay: readStartDay(settings.get(MONTH_START_SETTING) ?? null),
         isSplitParent: (id) => (children.get(id)?.length ?? 0) > 0,
         duplicateFlags,
         importFileName: (id) => importsLog.find((i) => i.id === id)?.fileName,
@@ -1400,9 +1402,10 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     async analyticsBudgets(profileId, today) {
       const s = shown();
       const rows = transactions.filter((t) => profileId == null || t.profileId === profileId).map((t) => show(counted(t), s));
-      const month = budgetsForMonth(plan, categories, today.slice(0, 7));
+      const startDay = readStartDay(settings.get(MONTH_START_SETTING) ?? null);
+      const month = budgetsForMonth(plan, categories, cycleOf(today, startDay));
       const meta: CategoryMeta[] = month.categories.map((c) => ({ id: c.id, budgetCents: c.budgetCents == null ? null : s.budget(c.budgetCents), excluded: c.excluded }));
-      return budgetStatus(rows, meta, today, children);
+      return budgetStatus(rows, meta, today, children, startDay);
     },
     async analyticsCashflow(profileId, range, today) {
       const rows = countedRows(profileId);

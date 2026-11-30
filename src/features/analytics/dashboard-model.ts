@@ -1,3 +1,4 @@
+import { budgetTotalCents } from './plan';
 import { incomeOf, isRegular, spendOf } from '@/lib/tx-type';
 // Everything the Copilot-style dashboard shows, computed from this month's and
 // last month's transactions. Pure so it can be tested without the UI.
@@ -5,7 +6,8 @@ import { incomeOf, isRegular, spendOf } from '@/lib/tx-type';
 import type { BudgetPlan, Category, CategoryGroup, Recurring, Transaction } from '@/lib/types';
 import { budgetsForMonth } from '@/lib/budget-plan';
 import { dueCharges, stillDue } from '@/lib/recurring-due';
-import { catchUpCents, isSpread, monthlyShareCents, setAsideBill } from './set-aside';
+import { catchUpCents, inCycles, isSpread, monthlyShareCents, setAsideBill } from './set-aside';
+import { cycleOf, cycleRange } from '@/lib/cycle';
 import { displayName } from './recurrings-model';
 
 /** A bill that isn't monthly, as Free to spend sets it aside this month. */
@@ -43,6 +45,8 @@ export interface DashboardModel {
     leftCents: number;
     daily: number[];
     daysInMonth: number;
+    /** The month's first day (the 1st, or payday with "Month starts on"). */
+    firstDay: string;
     billsCents: number;
     freeBudgetCents: number;
     freeLeftCents: number;
@@ -73,13 +77,18 @@ export function buildDashboard(input: {
   plan?: BudgetPlan;
   /** "Spread bills that aren't monthly over the year": their shares are set aside instead of their charges. */
   spread?: boolean;
+  /** "Month starts on": the month runs from this day to the day before it next month. 1 (the default) is the
+   *  calendar month. */
+  startDay?: number;
 }): DashboardModel {
   const { transactions, groups, recurring, today } = input;
-  const [y, m, dayOfMonth] = today.split('-').map(Number);
-  const month = budgetsForMonth(input.plan ?? { months: [], groups: [], rollovers: [] }, input.categories, today.slice(0, 7));
+  const startDay = input.startDay ?? 1;
+  const thisMonthKey = cycleOf(today, startDay);
+  const { first: monthStart, last: monthEnd, days: daysInMonth } = cycleRange(thisMonthKey, startDay);
+  const dayIndex = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${monthStart}T00:00:00Z`)) / 86_400_000);
+  const dayOfMonth = dayIndex(today) + 1;
+  const month = budgetsForMonth(input.plan ?? { months: [], groups: [], rollovers: [] }, input.categories, thisMonthKey);
   const categories = month.categories;
-  const monthStart = `${y}-${pad(m)}-01`;
-  const daysInMonth = new Date(y, m, 0).getDate();
 
   const excluded = new Set(categories.filter((c) => c.excluded).map((c) => c.id));
   const counted = transactions.filter((t) => t.categoryId == null || !excluded.has(t.categoryId));
@@ -87,11 +96,10 @@ export function buildDashboard(input: {
 
   // Bills that aren't monthly (active ones), when spread: each sets aside its share, and a charge that came early
   // catches up, instead of the charge counting in the month it lands.
-  const thisMonthKey = today.slice(0, 7);
   const spreadBills = input.spread
     ? recurring.flatMap((r) => {
         const b = setAsideBill(r);
-        return b && b.status === 'active' && isSpread(b.cadence) ? [{ r, b, id: r.saved!.id }] : [];
+        return b && b.status === 'active' && isSpread(b.cadence) ? [{ r, b, c: inCycles(b, startDay), id: r.saved!.id }] : [];
       })
     : [];
   const spreadIds = new Set(spreadBills.map((x) => x.id));
@@ -101,7 +109,7 @@ export function buildDashboard(input: {
     return spent > 0 ? Math.max(0, spent - (recurring.find((r) => r.saved?.id === id)?.creditCents ?? 0)) : undefined;
   };
   const setAside: SetAsideItem[] = spreadBills
-    .map(({ r, b, id }) => ({ name: displayName(r), cents: monthlyShareCents(b, thisMonthKey), catchUpCents: catchUpCents(b, thisMonthKey, chargedOf(id)), due: b.dueOn ?? r.nextDate }))
+    .map(({ r, b, c, id }) => ({ name: displayName(r), cents: monthlyShareCents(c, thisMonthKey), catchUpCents: catchUpCents(c, thisMonthKey, chargedOf(id)), due: b.dueOn ?? r.nextDate }))
     .filter((i) => i.cents + i.catchUpCents > 0)
     .sort((a, b) => b.cents + b.catchUpCents - (a.cents + a.catchUpCents) || a.name.localeCompare(b.name));
 
@@ -113,10 +121,9 @@ export function buildDashboard(input: {
   for (const t of thisMonth) {
     if (t.recurringId != null && spreadIds.has(t.recurringId)) spreadPaid += spendOf(t);
     else if (t.recurringId != null) paidBills += spendOf(t);
-    else perDay[Number(t.postedOn.slice(8, 10)) - 1] += spendOf(t);
+    else perDay[dayIndex(t.postedOn)] += spendOf(t);
     income += incomeOf(t);
   }
-  const monthEnd = `${y}-${pad(m)}-${pad(daysInMonth)}`;
   const dueBills = recurring
     .filter((r) => r.saved?.status !== 'paused' && r.saved?.status !== 'archived' && !(r.saved && spreadIds.has(r.saved.id)))
     .reduce((s, r) => s + dueCharges(r, today, monthEnd) * Math.abs(r.typicalAmountCents), 0);
@@ -130,20 +137,17 @@ export function buildDashboard(input: {
   // Money really spent: a spread bill's charge counts as spent, whatever is set aside for it.
   const spentCents = flexibleSpent + paidBills + spreadPaid;
   const counting = categories.filter((c) => !c.excluded && !c.archived && c.kind === 'expense');
-  // Shared group budgets count once, for groups with a counting category.
-  const sharedTotal = [...month.groupBudgets].filter(([gid]) => counting.some((c) => c.groupId === gid)).reduce((s, [, v]) => s + v, 0);
-  const budgetCents = counting.reduce((s, c) => s + (c.budgetCents ?? 0), 0) + sharedTotal;
+  const budgetCents = budgetTotalCents(month);
 
-  // Net vs the same days of last month.
-  const prevYear = m === 1 ? y - 1 : y;
-  const prevMonth = m === 1 ? 12 : m - 1;
-  const prevStart = `${prevYear}-${pad(prevMonth)}-01`;
-  const prevDays = Math.min(dayOfMonth, new Date(prevYear, prevMonth, 0).getDate());
-  const prevEnd = `${prevYear}-${pad(prevMonth)}-${pad(prevDays)}`;
+  // Net vs the same days of last month (of the previous cycle, on a pay cycle).
+  const [ky, km] = thisMonthKey.split('-').map(Number);
+  const prevRange = cycleRange(km === 1 ? `${ky - 1}-12` : `${ky}-${pad(km - 1)}`, startDay);
+  const prevStart = prevRange.first;
+  const prevEnd = [addDays(prevStart, dayOfMonth - 1), prevRange.last].sort()[0];
   const previousNetCents = counted
     .filter((t) => t.postedOn >= prevStart && t.postedOn <= prevEnd)
     .reduce((s, t) => s + t.amountCents, 0);
-  const mon = SHORT_MONTHS[prevMonth - 1];
+  const short = (day: string) => `${SHORT_MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
   // Top categories: this month's spend by group, with budgeted categories kept even at zero.
   const spentBy = new Map<number, number>();
@@ -181,6 +185,7 @@ export function buildDashboard(input: {
       leftCents: budgetCents - spentCents,
       daily,
       daysInMonth,
+      firstDay: monthStart,
       billsCents,
       freeBudgetCents: Math.max(0, budgetCents - billsCents),
       freeLeftCents: Math.max(0, budgetCents - billsCents) - flexibleSpent,
@@ -191,7 +196,7 @@ export function buildDashboard(input: {
       spendCents: spentCents,
       netCents: income - spentCents,
       previousNetCents,
-      previousLabel: `${mon} 1 - ${mon} ${prevDays}, ${prevYear}`,
+      previousLabel: `${short(prevStart)} - ${short(prevEnd)}, ${prevEnd.slice(0, 4)}`,
     },
     topCategories,
     upcoming,

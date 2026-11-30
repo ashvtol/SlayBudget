@@ -10,6 +10,7 @@ pub mod budgets;
 pub mod categories;
 pub mod categorize;
 pub mod credits;
+pub mod cycle;
 pub mod db;
 pub mod duplicates;
 pub mod error;

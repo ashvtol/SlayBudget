@@ -115,8 +115,8 @@ window.__bench = {
 };
 `;
 
-async function fresh() {
-  await send('Page.navigate', { url: URL });
+async function fresh(url = URL) {
+  await send('Page.navigate', { url });
   await js('new Promise((r) => (document.readyState === "complete" ? r() : addEventListener("load", r)))');
   return js<number>('__bench.settled()');
 }
@@ -149,6 +149,15 @@ const STATEMENT = ['Date,Description,Amount', ...Array.from({ length: 500 }, (_,
 
 const BENCHES: Bench[] = [
   { id: 'screen.start', run: () => fresh() },
+  // The Dashboard and Cash flow with months starting on the 15th (pay cycles).
+  { id: 'screen.start.cycle15', run: () => fresh(`${URL}&start=15`) },
+  {
+    id: 'screen.first_open.cashflow.cycle15',
+    run: async () => {
+      await fresh(`${URL}&start=15`);
+      return timed(nav('Cash flow'));
+    },
+  },
   ...PAGES.map(([id, label]) => ({
     id: `screen.first_open.${id}`,
     run: async () => {

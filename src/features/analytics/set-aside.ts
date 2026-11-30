@@ -3,6 +3,7 @@
 // Pure, from a bill's view, so the Dashboard and Recurrings compute the same numbers.
 
 import type { Cadence, Recurring, RecurringStatus } from '@/lib/types';
+import { cycleOf } from '@/lib/cycle';
 import { occurrencesIn } from './recurring-outlook';
 
 /** A bill as the set-aside maths sees it. Dates are YYYY-MM-DD, months YYYY-MM. */
@@ -142,4 +143,12 @@ export function setAsideBill(r: Recurring): SetAsideBill | null {
     dayOfMonth: s.dayOfMonth,
     status: s.status,
   };
+}
+
+/** The bill with each date moved to the first of its pay-cycle month, so the month maths above counts in cycles
+ *  ("Month starts on" the 15th: a bill due Dec 10 is due in the November cycle). The 1st changes nothing. */
+export function inCycles(b: SetAsideBill, startDay: number): SetAsideBill {
+  if (startDay <= 1) return b;
+  const move = (d: string | null) => (d == null ? null : `${cycleOf(d, startDay)}-01`);
+  return { ...b, lastCharge: move(b.lastCharge), previousCharge: move(b.previousCharge), createdOn: move(b.createdOn)!, saveFrom: move(b.saveFrom), dueOn: move(b.dueOn), endsOn: move(b.endsOn) };
 }

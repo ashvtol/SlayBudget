@@ -1,6 +1,7 @@
 import { useScreen } from '@/app/shell/screen';
 import { useEffect, useState } from 'react';
 import { ipc } from '@/lib/ipc';
+import { MONTH_START_SETTING, cycleOf, cycleRange, readStartDay } from '@/lib/cycle';
 import { withGroupColors } from '@/lib/category-colors';
 import { SPREAD_BILLS_SETTING, type Category, type CategoryGroup, type Source, type Transaction } from '@/lib/types';
 import { useProfileStore } from '@/lib/stores/profile-store';
@@ -30,9 +31,11 @@ export function useDashboardData(): DashboardData | null {
 
   useEffect(() => {
     let live = true;
-    const [y, m] = today.split('-').map(Number);
-    const prevStart = m === 1 ? `${y - 1}-12-01` : `${y}-${pad(m - 1)}-01`;
     void (async () => {
+      // "Month starts on": load from the previous month's first day (payday, or the 1st).
+      const startDay = readStartDay(await ipc().getSetting(MONTH_START_SETTING));
+      const [y, m] = cycleOf(today, startDay).split('-').map(Number);
+      const prevStart = cycleRange(m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`, startDay).first;
       const [transactions, categories, groups, recurring, toReview, sources, other, plan, suggestedCount, spreadSetting] = await Promise.all([
         ipc().listTransactions({ profileId, from: prevStart, to: today }),
         ipc().listCategories(),
@@ -48,7 +51,7 @@ export function useDashboardData(): DashboardData | null {
       if (!live) return;
       setData({
         // Spreading bills that aren't monthly is on unless switched off.
-        model: buildDashboard({ transactions, categories, groups, recurring, today, plan, spread: spreadSetting !== '0' }),
+        model: buildDashboard({ transactions, categories, groups, recurring, today, plan, spread: spreadSetting !== '0', startDay }),
         toReview,
         otherCount: other.reduce((n, g) => n + g.count, 0),
         suggestedCount,

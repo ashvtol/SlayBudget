@@ -2,6 +2,7 @@
 // usual, two services doing the same job), each with the facts behind it ("why") and one next step. Pure functions over
 // loaded data; they join the money-habit tips in buildTips.
 
+import { cycleOf, cycleRange } from '@/lib/cycle';
 import type { BudgetStatus, Category, CategoryMonth } from '@/lib/types';
 import { formatMoney, formatWholeMoney } from '@/lib/format';
 import { yearlyCostCents, type OutlookBill } from '@/features/analytics/recurring-outlook';
@@ -13,7 +14,6 @@ export type { CategoryMonth };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1];
 const shortMonth = (ym: string) => monthName(ym).slice(0, 3);
-const daysIn = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
 /** Whole dollars, except an amount under a dollar keeps its cents ("$0.01", not "$0"). */
 const amount = (cents: number, currency: string) => (Math.abs(cents) < 100 ? formatMoney(cents, currency) : formatWholeMoney(cents, currency));
 /** "A", "A and B", "A, B and C". */
@@ -41,11 +41,17 @@ export function paceCents(spentCents: number, billCents: number, day: number, da
 /** Cards for budgets this month: over budget (from day 1), or on pace to go over (from day 7), when the overrun is worth
  *  it. Over cards come first, biggest overrun first, then on-pace cards by how far over they're headed. A category
  *  without a budget gets none. `spending` gives this month's bill charges per category. */
-export function budgetCards(input: { budgets: BudgetStatus[]; names: Map<number, string>; today: string; currency: string; spending?: CategoryMonth[] }): Tip[] {
+export function budgetCards(input: { budgets: BudgetStatus[]; names: Map<number, string>; today: string; currency: string; spending?: CategoryMonth[]; startDay?: number }): Tip[] {
   const { budgets, names, today, currency } = input;
-  const billed = new Map((input.spending ?? []).filter((r) => r.month === today.slice(0, 7)).map((r) => [r.categoryId, r.billCents]));
-  const ym = today.slice(0, 7);
-  const day = Number(today.slice(8, 10));
+  // This month, or this pay cycle with "Month starts on" (named by the month it starts in).
+  const startDay = input.startDay ?? 1;
+  const ym = cycleOf(today, startDay);
+  const cycle = cycleRange(ym, startDay);
+  const day = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${cycle.first}T00:00:00Z`)) / 86_400_000) + 1;
+  const short = (d: string) => `${shortMonth(d.slice(0, 7))} ${Number(d.slice(8, 10))}`;
+  // What bills charged this month: the month's spending on calendar months (as before), the status on a pay cycle.
+  const calendar = new Map((input.spending ?? []).filter((r) => r.month === today.slice(0, 7)).map((r) => [r.categoryId, r.billCents]));
+  const billedOf = (s: BudgetStatus) => (startDay === 1 ? (calendar.get(s.categoryId) ?? s.billCents ?? 0) : (s.billCents ?? 0));
   const $ = (c: number) => amount(c, currency);
   const over: { by: number; tip: Tip }[] = [];
   const pace: { by: number; tip: Tip }[] = [];
@@ -53,8 +59,8 @@ export function budgetCards(input: { budgets: BudgetStatus[]; names: Map<number,
     if (b.budgetCents <= 0) continue;
     const name = names.get(b.categoryId) ?? 'A category';
     const action = { label: 'Review budget', to: 'category' as const, categoryId: b.categoryId, month: ym };
-    const facts = [`Budget: ${$(b.budgetCents)} for ${monthName(ym)}`, `Spent: ${$(b.spentCents)} from ${shortMonth(ym)} 1 to today`];
-    const projected = paceCents(b.spentCents, billed.get(b.categoryId) ?? 0, day, daysIn(ym));
+    const facts = [`Budget: ${$(b.budgetCents)} for ${monthName(ym)}`, `Spent: ${$(b.spentCents)} from ${short(cycle.first)} to today`];
+    const projected = paceCents(b.spentCents, billedOf(b), day, cycle.days);
     if (b.spentCents > b.budgetCents) {
       const by = b.spentCents - b.budgetCents;
       if (!worthIt(by, b.budgetCents)) continue;
@@ -63,7 +69,7 @@ export function budgetCards(input: { budgets: BudgetStatus[]; names: Map<number,
         tip: { id: `over:${b.categoryId}:${ym}`, tone: 'warn', title: `${name} is ${$(by)} over budget`, detail: `${$(b.spentCents)} spent of ${$(b.budgetCents)} for ${monthName(ym)}.`, value: by, why: facts, action },
       });
     } else if (day >= PACE_FROM_DAY && projected > b.budgetCents && worthIt(projected - b.budgetCents, b.budgetCents)) {
-      const end = `${shortMonth(ym)} ${daysIn(ym)}`;
+      const end = short(cycle.last);
       pace.push({
         by: projected - b.budgetCents,
         tip: {
@@ -72,7 +78,7 @@ export function budgetCards(input: { budgets: BudgetStatus[]; names: Map<number,
           title: `${name} is on pace to go over budget`,
           detail: `${$(b.spentCents)} of ${$(b.budgetCents)} spent; at this pace about ${$(projected)} by ${end}.`,
           value: projected,
-          why: [...facts, `${day} of ${daysIn(ym)} days gone`, `At this pace: about ${$(projected)} by ${end}`],
+          why: [...facts, `${day} of ${cycle.days} days gone`, `At this pace: about ${$(projected)} by ${end}`],
           action,
         },
       });

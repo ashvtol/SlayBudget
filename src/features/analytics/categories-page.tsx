@@ -6,6 +6,7 @@ import { ToolbarButton } from '@/components/toolbar-button';
 import { pillColors } from '@/components/category-pill';
 import { BudgetHistoryChart } from '@/features/charts/svg/budget-history-chart';
 import { ipc } from '@/lib/ipc';
+import { MONTH_START_SETTING, cycleLabel, cycleOf, readStartDay } from '@/lib/cycle';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { BudgetPlan, Category, CategoryGroup, Recurring, Source, Transaction } from '@/lib/types';
 import { TransactionRow } from '@/features/transactions/transaction-row';
@@ -13,6 +14,7 @@ import { TransactionDrawer } from '@/features/transactions/transaction-drawer';
 import { BudgetEditor, GroupBudgetEditor, RebalanceDialog } from './budget-editors';
 import { useAnalyticsStore } from './analytics-store';
 import { BudgetSummary } from './budget-summary';
+import { PlanSection } from './plan-section';
 import { buildCategories, type Row, type Selection } from './categories-model';
 import { CategoryLine } from './category-line';
 import { AddCategoryMenu } from '@/features/categories/add-category-menu';
@@ -36,7 +38,7 @@ function useCategoriesSource() {
   const today = useAnalyticsStore((s) => s.today);
   const { activation } = useScreen();
   const [version, setVersion] = useState(0);
-  const [src, setSrc] = useState<{ transactions: Transaction[]; categories: Category[]; groups: CategoryGroup[]; recurring: Recurring[]; plan: BudgetPlan; rolloversOn: boolean; sources: Source[] } | null>(null);
+  const [src, setSrc] = useState<{ transactions: Transaction[]; categories: Category[]; groups: CategoryGroup[]; recurring: Recurring[]; plan: BudgetPlan; rolloversOn: boolean; sources: Source[]; startDay: number } | null>(null);
   useEffect(() => {
     let live = true;
     const [y, m] = today.split('-').map(Number);
@@ -48,9 +50,10 @@ function useCategoriesSource() {
       ipc().getBudgetPlan(),
       ipc().getSetting('budgets.rollovers'),
       ipc().listSources(),
+      ipc().getSetting(MONTH_START_SETTING),
     ]).then(
-      ([transactions, categories, groups, recurring, plan, rollovers, sources]) =>
-        live && setSrc({ transactions, categories, groups, recurring, plan, rolloversOn: rollovers === '1', sources }),
+      ([transactions, categories, groups, recurring, plan, rollovers, sources, start]) =>
+        live && setSrc({ transactions, categories, groups, recurring, plan, rolloversOn: rollovers === '1', sources, startDay: readStartDay(start) }),
     );
     return () => {
       live = false;
@@ -62,6 +65,7 @@ function useCategoriesSource() {
 
 export function CategoriesPage() {
   const { src, today, reload } = useCategoriesSource();
+  const profileId = useProfileStore((s) => s.activeProfileId);
   const [selection, setSelection] = useState<Selection>({ kind: 'all' });
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [editing, setEditing] = useState(false);
@@ -97,7 +101,7 @@ export function CategoriesPage() {
     const { id, month } = intent.target;
     setHandledIntent(intent.seq);
     setSelection(id == null ? { kind: 'all' } : { kind: 'category', id });
-    setPickedMonth(month === today.slice(0, 7) ? null : month);
+    setPickedMonth(month === cycleOf(today, src.startDay) ? null : month);
   }
   useEffect(() => {
     if (intent?.target.kind === 'category' && intent.seq === handledIntent) clearIntent();
@@ -167,9 +171,21 @@ export function CategoriesPage() {
       list={
         model && (
           <div className="flex flex-col gap-6 px-8 py-8">
-            <BudgetSummary model={model} today={today} />
+            <BudgetSummary model={model} today={today} label={cycleLabel(cycleOf(today, src?.startDay ?? 1), src?.startDay ?? 1)} />
+            {src && (
+              <PlanSection
+                transactions={src.transactions}
+                categories={src.categories}
+                plan={src.plan}
+                recurring={src.recurring}
+                today={today}
+                profileId={profileId}
+                startDay={src.startDay}
+                onBudgets={() => document.getElementById('regular-categories')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              />
+            )}
 
-            <div>
+            <div id="regular-categories">
               <div className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: 'var(--muted)' }}>
                 <button type="button" className="flex-1 text-left text-[14px] font-semibold normal-case tracking-normal" style={{ color: 'var(--text)' }} onClick={() => setSelection({ kind: 'all' })}>
                   Regular categories
@@ -325,7 +341,7 @@ export function CategoriesPage() {
             group={selectedGroup}
             plan={src?.plan ?? { months: [], groups: [], rollovers: [] }}
             rolloversOn={src?.rolloversOn ?? false}
-            thisMonth={today.slice(0, 7)}
+            thisMonth={cycleOf(today, src?.startDay ?? 1)}
             onPickMonth={setPickedMonth}
             sources={src?.sources ?? []}
             onOpenTransaction={setOpenTx}
@@ -338,7 +354,7 @@ export function CategoriesPage() {
             lines={model.rebalanceLines}
             categories={src.categories}
             colorOf={(c) => c.color ?? src.groups.find((g) => g.id === c.groupId)?.color ?? '#77a5f2'}
-            thisMonth={today.slice(0, 7)}
+            thisMonth={cycleOf(today, src?.startDay ?? 1)}
             onClose={() => setRebalancing(false)}
             onSaved={reload}
           />

@@ -68,6 +68,7 @@ export function useHabitsContext(): HabitsContext | null {
     choices: s.choices,
     budgets: s.budgets,
     statuses: s.statuses,
+    startDay: s.startDay,
     bills: s.bills,
     unwatched: new Set(s.unwatched),
   };

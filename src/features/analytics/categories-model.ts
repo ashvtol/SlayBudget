@@ -5,6 +5,7 @@ import { incomeOf, isRegular, spendOf, txTypeOf } from '@/lib/tx-type';
 import type { BudgetPlan, Recurring, Category, CategoryGroup, Transaction } from '@/lib/types';
 import { trendFrom, type SpendTrend } from './spend-trend';
 import { budgetsForMonth, rolloverCents, type RebalanceLine } from '@/lib/budget-plan';
+import { cycleRange } from '@/lib/cycle';
 import { dueCharges } from '@/lib/recurring-due';
 import { normalizedName } from '@/lib/category-names';
 
@@ -71,6 +72,10 @@ export interface CategoriesModel {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const addDays = (day: string, n: number) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
@@ -97,11 +102,17 @@ export function buildCategories(input: {
   rolloversOn?: boolean;
   /** A month picked on the history chart ('YYYY-MM'); the detail shows it. Default: this month. */
   month?: string;
+  /** "Month starts on": months run from this day to the day before it (1, the default, is calendar months). */
+  startDay?: number;
 }): CategoriesModel {
   const { transactions, today, selection } = input;
   const plan: BudgetPlan = input.plan ?? { months: [], groups: [], rollovers: [] };
   const groups = input.groups;
-  const [y, m, day] = today.split('-').map(Number);
+  // On a pay cycle every date is read shifted back (start day − 1) days, so the calendar-month maths below counts in
+  // cycles (Nov 15 – Dec 14 reads as November). Rows and dates shown stay as they are.
+  const startDay = input.startDay ?? 1;
+  const shift = (d: string) => (startDay > 1 ? addDays(d, -(startDay - 1)) : d);
+  const [y, m, day] = shift(today).split('-').map(Number);
   const thisMonth = `${y}-${pad(m)}`;
   // Categories carry this month's budgets: overrides win, shared group members have none.
   const forMonth = (month: string) => budgetsForMonth(plan, input.categories, month);
@@ -114,7 +125,7 @@ export function buildCategories(input: {
   for (const t of transactions) {
     if (t.categoryId == null || t.postedOn > today) continue;
     const byMonth = spend.get(t.categoryId) ?? new Map<string, number>();
-    const key = t.postedOn.slice(0, 7);
+    const key = shift(t.postedOn).slice(0, 7);
     const value = isRegular(t) ? spendOf(t) : txTypeOf(t) === 'income' ? incomeOf(t) : -t.amountCents;
     byMonth.set(key, (byMonth.get(key) ?? 0) + value);
     spend.set(t.categoryId, byMonth);
@@ -126,9 +137,9 @@ export function buildCategories(input: {
   // Active bills due this month and not paid yet (paying moves next date past this month).
   const expected = new Map<number, number>();
   for (const r of input.recurring ?? []) {
-    if (r.saved?.status !== 'active' || r.categoryId == null || !r.nextDate.startsWith(thisMonth)) continue;
+    if (r.saved?.status !== 'active' || r.categoryId == null || !shift(r.nextDate).startsWith(thisMonth)) continue;
     // A weekly bill can still be due several times this month.
-    const times = Math.max(1, dueCharges(r, today, `${thisMonth}-31`));
+    const times = Math.max(1, dueCharges(r, today, startDay > 1 ? cycleRange(thisMonth, startDay).last : `${thisMonth}-31`));
     expected.set(r.categoryId, (expected.get(r.categoryId) ?? 0) + times * r.typicalAmountCents);
   }
   const expectedIn = (ids: number[]) => ids.reduce((s, id) => s + (expected.get(id) ?? 0), 0);
@@ -187,8 +198,8 @@ export function buildCategories(input: {
   const trend = trendFrom(
     transactions
       .filter((t) => t.categoryId != null && regularIds.has(t.categoryId) && isRegular(t) && t.postedOn <= today)
-      .map((t) => ({ day: t.postedOn, cents: spendOf(t) })),
-    today,
+      .map((t) => ({ day: shift(t.postedOn), cents: spendOf(t) })),
+    shift(today),
   );
 
   // The detail shows the picked month (never a future one), else this month.
@@ -262,10 +273,10 @@ export function buildCategories(input: {
   const transactionsByMonth: { month: string; transactions: Transaction[] }[] = [];
   if (selection.kind === 'category') {
     const own = input.transactions
-      .filter((t) => t.categoryId === selection.id && (focus === thisMonth || t.postedOn.startsWith(focus)) && t.postedOn <= input.today)
+      .filter((t) => t.categoryId === selection.id && (focus === thisMonth || shift(t.postedOn).startsWith(focus)) && t.postedOn <= input.today)
       .sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id);
     for (const t of own) {
-      const month = t.postedOn.slice(0, 7);
+      const month = shift(t.postedOn).slice(0, 7);
       const last = transactionsByMonth[transactionsByMonth.length - 1];
       if (last?.month === month) last.transactions.push(t);
       else transactionsByMonth.push({ month, transactions: [t] });

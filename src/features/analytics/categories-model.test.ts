@@ -263,3 +263,51 @@ describe('buildCategories trend', () => {
     expect(t.monthlyAvgCents).toBe(Math.round(35000 / 12));
   });
 });
+
+describe('buildCategories on a pay cycle (Month starts on the 15th)', () => {
+  // Today Nov 21: the November cycle is Nov 15 – Dec 14, October is Oct 15 – Nov 14.
+  const rows = [
+    tx('2026-11-01', -220000, 10), // October cycle
+    tx('2026-11-03', -12000, 20), // October cycle
+    tx('2026-11-16', -8000, 20), // November cycle
+    tx('2026-10-10', -35000, 20), // September cycle
+    tx('2026-10-20', -1000, 20), // October cycle
+  ];
+  const at15 = (over: Partial<Parameters<typeof buildCategories>[0]> = {}) =>
+    buildCategories({ transactions: rows, categories, groups, today: TODAY, selection: { kind: 'category', id: 20 }, startDay: 15, ...over });
+
+  it('spent vs budget counts from the 15th', () => {
+    const m = at15({ selection: { kind: 'all' } });
+    expect(m.summary.spentCents).toBe(8000);
+  });
+
+  it('a November override applies to Nov 15 – Dec 14', () => {
+    const m = at15({ plan: { months: [{ categoryId: 20, month: '2026-11', amountCents: 45000 }], groups: [], rollovers: [] } });
+    expect(m.detail.budgetCents).toBe(45000);
+    expect(m.detail.spentCents).toBe(8000);
+  });
+
+  it('rollover carries from the October cycle (Oct 15 – Nov 14: 300 − 130 = 170)', () => {
+    const m = at15({ plan: { months: [], groups: [], rollovers: [{ categoryId: 20, since: '2026-10' }] }, rolloversOn: true });
+    expect(m.detail.rolloverCents).toBe(17000);
+  });
+
+  it('changing the start day moves rows between months, never counting one twice', () => {
+    const p = { months: [], groups: [], rollovers: [{ categoryId: 20, since: '2026-09' }] };
+    const total = (startDay: number) => {
+      const m = buildCategories({ transactions: rows, categories, groups, today: TODAY, selection: { kind: 'category', id: 20 }, startDay, plan: p, rolloversOn: true });
+      return m.detail.history.filter((h) => h.month >= '2026-09').reduce((s, h) => s + h.spentCents, 0);
+    };
+    expect(total(15)).toBe(total(1));
+    expect(total(1)).toBe(56000);
+  });
+
+  it('the transactions under a category group by cycle', () => {
+    expect(at15().detail.transactionsByMonth.map((g) => g.month)).toEqual(['2026-11', '2026-10', '2026-09']);
+  });
+
+  it('the year-on-year line still counts every row once', () => {
+    const m = at15({ selection: { kind: 'all' } });
+    expect(m.trend.lastMonthName).toBe('October');
+  });
+});

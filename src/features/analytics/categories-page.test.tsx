@@ -508,3 +508,54 @@ describe('CategoriesPage opened from a notification', () => {
     expect(details()).toHaveTextContent('Spent in October 2026');
   });
 });
+
+describe('CategoriesPage: the Plan block (Left to plan)', () => {
+  const pay = (postedOn: string): Transaction => ({ ...tx(postedOn, 395000, 90), merchant: 'paycheck', txType: 'income' });
+  async function setupPlan(settings: Record<string, string> = {}) {
+    const mem = createMemoryIpc({
+      groups,
+      categories: [cat(10, 1, 'Rent', 220000), cat(20, 2, 'Groceries', 30000), cat(21, 2, 'Restaurants', 20000), { ...cat(90, 1, 'Paycheck', null), kind: 'income' }],
+      transactions: [tx('2026-11-01', -220000, 10), ...['2026-08', '2026-09', '2026-10', '2026-11'].flatMap((m) => [pay(`${m}-01`), pay(`${m}-15`)])],
+    });
+    for (const [k, v] of Object.entries(settings)) await mem.setSetting(k, v);
+    setIpc(mem);
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<CategoriesPage />);
+    return screen.findByRole('region', { name: 'Plan' });
+  }
+
+  it('suggests a take-home from the paychecks and saves it only when you click', async () => {
+    const plan = await setupPlan();
+    expect(plan).toHaveTextContent('Add your take-home pay to plan the month');
+    expect(plan).toHaveTextContent('from your Paycheck deposits, twice a month');
+    expect(await ipc().getSetting('plan_income_cents')).toBeNull();
+    fireEvent.click(within(plan).getByRole('button', { name: 'Use $7,900' }));
+    await waitFor(async () => expect(await ipc().getSetting('plan_income_cents')).toBe('790000'));
+    // Budgets 2,700, no bills outside them, nothing saved yet: 5,200 left.
+    expect(await within(plan).findByRole('status')).toHaveTextContent('$5,200 left to plan');
+  });
+
+  it('reads what you set, and a savings amount makes it all planned', async () => {
+    const plan = await setupPlan({ plan_income_cents: '790000', plan_savings_cents: '520000' });
+    expect(await within(plan).findByRole('status')).toHaveTextContent('All planned');
+  });
+});
+
+describe('CategoriesPage on a pay cycle', () => {
+  it('Month starts on the 15th: the summary is for Nov 15 – Dec 14, so the early-November rows are October', async () => {
+    const mem = createMemoryIpc({
+      groups,
+      categories: [cat(10, 1, 'Rent', 220000), cat(20, 2, 'Groceries', 30000), cat(21, 2, 'Restaurants', 20000)],
+      transactions: [tx('2026-11-01', -220000, 10), tx('2026-11-03', -12000, 20), tx('2026-11-16', -4000, 21)],
+    });
+    await mem.setSetting('month_start_day', '15');
+    setIpc(mem);
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<CategoriesPage />);
+    const summary = await screen.findByRole('region', { name: 'Budget summary' });
+    await waitFor(() => expect(summary).toHaveTextContent('November · Nov 15 – Dec 14$40 spent'));
+    expect(await screen.findByRole('region', { name: 'Plan' })).toHaveTextContent('Plan · November · Nov 15 – Dec 14');
+  });
+});

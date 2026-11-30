@@ -92,7 +92,7 @@ function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; on
         )}
       </div>
       <div className="mt-2">
-        <PaceLine daily={month.daily} daysInMonth={month.daysInMonth} budgetCents={month.freeBudgetCents} month={today.slice(0, 7)} height={170} />
+        <PaceLine daily={month.daily} daysInMonth={month.daysInMonth} budgetCents={month.freeBudgetCents} month={month.firstDay.slice(0, 7)} firstDay={month.firstDay} height={170} />
       </div>
     </Card>
   );

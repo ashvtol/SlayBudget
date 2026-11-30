@@ -41,7 +41,7 @@ export interface Outlook {
 }
 
 /** Charges a year for each cadence. */
-const PER_YEAR: Record<Cadence, number> = {
+export const PER_YEAR: Record<Cadence, number> = {
   weekly: 52, biweekly: 26, monthly: 12, quarterly: 4, yearly: 1, biennial: 1 / 2, triennial: 1 / 3, quadrennial: 1 / 4,
   // A one-time bill isn't a yearly cost; it shows in "Set aside each month" instead.
   once: 0,

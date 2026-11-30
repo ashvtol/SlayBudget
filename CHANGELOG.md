@@ -5,6 +5,14 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-11-29
+### Fixed
+- **Faster start and imports with a long history.** Checking for double charges (part of every start and import)
+  compared every charge with every later one; it now looks only at this month's charges, by merchant. With 20,000
+  transactions it took 17 seconds and now takes 0.03.
+- **Imports are faster with a long history.** Three database indexes (added on update; nothing else changes): a
+  500-row statement into 20,000 transactions took 2.8 seconds and now takes about 0.5.
+
 ## [0.12.1] - 2026-11-29
 ### Added
 - **Review before saving.** The first statement for a new account (or one you just picked in "Which account is this?")

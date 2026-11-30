@@ -51,6 +51,11 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ),
     (20, include_str!("../../migrations/0020_counts_on.sql")),
     (21, include_str!("../../migrations/0021_import_balance.sql")),
+    (22, include_str!("../../migrations/0022_query_indexes.sql")),
+    (
+        23,
+        include_str!("../../migrations/0023_category_index_plain.sql"),
+    ),
 ];
 
 /// Migration 16 rewrites how every category is tracked, 17 and 18 change the recurrings table, and with 19 credits

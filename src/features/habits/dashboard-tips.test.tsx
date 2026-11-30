@@ -8,6 +8,7 @@ import { useNavStore } from '@/lib/stores/nav-store';
 import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { DashboardTips } from './dashboard-tips';
 import { useHabitsStore } from './habits-store';
+import { useTransactionsStore } from '@/features/transactions/transactions-store';
 
 afterEach(() => cleanup());
 
@@ -33,21 +34,22 @@ beforeEach(() => {
   useHabitsStore.setState(useHabitsStore.getInitialState());
 });
 
-describe('Dashboard Tips card', () => {
-  it('shows the style, the savings rate against the target, and the two most useful tips', async () => {
+describe('Dashboard Insights card', () => {
+  it('13. shows the style, the savings rate against the target, and the three most useful cards', async () => {
     render(<DashboardTips />);
-    const card = await screen.findByRole('region', { name: 'Tips' });
+    const card = await screen.findByRole('region', { name: 'Insights' });
     await waitFor(() => expect(card).toHaveTextContent('🔥 Savings rate'));
     expect(card).toHaveTextContent('24% of 35% goal');
     const tips = within(card).getAllByRole('article');
-    expect(tips).toHaveLength(2);
+    expect(tips).toHaveLength(3);
     expect(tips[0]).toHaveAccessibleName('Needs take most of your income');
   });
 
   it('leaves out hidden tips', async () => {
     await ipc().setSetting('hidden_tips', JSON.stringify([{ id: 'split', hiddenAt: '2026-11-20', value: 24 }]));
     render(<DashboardTips />);
-    const card = await screen.findByRole('region', { name: 'Tips' });
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    // Only two cards are left in this history once the split is hidden.
     await waitFor(() => expect(within(card).getAllByRole('article')).toHaveLength(2));
     expect(within(card).queryByRole('article', { name: 'Needs take most of your income' })).not.toBeInTheDocument();
   });
@@ -55,9 +57,64 @@ describe('Dashboard Tips card', () => {
   it('links to Insights', async () => {
     const user = userEvent.setup();
     render(<DashboardTips />);
-    const card = await screen.findByRole('region', { name: 'Tips' });
+    const card = await screen.findByRole('region', { name: 'Insights' });
     await user.click(within(card).getByRole('button', { name: /Insights/ }));
     expect(useNavStore.getState().section).toBe('insights');
+  });
+
+  it('leads with a budget gone over this month (its budget and spending reach the card)', async () => {
+    setIpc(createMemoryIpc({
+      categories: [cat(1, 'Rent'), cat(2, 'Restaurants', { budgetCents: 150000 }), cat(4, 'Salary', { kind: 'income' })],
+      transactions: [...(await ipc().listTransactions({})), tx('2026-11-10', -90000, 2)],
+    }));
+    render(<DashboardTips />);
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    await waitFor(() => expect(within(card).getAllByRole('article')[0]).toHaveAccessibleName('Restaurants is $100 over budget'));
+  });
+
+  it('14. "Why am I seeing this?" shows the facts over the page, and Escape or a click outside closes it', async () => {
+    const user = userEvent.setup();
+    render(<DashboardTips />);
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    const first = await within(card).findByRole('article', { name: 'Needs take most of your income' });
+    await user.click(within(first).getByRole('button', { name: 'Why am I seeing this?' }));
+    const why = screen.getByRole('dialog', { name: 'Why am I seeing this?' });
+    expect(why).toHaveTextContent('Needs: 65% of income (aim 50%)');
+    // It floats over the card: opening it moves nothing.
+    expect(why.className).toContain('absolute');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(within(first).getByRole('button', { name: 'Why am I seeing this?' }));
+    await user.click(card);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('15. a budget card\'s action opens that category in Categories for this month', async () => {
+    setIpc(createMemoryIpc({
+      categories: [cat(1, 'Rent'), cat(2, 'Restaurants', { budgetCents: 150000 }), cat(4, 'Salary', { kind: 'income' })],
+      transactions: [...(await ipc().listTransactions({})), tx('2026-11-10', -90000, 2)],
+    }));
+    const user = userEvent.setup();
+    render(<DashboardTips />);
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    const over = await within(card).findByRole('article', { name: 'Restaurants is $100 over budget' });
+    await user.click(within(over).getByRole('button', { name: 'Review budget' }));
+    expect(useNavStore.getState().section).toBe('categories');
+    expect(useNavStore.getState().intent?.target).toEqual({ kind: 'category', id: 2, month: '2026-11' });
+  });
+
+  it('15. a higher-than-usual card\'s action opens its transactions this month', async () => {
+    setIpc(createMemoryIpc({
+      categories: [cat(1, 'Rent'), cat(2, 'Restaurants'), cat(4, 'Salary', { kind: 'income' })],
+      transactions: [...(await ipc().listTransactions({})), tx('2026-11-10', -90000, 2)],
+    }));
+    const user = userEvent.setup();
+    render(<DashboardTips />);
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    const high = await within(card).findByRole('article', { name: 'Restaurants is higher than usual' });
+    await user.click(within(high).getByRole('button', { name: 'Show the 2 transactions' }));
+    expect(useNavStore.getState().section).toBe('transactions');
+    await waitFor(() => expect(useTransactionsStore.getState().filter).toMatchObject({ categoryIds: [2], months: ['2026-11'] }));
   });
 
   it('is not shown without history', async () => {

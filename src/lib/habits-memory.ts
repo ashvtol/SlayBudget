@@ -16,7 +16,14 @@ export interface HabitsInput {
   prices: Pick<BillPriceChange, 'changedOn' | 'fromCents' | 'toCents'>[];
   today: string;
   profileId?: number | null;
+  /** Tags whose transactions "higher than usual" leaves out (the insights_ignored_tags setting). */
+  ignoredTagIds?: number[];
 }
+
+/** The setting listing tag ids (a JSON array) whose transactions "higher than usual" leaves out. */
+export const IGNORED_TAGS_SETTING = 'insights_ignored_tags';
+/** How many months before this one "higher than usual" looks back over. */
+const USUAL_MONTHS = 6;
 
 const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 
@@ -68,6 +75,25 @@ export function moneyHabitsFrom(input: HabitsInput): HabitsData {
     }
   }
 
+  // Every spending category per month, this month and the 6 before it, minus ignored tags (as habits.rs).
+  const ignored = new Set(input.ignoredTagIds ?? []);
+  const since = shiftMonths(`${currentMonth}-01`, -USUAL_MONTHS).slice(0, 7);
+  const spending = new Map<string, { cents: number; raw: number; count: number; bill: number }>();
+  for (const t of leaves) {
+    if (!isRegular(t) || (t.tagIds ?? []).some((g) => ignored.has(g))) continue;
+    const c = t.categoryId != null ? cats.get(t.categoryId) : undefined;
+    if (!c || c.kind !== 'expense' || c.excluded) continue;
+    const m = (t.countsOn ?? t.postedOn).slice(0, 7);
+    if (m < since || m > currentMonth) continue;
+    const k = `${c.id}|${m}`;
+    const s = spending.get(k) ?? { cents: 0, raw: 0, count: 0, bill: 0 };
+    s.cents += spendOf(t);
+    s.raw -= t.amountCents;
+    s.count += 1;
+    if (onBill(t)) s.bill += spendOf(t);
+    spending.set(k, s);
+  }
+
   const months = [];
   if (firstMonth) {
     for (let m = firstMonth; m <= currentMonth; m = shiftMonths(`${m}-01`, 1).slice(0, 7)) {
@@ -81,6 +107,10 @@ export function moneyHabitsFrom(input: HabitsInput): HabitsData {
     flexible: [...flex.entries()]
       .filter(([, cents]) => cents !== 0)
       .map(([k, cents]) => ({ categoryId: Number(k.split('|')[0]), month: k.split('|')[1], cents }))
+      .sort((a, b) => a.month.localeCompare(b.month) || a.categoryId - b.categoryId),
+    spending: [...spending.entries()]
+      .filter(([, s]) => s.raw !== 0)
+      .map(([k, s]) => ({ categoryId: Number(k.split('|')[0]), month: k.split('|')[1], cents: s.cents, count: s.count, billCents: s.bill }))
       .sort((a, b) => a.month.localeCompare(b.month) || a.categoryId - b.categoryId),
     daysThisMonth: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, cents]) => ({ day, cents })),
     merchants: [...merchants.entries()]

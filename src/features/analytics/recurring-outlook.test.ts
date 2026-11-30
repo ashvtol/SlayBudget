@@ -138,6 +138,11 @@ describe('buildOutlook: which bills, what they cost, and the totals', () => {
     expect(at(o, '2026-12-01').bills.map((b) => b.key)).toEqual(['rent', 'spot']);
   });
 
+  it('keeps the bills it was built from, for the overlapping-services card', () => {
+    const bills = [bill({ key: 'a' }), bill({ key: 'p', state: 'paused' })];
+    expect(buildOutlook(bills, TODAY).bills).toEqual(bills);
+  });
+
   it('12. no bills: an empty strip and zero totals', () => {
     const o = buildOutlook([], TODAY);
     expect(o.days.every((d) => d.bills.length === 0 && d.totalCents === 0)).toBe(true);

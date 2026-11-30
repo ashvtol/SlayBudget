@@ -1,7 +1,7 @@
 // "Your money habits" on Insights: your money style (FIRE or Soft saving) with its figures, a suggested budget toward
 // a savings target, and tips, all from every month of history. The time range at the top of the page doesn't apply.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/card';
 import { Money } from '@/components/money';
 import { Button } from '@/components/button';
@@ -35,8 +35,12 @@ import {
   type Style,
   type SuggestionRow,
   type Tip,
+  type TipAction,
 } from './habits-model';
+import { useTransactionsStore } from '@/features/transactions/transactions-store';
+import { clearAllPatch } from '@/features/transactions/filter-model';
 import { useHabitsData, useHabitsStore } from './habits-store';
+import { WatchSettings } from './watch-settings';
 import { useUndoStore } from '@/features/undo/undo-store';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -63,6 +67,9 @@ export function useHabitsContext(): HabitsContext | null {
     currency: displayCurrency(),
     choices: s.choices,
     budgets: s.budgets,
+    statuses: s.statuses,
+    bills: s.bills,
+    unwatched: new Set(s.unwatched),
   };
 }
 
@@ -88,6 +95,7 @@ export function MoneyHabits() {
             <SuggestedBudget ctx={ctx} />
           </div>
           <TipsList ctx={ctx} />
+          <WatchSettings />
         </>
       )}
     </section>
@@ -453,6 +461,21 @@ function ChangeMark({ row }: { row: SuggestionRow }) {
 
 // ---------- Tips ----------
 
+/** "Stopped watching Dining. Undo": after Stop watching in a card's why. */
+export function StoppedNote() {
+  const stopped = useHabitsStore((s) => s.stopped);
+  const undoStop = useHabitsStore((s) => s.undoStop);
+  if (!stopped) return null;
+  return (
+    <p className="m-0 flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--muted)' }}>
+      <span>Stopped watching {stopped.name}.</span>
+      <button type="button" onClick={() => void undoStop()} className="font-semibold" style={{ color: 'var(--accent)' }}>
+        Undo
+      </button>
+    </p>
+  );
+}
+
 function TipsList({ ctx }: { ctx: HabitsContext }) {
   const hiddenList = useHabitsStore((s) => s.hidden);
   const hide = useHabitsStore((s) => s.hide);
@@ -465,6 +488,7 @@ function TipsList({ ctx }: { ctx: HabitsContext }) {
         <h3 className="m-0 text-[14px] font-semibold">Tips for you</h3>
         <span className="text-[11.5px]" style={{ color: 'var(--subtle)' }}>Updated after every import</span>
       </div>
+      <StoppedNote />
       {shown.length === 0 && <p className="m-0 text-sm" style={{ color: 'var(--muted)' }}>No tips right now.</p>}
       <div className="grid grid-cols-2 gap-3">
         {shown.map((t) => (
@@ -495,8 +519,61 @@ function TipsList({ ctx }: { ctx: HabitsContext }) {
   );
 }
 
-export function TipCard({ tip: t, onHide, compact = false }: { tip: Tip; onHide?: () => void; compact?: boolean }) {
+/** Goes where a card's one action says: a category's budget, its transactions this month, Recurrings or Categories. */
+export function useTipAction() {
   const go = useNavStore((s) => s.go);
+  const openIntent = useNavStore((s) => s.openIntent);
+  return (a: TipAction) => {
+    if (a.to === 'category') openIntent({ kind: 'category', id: a.categoryId, month: a.month });
+    else if (a.to === 'transactions') {
+      go('transactions');
+      void useTransactionsStore.getState().applyFilter({ ...clearAllPatch(), categoryIds: [a.categoryId], months: [a.month] });
+    } else go(a.to === 'recurrings' ? 'recurring' : 'categories');
+  };
+}
+
+/** "Why am I seeing this?": the facts behind a card, floating under its link (it moves nothing on the page). Escape
+ *  or a click outside closes it. */
+function WhyPopover({ lines, onClose, stop }: { lines: string[]; onClose: () => void; stop?: { label: string; onClick: () => void } }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-label="Why am I seeing this?"
+      className="absolute left-0 top-full z-30 mt-1 w-[320px] whitespace-normal rounded-lg border px-3.5 py-3 text-[12.5px] shadow-2xl"
+      style={{ background: 'var(--panel)', borderColor: 'var(--line-strong)' }}
+    >
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {stop && (
+        <button type="button" onClick={stop.onClick} className="mt-2 text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
+          {stop.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A tip or insight: a tone dot, the title and one line, then "Why am I seeing this?" and its one action. */
+export function TipCard({ tip: t, onHide, compact = false }: { tip: Tip; onHide?: () => void; compact?: boolean }) {
+  const act = useTipAction();
+  const stopWatching = useHabitsStore((s) => s.stopWatching);
+  const [why, setWhy] = useState(false);
+  const close = useCallback(() => setWhy(false), []);
   return (
     <article aria-label={t.title} className={compact ? 'flex gap-2.5' : 'flex gap-3 rounded-xl border p-4'} style={compact ? undefined : { borderColor: 'var(--line)', background: 'var(--panel)' }}>
       <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[t.tone] }} />
@@ -504,10 +581,26 @@ export function TipCard({ tip: t, onHide, compact = false }: { tip: Tip; onHide?
         <span className={compact ? 'text-[13px] font-medium' : 'font-medium'}>{t.title}</span>
         <span className={compact ? 'text-[12px]' : 'text-sm'} style={{ color: 'var(--muted)' }}>{t.detail}</span>
         {!compact && t.split && <SplitBar split={t.split} />}
-        {!compact && t.link && (
-          <button type="button" onClick={() => go(t.link!)} className="mt-1 self-start text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
-            {t.link === 'categories' ? 'See categories' : 'Review bills'} ›
-          </button>
+        {(t.why?.length || t.action) && (
+          <div className="relative mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap text-[12px]">
+            {t.action && (
+              <button type="button" onClick={() => act(t.action!)} className="font-semibold" style={{ color: 'var(--accent)' }}>
+                {t.action.label} <span aria-hidden="true">›</span>
+              </button>
+            )}
+            {!!t.why?.length && (
+              <button type="button" aria-expanded={why} onClick={() => setWhy(!why)} className="hover:text-[var(--text)]" style={{ color: 'var(--muted)' }}>
+                Why am I seeing this?
+              </button>
+            )}
+            {why && t.why && (
+              <WhyPopover
+                lines={t.why}
+                onClose={close}
+                stop={t.watch && { label: `Stop watching ${t.watch.name}`, onClick: () => void stopWatching(t.watch!.categoryId, t.watch!.name) }}
+              />
+            )}
+          </div>
         )}
       </div>
       {onHide && (

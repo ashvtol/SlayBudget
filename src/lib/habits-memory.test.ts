@@ -72,6 +72,36 @@ describe('moneyHabitsFrom', () => {
     expect(run([], { prices }).billsRaisedLast12).toBe(1);
   });
 
+  it('spending per category and month watches needs, wants and bills, but not ignored tags', () => {
+    const rows = [
+      tx(1, '2026-10-05', -6000, 2, 'regular', 'din tai'),
+      tx(1, '2026-10-09', -1500, 2, 'regular', 'netflix', 7),
+      tx(1, '2026-10-01', -200000, 1, 'regular', 'landlord'),
+      tx(1, '2026-11-03', -4000, 2, 'regular', 'din tai'),
+      tx(1, '2026-10-15', 500000, 3, 'regular', 'acme'),
+      tx(1, '2026-10-16', -30000, 2, 'transfer', 'to savings'),
+      tx(1, '2026-10-17', -90000, 4, 'regular', 'amex payment'),
+      tx(1, '2026-04-20', -7000, 2, 'regular', 'din tai'),
+      { ...tx(1, '2026-10-20', -90000, 2, 'regular', 'le bernardin'), tagIds: [5] },
+    ];
+    const at = (h: ReturnType<typeof run>) => h.spending.map((s) => [s.categoryId, s.month, s.cents, s.count]);
+    const before = run(rows, { bills: [bill(7)] });
+    expect(at(before)).toEqual([[1, '2026-10', 200000, 1], [2, '2026-10', 97500, 3], [2, '2026-11', 4000, 1]]);
+    const after = run(rows, { bills: [bill(7)], ignoredTagIds: [5] });
+    expect(at(after)).toEqual([[1, '2026-10', 200000, 1], [2, '2026-10', 7500, 2], [2, '2026-11', 4000, 1]]);
+    expect(after.flexible).toEqual(before.flexible);
+  });
+
+  it('spending says how much of each month was bills', () => {
+    const h = run([tx(1, '2026-11-05', -6000, 2, 'regular', 'din tai'), tx(1, '2026-11-09', -1500, 2, 'regular', 'netflix', 7)], { bills: [bill(7)] });
+    expect(h.spending.map((s) => [s.categoryId, s.cents, s.billCents])).toEqual([[2, 7500, 1500]]);
+  });
+
+  it('a bill paid early counts in the month it is for', () => {
+    const h = run([{ ...tx(1, '2026-10-31', -200000, 1, 'regular', 'landlord'), countsOn: '2026-11-01' }]);
+    expect(h.spending).toEqual([{ categoryId: 1, month: '2026-11', cents: 200000, count: 1, billCents: 0 }]);
+  });
+
   it('no history gives no months', () => {
     const h = run([]);
     expect(h.firstMonth).toBeNull();
@@ -85,5 +115,13 @@ describe('the memory IPC', () => {
     const ipc = createMemoryIpc({ transactions: [tx(1, '2026-10-02', -3000, null, 'regular', 'din tai')] });
     const h = await ipc.moneyHabits(null, '2026-11-23');
     expect(h.months.map((m) => [m.month, m.spendCents])).toEqual([['2026-10', 3000], ['2026-11', 0]]);
+  });
+
+  it('leaves out the tags listed in the insights_ignored_tags setting', async () => {
+    const { createMemoryIpc } = await import('./ipc');
+    const rows = [tx(1, '2026-10-02', -3000, 2, 'regular', 'din tai'), { ...tx(1, '2026-10-03', -9000, 2, 'regular', 'trip dinner'), tagIds: [5] }];
+    const ipc = createMemoryIpc({ transactions: rows, categories, settings: { insights_ignored_tags: '[5]' } });
+    const h = await ipc.moneyHabits(null, '2026-11-23');
+    expect(h.spending.map((s) => [s.categoryId, s.month, s.cents])).toEqual([[2, '2026-10', 3000]]);
   });
 });

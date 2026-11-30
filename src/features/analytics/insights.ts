@@ -26,7 +26,7 @@ function money(cents: number): string {
 }
 
 export function deriveInsights(input: Input): Insight[] {
-  const { categories, budgets, cashflow, categoryMeta } = input;
+  const { categories, cashflow, categoryMeta } = input;
   const out: Insight[] = [];
 
   if (cashflow) {
@@ -46,17 +46,7 @@ export function deriveInsights(input: Input): Insight[] {
     out.push({ id: 'top-category', tone: 'info', title: `${name} is your biggest expense`, detail: `${money(top.totalCents)} across ${top.count} transaction${top.count === 1 ? '' : 's'}.` });
   }
 
-  const over = budgets.filter((b) => b.overBudget);
-  if (over.length) {
-    const names = over.map((b) => categoryMeta[b.categoryId]?.name ?? 'a category').slice(0, 3).join(', ');
-    out.push({ id: 'over-budget', tone: 'warn', title: `${over.length} ${over.length === 1 ? 'budget' : 'budgets'} over`, detail: `Over in ${names}.` });
-  }
-
-  const projectedOver = budgets.filter((b) => !b.overBudget && b.projectedCents > b.budgetCents);
-  if (projectedOver.length) {
-    const names = projectedOver.map((b) => categoryMeta[b.categoryId]?.name ?? 'a category').slice(0, 3).join(', ');
-    out.push({ id: 'projected-over', tone: 'warn', title: `On track to overspend`, detail: `At the current pace, ${names} will exceed budget this month.` });
-  }
+  // Budgets gone over or on pace to are insight cards in Your money habits (with a why and an action), not repeated here.
 
   return out;
 }

@@ -86,3 +86,12 @@ describe('sample smart categorization', () => {
     expect(coffee[0].categoryReason).toMatch(/^Like \d+ others you put in Coffee \(Blue Bottle\)$/);
   });
 });
+
+describe('sampleSeed starter tags', () => {
+  it('22, 23. has the four starter tags, each ignored by "higher than usual", as the app adds them', () => {
+    const seed = sampleSeed(new Date(2026, 10, 21));
+    const starters = (seed.tags ?? []).filter((t) => ['Trip', 'One-off', 'Gift', 'Reimbursable'].includes(t.name));
+    expect(starters.map((t) => t.name)).toEqual(['Trip', 'One-off', 'Gift', 'Reimbursable']);
+    expect(JSON.parse(seed.settings?.insights_ignored_tags ?? '[]')).toEqual(starters.map((t) => t.id));
+  });
+});

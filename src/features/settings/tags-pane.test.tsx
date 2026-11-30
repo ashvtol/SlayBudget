@@ -29,6 +29,12 @@ describe('TagsPane', () => {
     expect(screen.getAllByRole('textbox').map((t) => (t as HTMLInputElement).value)).toEqual(['Work', 'Trip']);
   });
 
+  it('a starter tag says what it is for and that "higher than usual" ignores it', async () => {
+    await renderPane();
+    expect(screen.getByText('Flights, hotels and meals on a vacation. Not counted in "higher than usual".')).toBeInTheDocument();
+    expect(screen.getAllByText(/Not counted in "higher than usual"/)).toHaveLength(1);
+  });
+
   it('adds a new tag and focuses its name', async () => {
     const user = userEvent.setup();
     await renderPane();

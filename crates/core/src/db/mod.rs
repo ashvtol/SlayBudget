@@ -84,6 +84,7 @@ pub fn open_db(path: &Path) -> Result<Connection> {
     crate::profiles::ensure_default(&conn)?;
     crate::categories::seed_defaults(&conn)?;
     crate::categories::add_new_defaults(&conn)?;
+    crate::tags::seed_starters(&conn)?;
     crate::categories::apply_default_essentials(&conn)?;
     crate::profiles::backfill_institutions(&conn)?;
     crate::categories::fill_missing_emojis(&conn)?;

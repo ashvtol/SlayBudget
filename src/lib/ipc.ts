@@ -55,7 +55,7 @@ import type {
 } from './types';
 import { createNotificationInbox } from './notifications-memory';
 import { defaultEssential } from './essential';
-import { moneyHabitsFrom } from './habits-memory';
+import { IGNORED_TAGS_SETTING, moneyHabitsFrom } from './habits-memory';
 import { configFrom, KEY as NOTIFICATION_CONFIG_KEY, OLD_HORIZON_KEY } from './notification-config';
 import { produceCandidates } from './notification-producers';
 
@@ -1247,7 +1247,15 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     async moneyHabits(profileId, today) {
       const s = shown();
       const showKids = new Map([...children.entries()].map(([k, v]) => [k, v.map((t) => show(t, s))]));
-      return moneyHabitsFrom({ transactions: transactions.map((t) => show(t, s)), children: showKids, categories, sources, bills: saved, prices, today, profileId });
+      const ignoredTagIds = (() => {
+        try {
+          const v = JSON.parse(settings.get(IGNORED_TAGS_SETTING) ?? '[]');
+          return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
+        } catch {
+          return [];
+        }
+      })();
+      return moneyHabitsFrom({ transactions: transactions.map((t) => show(t, s)), children: showKids, categories, sources, bills: saved, prices, today, profileId, ignoredTagIds });
     },
     async analyticsRecurring(profileId, today) {
       return recurringViews(profileId).filter((r) => r.saved?.status === 'active' && r.nextDate >= today);

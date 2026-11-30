@@ -374,3 +374,195 @@ fn no_history_gives_no_months() {
     assert_eq!(h.first_month, None);
     assert!(h.months.is_empty());
 }
+
+#[test]
+fn spending_per_category_and_month_watches_needs_wants_and_bills_but_not_ignored_tags() {
+    let fx = setup();
+    let netflix = bill(&fx, fx.food, "active");
+    add(
+        &fx,
+        fx.card,
+        "2026-10-05",
+        -6000,
+        Some(fx.food),
+        "regular",
+        "din tai",
+    );
+    let n = add(
+        &fx,
+        fx.card,
+        "2026-10-09",
+        -1500,
+        Some(fx.food),
+        "regular",
+        "netflix",
+    );
+    fx.conn
+        .execute(
+            "UPDATE transactions SET recurring_id = ?1 WHERE id = ?2",
+            params![netflix, n],
+        )
+        .unwrap();
+    add(
+        &fx,
+        fx.card,
+        "2026-10-01",
+        -200000,
+        Some(fx.rent),
+        "regular",
+        "landlord",
+    );
+    add(
+        &fx,
+        fx.card,
+        "2026-11-03",
+        -4000,
+        Some(fx.food),
+        "regular",
+        "din tai",
+    );
+    // Not spending: money in, a transfer, an excluded category.
+    add(
+        &fx,
+        fx.card,
+        "2026-10-15",
+        500000,
+        Some(fx.salary),
+        "regular",
+        "acme",
+    );
+    add(
+        &fx,
+        fx.card,
+        "2026-10-16",
+        -30000,
+        Some(fx.food),
+        "transfer",
+        "to savings",
+    );
+    add(
+        &fx,
+        fx.card,
+        "2026-10-17",
+        -90000,
+        Some(fx.hidden),
+        "regular",
+        "amex payment",
+    );
+    // Older than the 6 months before this one: left out.
+    add(
+        &fx,
+        fx.card,
+        "2026-04-20",
+        -7000,
+        Some(fx.food),
+        "regular",
+        "din tai",
+    );
+    // A Trip dinner, with the Trip tag ignored.
+    let trip = slaybudget_core::tags::create(&fx.conn, "Trip", None).unwrap();
+    let dinner = add(
+        &fx,
+        fx.card,
+        "2026-10-20",
+        -90000,
+        Some(fx.food),
+        "regular",
+        "le bernardin",
+    );
+    slaybudget_core::tags::add(&fx.conn, &[dinner], &[trip]).unwrap();
+
+    let rows = |h: &slaybudget_core::habits::HabitsData| {
+        h.spending
+            .iter()
+            .map(|s| (s.category_id, s.month.clone(), s.cents, s.count))
+            .collect::<Vec<_>>()
+    };
+    let before = money_habits(&fx.conn, None, "2026-11-23").unwrap();
+    assert_eq!(
+        rows(&before),
+        vec![
+            (fx.rent, "2026-10".to_string(), 200000, 1),
+            (fx.food, "2026-10".to_string(), 6000 + 1500 + 90000, 3),
+            (fx.food, "2026-11".to_string(), 4000, 1),
+        ]
+    );
+
+    slaybudget_core::settings::set(&fx.conn, "insights_ignored_tags", &format!("[{trip}]"))
+        .unwrap();
+    let after = money_habits(&fx.conn, None, "2026-11-23").unwrap();
+    assert_eq!(
+        rows(&after),
+        vec![
+            (fx.rent, "2026-10".to_string(), 200000, 1),
+            (fx.food, "2026-10".to_string(), 7500, 2),
+            (fx.food, "2026-11".to_string(), 4000, 1),
+        ]
+    );
+    // The other numbers don't leave out ignored tags.
+    assert_eq!(before.flexible, after.flexible);
+}
+
+#[test]
+fn spending_counts_a_bill_paid_early_in_the_month_it_is_for() {
+    let fx = setup();
+    let rent = add(
+        &fx,
+        fx.card,
+        "2026-10-31",
+        -200000,
+        Some(fx.rent),
+        "regular",
+        "landlord",
+    );
+    fx.conn
+        .execute(
+            "UPDATE transactions SET counts_on = '2026-11-01' WHERE id = ?1",
+            [rent],
+        )
+        .unwrap();
+    let h = money_habits(&fx.conn, None, "2026-11-23").unwrap();
+    let rows: Vec<_> = h
+        .spending
+        .iter()
+        .map(|s| (s.category_id, s.month.as_str(), s.cents))
+        .collect();
+    assert_eq!(rows, vec![(fx.rent, "2026-11", 200000)]);
+}
+
+#[test]
+fn spending_says_how_much_of_each_month_was_bills() {
+    let fx = setup();
+    let netflix = bill(&fx, fx.food, "active");
+    add(
+        &fx,
+        fx.card,
+        "2026-11-05",
+        -6000,
+        Some(fx.food),
+        "regular",
+        "din tai",
+    );
+    let n = add(
+        &fx,
+        fx.card,
+        "2026-11-09",
+        -1500,
+        Some(fx.food),
+        "regular",
+        "netflix",
+    );
+    fx.conn
+        .execute(
+            "UPDATE transactions SET recurring_id = ?1 WHERE id = ?2",
+            params![netflix, n],
+        )
+        .unwrap();
+    let h = money_habits(&fx.conn, None, "2026-11-23").unwrap();
+    let rows: Vec<_> = h
+        .spending
+        .iter()
+        .map(|s| (s.category_id, s.cents, s.bill_cents))
+        .collect();
+    assert_eq!(rows, vec![(fx.food, 7500, 1500)]);
+}

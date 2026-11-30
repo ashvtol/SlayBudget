@@ -20,7 +20,7 @@ Import your bank statements, let SlayBudget categorize every transaction, and se
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-light.png">
-  <img alt="SlayBudget dashboard: money left to spend this month, transactions to review, net income, upcoming bills, money tips with the savings rate, and top categories against budget" src="docs/screenshots/dashboard.png" width="100%">
+  <img alt="SlayBudget dashboard: money left to spend this month, transactions to review, net income, Insights with the savings rate, two budgets gone over and Restaurants higher than usual, and top categories against budget" src="docs/screenshots/dashboard.png" width="100%">
 </picture>
 
 </div>
@@ -52,12 +52,12 @@ on your own computer, this is it.
 | 🧭 **Statements land in the right account** | SlayBudget works out which account a statement belongs to from the file itself (the account's last 4 digits, the bank, its columns, or the account folder it's in). When it isn't sure, it asks once ("Which account is this?") with its best guess first, and remembers your answer. Drop in 50 statements and it asks once per card, not once per file ("Which account is Chase ending 7781?" for all 12 Chase statements), with **Import all** and **Skip all** for the lot. Two cards from the same bank never get mixed up. Each account can have a default tag (say "Business"), and an import that went to the wrong account can be moved. |
 | 🏷️ **Smart categorization** | Learns from every category you choose, on your Mac (nothing is sent anywhere). Change one transaction and the merchant's other ones move too, with **Undo** and **Only this one**. A built-in list of about 900 common merchants helps from day one; cryptic descriptions ("TST* JOES", "SQ *BLUE BTL") are matched by their letters and words. When it's sure it sets the category and says why ("Like 6 others you put in Coffee"); otherwise it suggests one for you to accept, reject or swap for another, alone or all at once. Select several transactions to give them one category together. Money moved between your own accounts (checking to savings, paying the card) is paired and counted as a transfer, not spending. Gas stations and payment apps (Wise, Zelle, PayPal) are only ever suggested; changing one offers the others with the same name, or with names containing what you type ("rent llc"), with nothing ticked. Change several at once and the others with those names are offered together. Every offer lists the matching transactions behind an ⓘ, with Select all and Select none. Your rules and bank categories still apply, and Clean up "Other" works in bulk. |
 | 🎯 **Budgets** | Monthly budgets per category or group, per-month overrides, rollovers, and one-click rebalancing. |
-| 📊 **Dashboard** | Free to spend this month (with bills set aside), net income, transactions to review, top categories, upcoming bills, and tips with your savings rate against your goal. The spending line turns from green to yellow to orange as you get ahead of your budget's pace; point at any day to see what you'd spent and what the budget allowed by then. |
+| 📊 **Dashboard** | Free to spend this month (with bills set aside), net income, transactions to review, top categories, upcoming bills, and **Insights**: your savings rate against your goal and the three things most worth your attention, like a budget gone over, a category higher than usual or two services doing the same job, each with **Why am I seeing this?** and one next step. The spending line turns from green to yellow to orange as you get ahead of your budget's pace; point at any day to see what you'd spent and what the budget allowed by then. |
 | 🗂️ **Categories** | A summary of this month against your budget and last month, and this year against last. 24 months of spending against budget, green within it and orange over. Point at a month to see it, click to open it, then open and edit any transaction in place. |
 | 💵 **Cash flow** | Income, spending and net for this month, the last 4 weeks, 3 or 12 months, or year to date, compared with the previous period or year. Move across a chart and the card shows that month against the same month last year; Spend lists that month's categories. In the details, click any month of the last two years to see each category with its top merchants, or each income source with who paid it, and choose which categories count. |
 | 🔁 **Recurring bills and subscriptions** | Detected automatically, with due dates, reminders, amount ranges and pause or archive. The summary shows this month against last, a 12-month trend, and this year against last. **Next 30 days** shows which days bills are due and what they add up to (green to red by how heavy the day is; bills due the same day stack), with what all your bills cost a month and a year, and each bill shows its own yearly cost (after any credit). Bills can repeat weekly up to every 4 years, for subscriptions bought 2, 3 or 4 years at a time. When a subscription changes price (up or down), SlayBudget asks once, "Is this Equinox at a new price?", and the bill follows the new price with a price history. Two bills that look like the same subscription are suggested for merging, including one whose statement name changed (HBO Max, then Max), with an ⓘ to compare them side by side. A bill that's paid back by a card's statement credit (Walmart+ refunded by Amex, say) shows each charge with its credit, "Fully credited" or "Partly credited", and what it actually cost you (this month's row reads "$0.00, $14.28 back"; the price arrow still follows the charge). Each credit, and each refund matched to its purchase, is filed in the charge's category, so Categories, Cash flow and budgets count what you really spent. SlayBudget finds those credits and asks "Do they pay it back?", even when one credit is shared by several bills. Make recurring lists the charges it would claim behind an ⓘ; untick any to leave them out. A bill renamed on your statement for a few months and back (Hulu as "HLU*HULUPLUS") is suggested for merging, and a bill your statements show should have been charged by now says "Not seen yet". A bill paid a few days before or after the month it's for (rent on the 31st) counts in that month everywhere. Charges join their bill even off the usual day, a price drop or rise shows an arrow, payment apps (Venmo, Zelle) match the person paid, and a bill follows its charges' category. |
 | 🗺️ **Insights** | An interactive spending map for any time range: drill from category to merchant and see what grew. Below it, Your money habits looks at all your history (see the next row). |
-| 🔥 **Your money habits** | Pick a money style, **FIRE** (Financial Independence, Retire Early) or **Soft saving**, and see your savings rate, your FI number (25 times a year of spending) and roughly how many years to independence, worked out from all your history. A suggested budget, next to the budgets you have now (↓ lower, ↑ raise), trims flexible spending toward a savings target you choose (needs and bills stay as they are, and you can leave any category out, or all of them, with the header checkbox); apply it in one click and ⌘Z takes it back. Tips cover the 50/30/20 split, an emergency fund target, spending that grew faster than income, what subscriptions cost a year, small purchases that add up, no-spend days and paying yourself first. Hide any tip; it comes back if its numbers change a lot. Mark categories as Essential to tell needs from wants. Rules of thumb, not financial advice. |
+| 🔥 **Your money habits** | Pick a money style, **FIRE** (Financial Independence, Retire Early) or **Soft saving**, and see your savings rate, your FI number (25 times a year of spending) and roughly how many years to independence, worked out from all your history. A suggested budget, next to the budgets you have now (↓ lower, ↑ raise), trims flexible spending toward a savings target you choose (needs and bills stay as they are, and you can leave any category out, or all of them, with the header checkbox); apply it in one click and ⌘Z takes it back. **Insight cards** come first: a budget gone over (by at least $5, or 10% of a small budget) or on pace to (bills count as paid, only everyday spending is projected), a category already above what it usually costs in a whole month (the middle of your last 6 months), and two or more video, music or cloud storage services. Each says why, with the numbers, and offers one next step. **What to watch** picks the categories it watches and the tags it ignores; Trip, One-off, Gift and Reimbursable come ready, ignored, so a vacation doesn't look like overspending. Tips cover the 50/30/20 split, an emergency fund target, spending that grew faster than income, what subscriptions cost a year, small purchases that add up, no-spend days and paying yourself first. Hide any tip; it comes back if its numbers change a lot. Mark categories as Essential to tell needs from wants. Rules of thumb, not financial advice. |
 | ↔️ **Resizable panes** | Drag the line between a list and its detail to make either side wider (Transactions, Categories, Recurrings). SlayBudget remembers it per page; double-click puts it back. |
 | 🔎 **Transactions** | Instant search, including by amount (type "42.50": exact matches first, then those close to it; "venmo 40" mixes words and an amount), filters (category, tag, account, type, amount, date), splits, refunds, notes, tags, transfers and the original statement details. |
 | 👯 **Possible duplicates** | Overlapping statements (a mid-month download, then the full statement; or the CSV, then the PDF) can carry the same purchase in a slightly different form. SlayBudget flags those on import: the same charge worded differently, a tip added after the fact, a card hold replaced by the final charge, or a pending charge that posted days later. Each one gets an amber "Possible duplicate" tag and a plain explanation. Delete either one, or mark it "Not a duplicate" and it never comes back. Nothing is ever removed for you. |
@@ -168,6 +168,9 @@ on your own computer, this is it.
 
 ### Your money habits: FIRE or Soft saving, a suggested budget and tips
 ![SlayBudget Insights showing Your money habits: the FIRE style with a 50% savings rate, an FI number and about 17 years to independence, a suggested budget trimming flexible categories toward a 60% target, and tips about an emergency fund, subscriptions, a coffee habit and no-spend days](docs/screenshots/money-habits.png)
+
+### Insight cards: what needs attention, why, and one next step
+![SlayBudget Insights with cards for two budgets gone over, Restaurants higher than usual with its why open (the last 6 months, the usual month and this month's 14 transactions, with Stop watching Restaurants), three video streaming services, and What to watch with categories and the starter tags](docs/screenshots/insight-cards.png)
 
 ### Suggested categories: why, and one click to accept
 ![SlayBudget Transactions filtered to Suggested category, with Accept all, and a Marinara Pizza charge that needs a category showing the suggestion Restaurants, "Like 40 others you put in Restaurants", with Reject and Accept](docs/screenshots/suggested-categories.png)
@@ -502,10 +505,40 @@ for early retirement). Years to FI assume you start from zero, earn 5% a year af
 </details>
 
 <details>
+<summary><b>What are the cards on Insights and the Dashboard?</b></summary>
+
+Things worth your attention this month, each with **Why am I seeing this?** (the numbers behind it) and one next step:
+
+- **Over budget:** a category's spending is past its budget by at least $5 (or 10% of a budget under $50). **Review
+  budget** opens it in Categories.
+- **On pace to go over:** from the 7th of the month. Bills count as paid; only everyday spending is projected, so rent
+  paid in full never looks "on pace".
+- **Higher than usual:** a category is already above what it usually costs in a *whole* month (the middle of the last
+  6 months it had spending, by at least 50% and $50). **Show the transactions** opens them.
+- **Overlapping services:** two or more video, music or cloud storage subscriptions you pay for. **Review in
+  Recurrings**.
+
+A category gets one card at most. The Dashboard shows the top three; Insights shows them all, followed by the money
+habit tips.
+
+![SlayBudget Insights with insight cards and one why open](docs/screenshots/insight-cards.png)
+</details>
+
+<details>
+<summary><b>How do I stop a trip from looking like unusual spending?</b></summary>
+
+Tag it. SlayBudget starts you with four tags that **What to watch** (at the bottom of Insights) ignores: **Trip**
+(flights, hotels and meals on a vacation), **One-off** (a sofa, a laptop), **Gift** and **Reimbursable** (work expenses
+you'll be paid back for). Tagged transactions don't count toward "higher than usual", this month or in the usual. Switch
+any tag on or off there, switch off a category you don't want watched, or choose **Stop watching** in a card's why
+(with Undo). Delete a starter tag and it stays deleted.
+</details>
+
+<details>
 <summary><b>I hid a tip. Why did it come back?</b></summary>
 
 A hidden tip stays hidden until its numbers change a lot: more than 10% (or 3 points for a percentage, like your
-50/30/20 split). Then it's news again. You can also bring any hidden tip back from "hidden tips" under the list.
+50/30/20 split). Then it's news again. A hidden budget or higher-than-usual card stays hidden for that month only. You can also bring any hidden tip back from "hidden tips" under the list.
 </details>
 
 <details>

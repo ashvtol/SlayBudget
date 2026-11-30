@@ -5,6 +5,21 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+### Added
+- **Insight cards.** The Dashboard's Tips card is now **Insights**: the three things most worth your attention this
+  month, then your tips. A budget gone over (by $5, or 10% of a small budget) or on pace to (bills count as paid, so
+  rent never looks "on pace"), a category already above what it usually costs in a whole month, and two or more video,
+  music or cloud storage services. Each card has **Why am I seeing this?** with the numbers and one next step (Review
+  budget, Show the transactions, Review in Recurrings). Every money habit tip says why too.
+- **What to watch** (Insights): choose the categories "higher than usual" watches and the tags it ignores, or **Stop
+  watching** from a card (with Undo).
+- **Starter tags:** Trip, One-off, Gift and Reimbursable, each with an example of what it's for, ignored by "higher than
+  usual" so a vacation doesn't look like overspending. Added once; delete one and it stays deleted, and a tag you
+  already had with the same name is kept.
+### Changed
+- The top of Insights no longer repeats "budgets over" and "on track to overspend": the cards say it once.
+
 ## [0.10.8] - 2026-11-28
 ### Added
 - **Next 30 days on Recurrings.** A bar on each day a bill is due, sized by what it costs and colored green to yellow,

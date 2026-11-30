@@ -162,3 +162,46 @@ pub fn remove(conn: &Connection, tx_ids: &[TransactionId], tag_ids: &[TagId]) ->
         params_from_iter(args),
     )?)
 }
+
+/// Tags the app starts you with: each marks spending that's unusual on purpose, so "higher than usual" ignores it.
+pub const STARTERS: [&str; 4] = ["Trip", "One-off", "Gift", "Reimbursable"];
+/// Set once the starter tags were added, so one you delete never comes back.
+const STARTERS_ADDED: &str = "starter_tags_added";
+
+/// Adds the starter tags once (keeping any tag you already have with the same name, in any case) and has "higher than
+/// usual" ignore them, alongside whatever it ignored before.
+pub fn seed_starters(conn: &Connection) -> Result<()> {
+    if crate::settings::get(conn, STARTERS_ADDED)?.is_some() {
+        return Ok(());
+    }
+    let mut ids = Vec::new();
+    for name in STARTERS {
+        let have: Option<TagId> = conn
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = lower(?1)",
+                [name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        ids.push(match have {
+            Some(id) => id,
+            None => create(conn, name, None)?,
+        });
+    }
+    let key = crate::habits::IGNORED_TAGS_SETTING;
+    let mut ignored: Vec<i64> = crate::settings::get(conn, key)?
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default();
+    for id in ids {
+        if !ignored.contains(&id) {
+            ignored.push(id);
+        }
+    }
+    crate::settings::set(
+        conn,
+        key,
+        &serde_json::to_string(&ignored).unwrap_or_else(|_| "[]".into()),
+    )?;
+    crate::settings::set(conn, STARTERS_ADDED, "1")?;
+    Ok(())
+}

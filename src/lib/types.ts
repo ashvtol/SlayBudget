@@ -536,6 +536,15 @@ export interface FlexMonth {
   month: string;
   cents: number;
 }
+/** A spending category's total in one month and how many transactions made it (needs, wants and bill charges). */
+export interface CategoryMonth {
+  categoryId: number;
+  month: string;
+  cents: number;
+  count: number;
+  /** How much of it was charges on an active bill (paid once, not at a daily pace). */
+  billCents: number;
+}
 export interface DaySpend {
   day: string;
   cents: number;
@@ -550,6 +559,8 @@ export interface HabitsData {
   currentMonth: string;
   months: HabitMonth[];
   flexible: FlexMonth[];
+  /** Every spending category per month, this month and the 6 before it, minus ignored tags ("higher than usual"). */
+  spending: CategoryMonth[];
   daysThisMonth: DaySpend[];
   merchants: MerchantStat[];
   billsRaisedLast12: number;

@@ -27,7 +27,7 @@ function months(n: number, f: (i: number) => Partial<HabitMonth> = () => ({})): 
   return out;
 }
 const data = (ms: HabitMonth[], extra: Partial<HabitsData> = {}): HabitsData => ({
-  firstMonth: ms[0]?.month ?? null, currentMonth: '2026-11', months: ms, flexible: [], daysThisMonth: [], merchants: [], billsRaisedLast12: 0, ...extra,
+  firstMonth: ms[0]?.month ?? null, currentMonth: '2026-11', months: ms, flexible: [], spending: [], daysThisMonth: [], merchants: [], billsRaisedLast12: 0, ...extra,
 });
 const cat = (id: number, name: string): Category => ({ id, groupId: 1, name, emoji: null, color: null, budgetCents: null, excluded: false, kind: 'expense', sortOrder: id, archived: false, essential: false });
 const categories = [cat(1, 'Restaurants'), cat(2, 'Shopping'), cat(3, 'Delivery')];
@@ -309,5 +309,49 @@ describe('hidden tips', () => {
     const r = visibleTips([tip('subs', 374400), tip('emergency', 1)], [{ id: 'subs', hiddenAt: '2026-11-01', value: 374400 }, { id: 'gone', hiddenAt: '2026-11-01', value: 1 }]);
     expect(r.shown.map((t) => t.id)).toEqual(['emergency']);
     expect(r.hidden.map((t) => t.id)).toEqual(['subs']);
+  });
+});
+
+describe('insight cards in the tips', () => {
+  const ms = months(20);
+  const over = { categoryId: 2, budgetCents: 20000, spentCents: 30000, remainingCents: -10000, projectedCents: 40000, overBudget: true };
+  const music = (name: string) => ({ key: name, name, cadence: 'monthly' as const, nextDate: '2026-12-01', dayOfMonth: 1, chargeCents: 1099, creditCents: 0, state: 'active' as const, paidOn: null });
+  const spending = [
+    ...['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) => ({ categoryId: 3, month, cents: 10000, count: 2, billCents: 0 })),
+    { categoryId: 3, month: '2026-11', cents: 40000, count: 6, billCents: 0 },
+  ];
+  const full = ctx(data(ms, { spending }), { statuses: [over], bills: [music('Spotify'), music('Apple Music')] });
+
+  it('come first, in order: over budget, higher than usual, overlapping services; then the habit tips', () => {
+    const tips = buildTips(full);
+    expect(tips.slice(0, 3).map((t) => t.id)).toEqual(['over:2:2026-11', 'unusual:3:2026-11', 'overlap:music']);
+    expect(tips.length).toBeGreaterThan(3);
+  });
+
+  it('a category you stopped watching gets no higher-than-usual card', () => {
+    expect(buildTips({ ...full, unwatched: new Set([3]) }).map((t) => t.id)).not.toContain('unusual:3:2026-11');
+  });
+
+  it('every tip says why and has at most one action; linked habit tips keep their link as the action', () => {
+    const tips = buildTips(full);
+    for (const t of tips) expect(t.why?.length).toBeGreaterThan(0);
+    const split = tips.find((t) => t.id === 'split')!;
+    expect(split.why).toBeDefined();
+    const subs = buildTips({ ...full, recurring: [{ merchant: 'netflix', categoryId: 1, typicalAmountCents: -1599, cadence: 'monthly', lastDate: '2026-11-01', nextDate: '2026-12-01', occurrences: 6 } as Recurring] }).find((t) => t.id === 'subs')!;
+    expect(subs.action).toEqual({ label: 'Review bills', to: 'recurrings' });
+  });
+
+  it('12. hiding a budget card in November leaves December\'s to show', () => {
+    const nov = { id: 'over:2:2026-11', hiddenAt: '2026-11-20', value: 10000 };
+    const card = (id: string) => ({ id, tone: 'warn' as const, title: id, detail: '', value: 10000 });
+    expect(visibleTips([card('over:2:2026-11')], [nov]).shown).toEqual([]);
+    expect(visibleTips([card('over:2:2026-12')], [nov]).shown.map((t) => t.id)).toEqual(['over:2:2026-12']);
+  });
+
+  it('12. a hidden overlap card stays hidden until the yearly cost changes by more than 10%', () => {
+    const hidden = [{ id: 'overlap:music', hiddenAt: '2026-11-20', value: 26376 }];
+    const card = (value: number) => ({ id: 'overlap:music', tone: 'warn' as const, title: '', detail: '', value });
+    expect(visibleTips([card(27000)], hidden).shown).toEqual([]);
+    expect(visibleTips([card(30000)], hidden).shown).toHaveLength(1);
   });
 });

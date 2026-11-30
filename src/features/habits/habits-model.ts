@@ -1,7 +1,9 @@
 // "Your money habits": the savings rate and FIRE figures, the suggested budget and the tips, worked out from all of
 // history (crates/core/src/habits.rs gathers it). Pure, so the screens only render. Rules of thumb, not advice.
 
-import type { Category, HabitMonth, HabitsData, Recurring } from '@/lib/types';
+import type { BudgetStatus, Category, HabitMonth, HabitsData, Recurring } from '@/lib/types';
+import type { OutlookBill } from '@/features/analytics/recurring-outlook';
+import { budgetCards, overlapCards, unusualCards } from './insight-cards';
 import { localeFor } from '@/lib/format';
 import { cleanMerchant } from '@/lib/merchant';
 
@@ -24,7 +26,20 @@ export interface Tip {
   /** Its main number, remembered when hidden so a big change can bring it back. */
   value: number;
   split?: Split;
+  /** "Why am I seeing this?": the facts behind it, a few short lines. */
+  why?: string[];
+  /** Its one next step. */
+  action?: TipAction;
+  /** A "higher than usual" card's category, for "Stop watching" in its why. */
+  watch?: { categoryId: number; name: string };
 }
+
+/** Where a card's one action goes. */
+export type TipAction =
+  | { label: string; to: 'category'; categoryId: number; month: string }
+  | { label: string; to: 'transactions'; categoryId: number; month: string }
+  | { label: string; to: 'recurrings' }
+  | { label: string; to: 'categories' };
 
 export interface HiddenTip {
   id: string;
@@ -47,6 +62,12 @@ export interface HabitsContext {
   choices?: Record<number, boolean>;
   /** Each category's budget this month (absent: none). */
   budgets?: Record<number, number | null>;
+  /** This month's spending against each budget, for the budget cards. */
+  statuses?: BudgetStatus[];
+  /** Every bill with its usual charge and credit, for the overlapping-services card. */
+  bills?: OutlookBill[];
+  /** Categories switched off in What to watch. */
+  unwatched?: Set<number>;
 }
 
 export interface SuggestionRow {
@@ -261,6 +282,7 @@ export function buildTips(c: HabitsContext): Tip[] {
         title: `Your savings rate is ${up ? 'up' : 'down'}`,
         detail: `${now}% saved over the last 12 months, ${up ? 'up' : 'down'} from ${before}% the year before. Every extra 10% saved takes roughly 5 to 10 years off the road to independence.`,
         value: now,
+        why: [`Saved over the last 12 months with income: ${now}%`, `The 12 months before: ${before}%`, 'You chose FIRE, so your savings rate leads'],
       });
     }
   }
@@ -276,6 +298,7 @@ export function buildTips(c: HabitsContext): Tip[] {
       title: heavy ? 'Needs take most of your income' : thin ? 'Saving less than 10%' : close ? 'Close to 50/30/20' : 'Your 50/30/20 split',
       detail: 'Needs, wants and saving in the months your income shows up, against the classic split.',
       value: split.saved,
+      why: [`Needs: ${split.needs}% of income (aim 50%)`, `Wants: ${split.wants}% (aim 30%)`, `Saved: ${split.saved}% (aim 20%)`],
       split,
     });
   }
@@ -288,6 +311,7 @@ export function buildTips(c: HabitsContext): Tip[] {
       title: `Emergency fund target: ${$(fund.lowCents)} to ${$(fund.highCents)}`,
       detail: `That's 3 to 6 months of your essentials (${$(fund.monthlyCents)} a month). Keep it in savings, apart from everyday money.`,
       value: fund.monthlyCents,
+      why: [`Your needs: about ${$(fund.monthlyCents)} a month`, `3 months: ${$(fund.lowCents)} · 6 months: ${$(fund.highCents)}`],
     });
   }
 
@@ -315,6 +339,8 @@ export function buildTips(c: HabitsContext): Tip[] {
         detail: `Spending is up ${spendUp}% on the 6 months before, while ${income}.${grew.length ? ` Most of it is ${grew.join(' and ')}.` : ''}`,
         link: 'categories',
         value: spendUp,
+        why: [`Spending: up ${spendUp}% on the 6 months before`, `Income: ${incomeUp >= 0 ? 'up' : 'down'} ${Math.abs(incomeUp)}%`, ...(grew.length ? [`Grew most: ${grew.join(', ')}`] : [])],
+        action: { label: 'See categories', to: 'categories' },
       });
     }
   }
@@ -333,6 +359,8 @@ export function buildTips(c: HabitsContext): Tip[] {
       detail: `${n} recurring ${n === 1 ? 'charge' : 'charges'}, about ${$(Math.round(yearly / 12))} a month.${raised ? ` ${raised} went up in price in the last year.` : ''}`,
       link: 'recurring',
       value: yearly,
+      why: [`${n} recurring ${n === 1 ? 'charge' : 'charges'} that aren't needs`, `About ${$(Math.round(yearly / 12))} a month, ${$(yearly)} a year`, ...(raised ? [`${raised} went up in the last year`] : [])],
+      action: { label: 'Review bills', to: 'recurrings' },
     });
   }
 
@@ -345,6 +373,7 @@ export function buildTips(c: HabitsContext): Tip[] {
       title: `${cleanMerchant(top.name)} adds up to ${$(top.totalCents)} a year`,
       detail: `${top.visits} visits, about ${$(each)} each. ${c.style === 'fire' ? `Halving it would keep about ${$(Math.round(top.totalCents / 2))} a year.` : "If it's a daily joy, keep it."}`,
       value: top.totalCents,
+      why: [`${top.visits} visits in the last year`, `About ${$(each)} each, ${$(top.totalCents)} in all`],
     });
   }
 
@@ -358,6 +387,7 @@ export function buildTips(c: HabitsContext): Tip[] {
       title: `${free} no-spend ${free === 1 ? 'day' : 'days'} this month`,
       detail: `Days with nothing spent except bills, out of ${days} so far.`,
       value: free,
+      why: [`${free} of ${days} days this month with nothing spent`, 'Bills don\'t count: they leave on their own'],
     });
   }
 
@@ -374,10 +404,21 @@ export function buildTips(c: HabitsContext): Tip[] {
       title: `${$(moved)} moved to savings this month`,
       detail: `That's ${share}% of this month's income.${c.style === 'fire' && !ok ? ` Moving it on payday, before spending, makes ${c.target}% easier to reach.` : ''}`,
       value: moved,
+      why: [`Moved to savings this month: ${$(moved)}`, `Income: ${$(income)}`, `Your aim: ${aim}% of income`],
     });
   }
 
-  return tips.map((t, i) => ({ t, i })).sort((a, b) => RANK[a.t.tone] - RANK[b.t.tone] || a.i - b.i).map(({ t }) => t);
+  // Things that need attention this month come first: budgets, higher than usual, overlapping services.
+  const names = new Map(c.categories.map((x) => [x.id, x.name]));
+  const budget = budgetCards({ budgets: c.statuses ?? [], names, today: c.today, currency: c.currency, spending: d.spending });
+  // One card per category: one with a budget card doesn't also get "higher than usual".
+  const carded = new Set(budget.flatMap((t) => (t.action && 'categoryId' in t.action ? [t.action.categoryId] : [])));
+  const cards = [
+    ...budget,
+    ...unusualCards({ spending: d.spending ?? [], categories: c.categories, unwatched: c.unwatched ?? new Set(), currentMonth: d.currentMonth, currency: c.currency, skip: carded }),
+    ...overlapCards({ bills: c.bills ?? [], currency: c.currency }),
+  ];
+  return [...cards, ...tips.map((t, i) => ({ t, i })).sort((a, b) => RANK[a.t.tone] - RANK[b.t.tone] || a.i - b.i).map(({ t }) => t)];
 }
 
 // ---------- hiding ----------

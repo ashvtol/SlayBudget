@@ -1,3 +1,4 @@
+import { starterExample } from '@/lib/starter-tags';
 import { useEffect, useRef, useState } from 'react';
 import { IconPlus } from '@/components/icons';
 import { TAG_PALETTE } from '@/lib/ipc';
@@ -97,52 +98,60 @@ function TagRow({ tag, autoFocus, onFocused, onError, onDelete }: { tag: Tag; au
     }
   };
 
+  const example = starterExample(tag.name);
   return (
-    <div className="group relative flex h-[40px] items-center rounded-md border" style={{ borderColor: 'var(--line-strong)' }}>
-      <button
-        type="button"
-        aria-label={`Color for ${tag.name}`}
-        aria-expanded={paletteOpen}
-        onClick={() => setPaletteOpen(!paletteOpen)}
-        className="flex h-full w-[36px] shrink-0 items-center justify-center border-r"
-        style={{ borderColor: 'var(--line)' }}
-      >
-        <span className="h-[8px] w-[8px] rounded-full" style={{ background: tag.color }} />
-      </button>
-      <input
-        ref={field}
-        value={name}
-        aria-label={`Tag name ${tag.name}`}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={() => void save()}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') {
-            setName(tag.name);
-            e.currentTarget.blur();
-          }
-        }}
-        className="field-bare h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] outline-none"
-        style={{ color: 'var(--text)' }}
-      />
-      <button
-        type="button"
-        aria-label={`Delete ${tag.name}`}
-        onClick={onDelete}
-        className="mr-2 rounded px-1.5 text-[15px] leading-none opacity-0 focus:opacity-100 group-hover:opacity-100"
-        style={{ color: 'var(--muted)' }}
-      >
-        ×
-      </button>
-      {paletteOpen && (
-        <Palette
-          current={tag.color}
-          onPick={(color) => {
-            setPaletteOpen(false);
-            void update(tag.id, { color });
+    <div className="flex flex-col gap-1">
+      <div className="group relative flex h-[40px] items-center rounded-md border" style={{ borderColor: 'var(--line-strong)' }}>
+        <button
+          type="button"
+          aria-label={`Color for ${tag.name}`}
+          aria-expanded={paletteOpen}
+          onClick={() => setPaletteOpen(!paletteOpen)}
+          className="flex h-full w-[36px] shrink-0 items-center justify-center border-r"
+          style={{ borderColor: 'var(--line)' }}
+        >
+          <span className="h-[8px] w-[8px] rounded-full" style={{ background: tag.color }} />
+        </button>
+        <input
+          ref={field}
+          value={name}
+          aria-label={`Tag name ${tag.name}`}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              setName(tag.name);
+              e.currentTarget.blur();
+            }
           }}
-          onClose={() => setPaletteOpen(false)}
+          className="field-bare h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] outline-none"
+          style={{ color: 'var(--text)' }}
         />
+        <button
+          type="button"
+          aria-label={`Delete ${tag.name}`}
+          onClick={onDelete}
+          className="mr-2 rounded px-1.5 text-[15px] leading-none opacity-0 focus:opacity-100 group-hover:opacity-100"
+          style={{ color: 'var(--muted)' }}
+        >
+          ×
+        </button>
+        {paletteOpen && (
+          <Palette
+            current={tag.color}
+            onPick={(color) => {
+              setPaletteOpen(false);
+              void update(tag.id, { color });
+            }}
+            onClose={() => setPaletteOpen(false)}
+          />
+        )}
+      </div>
+      {example && (
+        <p className="m-0 pl-1 text-[11.5px]" style={{ color: 'var(--subtle)' }}>
+          {example}. Not counted in "higher than usual".
+        </p>
       )}
     </div>
   );

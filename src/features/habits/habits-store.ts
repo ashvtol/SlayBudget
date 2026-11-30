@@ -5,13 +5,26 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { ipc } from '@/lib/ipc';
 import { budgetsForMonth } from '@/lib/budget-plan';
-import type { Category, HabitsData, Recurring } from '@/lib/types';
+import type { BudgetStatus, Category, HabitsData, Recurring, Tag } from '@/lib/types';
+import { IGNORED_TAGS_SETTING } from '@/lib/habits-memory';
+import { buildRecurrings } from '@/features/analytics/recurrings-model';
+import type { OutlookBill } from '@/features/analytics/recurring-outlook';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import { useScreen } from '@/app/shell/screen';
 import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { MAX_TARGET, MIN_TARGET, type HiddenTip, type Style, type Tip } from './habits-model';
 
-export const KEYS = { style: 'money_style', fire: 'habits_target_fire', soft: 'habits_target_soft', hidden: 'hidden_tips', choices: 'habits_budget_choices' } as const;
+export const KEYS = {
+  style: 'money_style',
+  fire: 'habits_target_fire',
+  soft: 'habits_target_soft',
+  hidden: 'hidden_tips',
+  choices: 'habits_budget_choices',
+  /** Categories switched off in What to watch (a JSON array of ids). */
+  unwatched: 'insights_unwatched_categories',
+  /** Tags whose transactions What to watch ignores (read by the habits query too). */
+  ignored: IGNORED_TAGS_SETTING,
+} as const;
 
 interface HabitsState {
   settingsLoaded: boolean;
@@ -24,9 +37,25 @@ interface HabitsState {
   /** Each category's budget this month. */
   budgets: Record<number, number | null>;
   data: HabitsData | null;
+  /** This month against each budget, for the budget cards. */
+  statuses: BudgetStatus[];
+  /** Every bill with its usual charge and credit, for the overlapping-services card. */
+  bills: OutlookBill[];
   categories: Category[];
   recurring: Recurring[];
   hasSavings: boolean;
+  tags: Tag[];
+  /** What to watch: categories switched off, and tags ignored. */
+  unwatched: number[];
+  ignored: number[];
+  /** The category just switched off from a card's why, for its Undo. */
+  stopped: { categoryId: number; name: string } | null;
+  /** The profile and day the data was last loaded for (switching a tag reloads it). */
+  loadedFor: { profileId: number | null; today: string } | null;
+  setWatched(categoryId: number, on: boolean): Promise<void>;
+  setIgnored(tagId: number, on: boolean): Promise<void>;
+  stopWatching(categoryId: number, name: string): Promise<void>;
+  undoStop(): Promise<void>;
   loadSettings(): Promise<void>;
   loadData(profileId: number | null, today: string): Promise<void>;
   setStyle(style: Style): Promise<void>;
@@ -52,6 +81,16 @@ export const parseChoices = (v: string | null): Record<number, boolean> => {
     return {};
   }
 };
+/** A JSON array of ids; anything else is none. */
+export const parseIds = (v: string | null): number[] => {
+  try {
+    const x = JSON.parse(v ?? '[]');
+    return Array.isArray(x) ? x.filter((n): n is number => typeof n === 'number') : [];
+  } catch {
+    return [];
+  }
+};
+
 export const parseHidden = (v: string | null): HiddenTip[] => {
   try {
     const list = v ? JSON.parse(v) : [];
@@ -69,32 +108,78 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   choices: {},
   budgets: {},
   data: null,
+  statuses: [],
+  bills: [],
   categories: [],
   recurring: [],
   hasSavings: false,
+  tags: [],
+  unwatched: [],
+  ignored: [],
+  stopped: null,
+  loadedFor: null,
+
+  async setWatched(categoryId, on) {
+    const unwatched = on ? get().unwatched.filter((id) => id !== categoryId) : [...new Set([...get().unwatched, categoryId])];
+    set({ unwatched, stopped: on && get().stopped?.categoryId === categoryId ? null : get().stopped });
+    await ipc().setSetting(KEYS.unwatched, JSON.stringify(unwatched));
+  },
+  async setIgnored(tagId, on) {
+    const ignored = on ? [...new Set([...get().ignored, tagId])] : get().ignored.filter((id) => id !== tagId);
+    set({ ignored });
+    await ipc().setSetting(KEYS.ignored, JSON.stringify(ignored));
+    const at = get().loadedFor;
+    if (at) await get().loadData(at.profileId, at.today);
+  },
+  async stopWatching(categoryId, name) {
+    await get().setWatched(categoryId, false);
+    set({ stopped: { categoryId, name } });
+  },
+  async undoStop() {
+    const s = get().stopped;
+    if (!s) return;
+    set({ stopped: null });
+    await get().setWatched(s.categoryId, true);
+  },
 
   async loadSettings() {
-    const [style, fire, soft, hidden, choices] = await Promise.all([KEYS.style, KEYS.fire, KEYS.soft, KEYS.hidden, KEYS.choices].map((k) => ipc().getSetting(k)));
+    const [style, fire, soft, hidden, choices, unwatched, ignored] = await Promise.all(
+      [KEYS.style, KEYS.fire, KEYS.soft, KEYS.hidden, KEYS.choices, KEYS.unwatched, KEYS.ignored].map((k) => ipc().getSetting(k)),
+    );
     set({
       settingsLoaded: true,
       style: style === 'soft' ? 'soft' : 'fire',
       targets: { fire: parseTarget(fire), soft: parseTarget(soft) },
       hidden: parseHidden(hidden),
       choices: parseChoices(choices),
+      unwatched: parseIds(unwatched),
+      ignored: parseIds(ignored),
     });
   },
   async loadData(profileId, today) {
-    const [data, categories, recurring, sources, plan] = await Promise.all([
+    // A year and a month of rows is enough for each bill's latest charge and the credit paired with it.
+    const from = `${Number(today.slice(0, 4)) - 1}-${today.slice(5, 7)}-01`;
+    const [data, categories, recurring, sources, plan, statuses, saved, rows, tags] = await Promise.all([
       ipc().moneyHabits(profileId, today),
       ipc().listCategories(),
       ipc().analyticsRecurring(profileId, today),
       ipc().listSources(),
       ipc().getBudgetPlan(),
+      ipc().analyticsBudgets(profileId, today),
+      ipc().listRecurring(profileId),
+      ipc().listTransactions({ profileId, from, to: today }),
+      ipc().listTags(),
     ]);
+    const bills = buildRecurrings({
+      recurring: saved,
+      transactions: rows,
+      today,
+      excludedCategoryIds: new Set(categories.filter((c) => c.excluded).map((c) => c.id)),
+    }).outlook.bills;
     // Each category's budget this month, as Categories shows it (overrides and shared group budgets included).
     const month = budgetsForMonth(plan, categories, data.currentMonth).categories;
     const budgets = Object.fromEntries(month.filter((c) => c.budgetCents != null).map((c) => [c.id, c.budgetCents]));
-    set({ data, categories, recurring, budgets, hasSavings: sources.some((s) => s.accountType === 'savings') });
+    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, bills, hasSavings: sources.some((s) => s.accountType === 'savings') });
   },
   async setStyle(style) {
     set({ style });

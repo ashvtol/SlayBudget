@@ -36,6 +36,8 @@ export interface Outlook {
   yearCents: number;
   /** Each active bill's yearly cost, by key. */
   yearly: Map<string, number>;
+  /** The bills it was built from (every state), for the overlapping-services card. */
+  bills: OutlookBill[];
 }
 
 /** Charges a year for each cadence. */
@@ -115,6 +117,7 @@ export function buildOutlook(bills: OutlookBill[], today: string): Outlook {
   for (const day of days) day.bills.sort((a, b) => b.cents - a.cents);
   const yearCents = [...yearly.values()].reduce((a, b) => a + b, 0);
   return {
+    bills,
     days,
     dueCents: days.reduce((a, d) => a + d.totalCents, 0),
     monthCents: Math.round(yearCents / 12),

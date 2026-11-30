@@ -4,7 +4,9 @@ import { money } from './notification-producers';
 // screen realistic content so the UI can be developed and compared visually.
 // Deterministic: the same `today` always yields the same data.
 
-import type { MemoryIpcSeed } from './ipc';
+import { NEW_TAG_ORDER, TAG_PALETTE, type MemoryIpcSeed } from './ipc';
+import { IGNORED_TAGS_SETTING } from './habits-memory';
+import { STARTER_TAGS } from './starter-tags';
 import type { Category, CategoryGroup, Source, Transaction } from './types';
 
 const GROUPS: CategoryGroup[] = [
@@ -208,6 +210,7 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
 
   // Two slips from overlapping statements, flagged as possible duplicates: the PDF's wording, and a tip added later.
   const tag = { id: 1, name: DUPLICATE_TAG_NAME, color: DUPLICATE_TAG_COLOR };
+  const starters = STARTER_TAGS.map((t, i) => ({ id: 2 + i, name: t.name, color: TAG_PALETTE[NEW_TAG_ORDER[(i + 1) % NEW_TAG_ORDER.length]] }));
   const duplicateFlags: NonNullable<MemoryIpcSeed['duplicateFlags']> = [];
   const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const bill = new Set(MONTHLY.map((m) => m[0]));
@@ -267,7 +270,9 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
 
   return {
     imports,
-    tags: [tag],
+    // The starter tags, as the app adds them on first open, each ignored by "higher than usual".
+    tags: [tag, ...starters],
+    settings: { [IGNORED_TAGS_SETTING]: JSON.stringify(starters.map((t) => t.id)) },
     duplicateFlags,
     profiles: [{ id: 1, name: 'Me', color: '#77a5f2', sortOrder: 0 }],
     sources: SOURCES.map((s) => ({ ...s })),

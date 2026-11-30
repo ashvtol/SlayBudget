@@ -78,7 +78,11 @@ function PossibleDuplicates({ results }: { results: FileResult[] }) {
 type Status = { phase: 'idle' } | { phase: 'running'; done: number; total: number; current: string } | { phase: 'done'; results: FileResult[] };
 
 /** Import screen: drop zone, file/folder pickers, progress and a results summary. */
-export function ImportPage({ deps = createDefaultImportDeps(), onImported }: { deps?: ImportDeps; onImported?: () => void }) {
+export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onImported?: () => void }) {
+  // Made once: a new object every render would make the effects below that depend on it run on every render, which
+  // re-rendered the page endlessly while a file waited for its account or its review.
+  const [ownDeps] = useState(() => (given ? null : createDefaultImportDeps()));
+  const deps = (given ?? ownDeps)!;
   const profiles = useProfileStore((s) => s.profiles);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);
   const targetProfileId = activeProfileId ?? profiles[0]?.id ?? null;

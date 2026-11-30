@@ -2,6 +2,10 @@
 
 pub mod accounts;
 pub mod analytics;
+#[cfg(feature = "bench")]
+pub mod bench_data;
+#[cfg(feature = "bench")]
+pub mod bench_stats;
 pub mod budgets;
 pub mod categories;
 pub mod categorize;

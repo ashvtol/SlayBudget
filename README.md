@@ -241,6 +241,24 @@ npx tauri build --bundles app        # or build SlayBudget.app
 
 Your data lives in `~/Library/Application Support/dev.ashvtol.slaybudget/slaybudget.db`.
 
+### Benchmarks
+
+```sh
+npm run bench                 # everything: core (2k, 20k and 100k transactions) and screens; adds to bench/history.jsonl
+npm run bench -- --only screen.recurring_to_transaction   # one benchmark, while fixing it
+npm run bench:report          # rewrite bench/REPORT.md from the history
+```
+
+Core benchmarks time the app's database work in the release build on generated data (the same rows every run); screen
+benchmarks time what you see in headless Chrome on the web preview with generated data (`npm run dev`, then
+`?bench=M`). Every run is added to `bench/history.jsonl` with its version, commit and machine, and
+[`bench/REPORT.md`](bench/REPORT.md) compares each benchmark with the last two releases on the same machine
+("41 ms, was 38 ms: +3 ms (+8%)"), marking anything 20% slower or faster. The release rehearsal warns about slower
+ones; nothing is blocked.
+
+The list grows: every new feature adds benchmarks for what it does, and every "this is slow" fix starts with a
+benchmark that shows it slow, then the fix, then the benchmark shows it fast and stays.
+
 ## Organizing statements with folders
 
 You can drop statements in from anywhere: SlayBudget works out the account from what's in the file, or asks you once

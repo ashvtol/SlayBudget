@@ -396,6 +396,25 @@ describe('ImportPage: review before saving', () => {
     expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('1 added');
   });
 
+  it('the review and "Which account?" load their lists once, not on every render (no endless re-render)', async () => {
+    setProfiles();
+    const ipc = createMemoryIpc({ transactions: [] });
+    setIpc(ipc);
+    const listCategories = vi.spyOn(ipc, 'listCategories');
+    const listSources = vi.spyOn(ipc, 'listSources');
+    const user = userEvent.setup();
+    // The app's own way: no deps passed, so the page makes its default ones.
+    render(<ImportPage />);
+    await user.upload(screen.getByLabelText('Choose files'), statement('Chase7781_Activity.csv', [['2026-11-03', 'UBER TRIP', '-12.00']]));
+    await screen.findByRole('region', { name: /Which account/ });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(listSources.mock.calls.length).toBeLessThanOrEqual(2);
+    await newAccount(user, 'Sapphire');
+    await screen.findByRole('region', { name: 'Review Chase7781_Activity.csv' });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(listCategories.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
   it('Cancel saves nothing and leaves the file out', async () => {
     setProfiles();
     const { ipc, d } = real();

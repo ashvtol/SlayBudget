@@ -5,7 +5,7 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
-## [0.12.0] - 2026-11-29
+## [0.12.1] - 2026-11-29
 ### Added
 - **Review before saving.** The first statement for a new account (or one you just picked in "Which account is this?")
   opens a review before anything is saved: new rows with the category each would get, possible duplicates with why,
@@ -15,18 +15,20 @@ All notable changes to SlayBudget are listed here. The format follows
   go straight in.
 - **Statement balances:** the closing balance of OFX/QFX/QBO statements, CSVs with a Balance column and the PDF layouts
   SlayBudget reads is saved with each import (for net worth, coming later). Your database is backed up first.
-### Fixed
-- **A bill's transactions open with one click from anywhere on the row.** In Recurrings, a click on a transaction's
-  category pill did nothing, so it could take several clicks to open one.
-- **Changing a category asks about the rows you set yourself.** Your own choices still never move on their own, but
-  they're no longer skipped silently: when a merchant's other rows are in a category you set (say, all moved together
-  earlier), the change asks "Apply to other transactions?" with them listed and ticked, so one click moves them all.
 ### Changed
 - **A bill's price change, clearer:** a tinted "↓ 20%", the new price, and what it was with the difference ("was
   $327.90 · −$64.88"). Pointing at the arrow beside a bill shows the same.
 - **"New price?" for a charge you didn't confirm:** when a bill's latest charge is 10% off the one before but still inside
   its range, it asks instead of just saying the price changed. **Yes** makes the bill expect the new price (next
   payment, yearly cost and the next 30 days follow); **No** keeps it as it was and stops asking about that charge.
+### Fixed
+- **The Import page no longer works the Mac hard while a statement waits.** With "Which account is this?" or a review
+  showing, the page redrew itself endlessly (hundreds of times a second), using CPU for nothing.
+- **A bill's transactions open with one click from anywhere on the row.** In Recurrings, a click on a transaction's
+  category pill did nothing, so it could take several clicks to open one.
+- **Changing a category asks about the rows you set yourself.** Your own choices still never move on their own, but
+  they're no longer skipped silently: when a merchant's other rows are in a category you set (say, all moved together
+  earlier), the change asks "Apply to other transactions?" with them listed and ticked, so one click moves them all.
 
 ## [0.11.0] - 2026-11-29
 ### Added

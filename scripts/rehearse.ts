@@ -60,6 +60,11 @@ run('sqlite3', [join(DATA, 'slaybudget.db'), `.backup '${backup}'`]);
 console.log(`  ${backup}`);
 
 
+step('Benchmarks (compared with the last release on this Mac; a warning, nothing is blocked)');
+const bench = spawnSync('node', ['scripts/bench.ts', '--no-save', '--sizes', 'S,M'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const benchLines = (bench.stdout ?? '').split('\n').filter((l) => l.startsWith('bench:'));
+console.log(benchLines.length ? benchLines.map((l) => `  ${l}`).join('\n') : '  (the benchmarks did not run)');
+
 writeFileSync(PENDING, `${JSON.stringify({ version, commit }, null, 2)}\n`);
 
 const notes = sectionFor(readFileSync('CHANGELOG.md', 'utf8'), version)?.body ?? '(no changelog section found)';

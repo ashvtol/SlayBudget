@@ -1,6 +1,6 @@
 # Spec: perf-bench, V1
 
-Status: proposed 2026-11-29 · Not in the original capability map; taken up next at your request
+Status: implemented 2026-11-30 (not yet released) · Not in the original capability map; taken up next at your request
 
 ## Objective
 
@@ -150,7 +150,8 @@ Edge cases (each is a test):
 
 1. A slower benchmark at release time **warns only** (2026-11-29, user).
 2. The report shows every change **in time and in percent** (2026-11-29, user).
+3. L stays at **100,000 transactions** as the stress size (my ruling on the open question, 2026-11-29).
 
 ## Open Questions
 
-1. **The L size (100,000 transactions):** about 30 years of a busy household. I propose keeping it as the stress size.
+None.

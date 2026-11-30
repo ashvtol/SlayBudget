@@ -6,6 +6,14 @@ license.workspace = true
 repository.workspace = true
 description = "SlayBudget business logic: SQLite storage, import, categorization, analytics"
 
+[features]
+# Generated data and the benchmark binary (npm run bench); never part of the app.
+bench = []
+
+[[bin]]
+name = "bench"
+required-features = ["bench"]
+
 [dependencies]
 rusqlite = { version = "0.43", features = ["bundled", "session", "functions"] }
 chrono = { version = "0.4", features = ["serde"] }

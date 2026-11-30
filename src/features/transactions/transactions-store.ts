@@ -41,7 +41,9 @@ interface TransactionsState {
   /** "Moved 14 other Starbucks transactions to Coffee Shop", shown on the row you changed. */
   moveNote: { transactionId: number; categoryId: number; text: string; step: number } | null;
   /** After a payment app's category change: ask whether the others with its name go there too. */
-  platformOffer: { transactionId: number; categoryId: number; merchant: string } | null;
+  /** "Apply to other transactions?" after one change: a payment app (nothing moved, nothing ticked), or rows you set
+   *  yourself that were held back (`yours`: they start ticked). */
+  platformOffer: { transactionId: number; categoryId: number; merchant: string; yours?: boolean } | null;
   closePlatformOffer(): void;
   /** Take back the whole change (the same as Undo in the Edit menu). */
   undoMove(): Promise<void>;
@@ -198,7 +200,11 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
     set((s) => ({
       transactions: s.transactions.map((t) => (t.id === id ? { ...t, categoryId, reviewed: true, categorySource: 'user', categoryReason: null, suggestedCategoryId: null, suggestedReason: null } : t)),
       moveNote: null,
-      platformOffer: change.platform ? { transactionId: id, categoryId, merchant: change.merchant } : null,
+      platformOffer: change.platform
+        ? { transactionId: id, categoryId, merchant: change.merchant }
+        : change.held > 0
+          ? { transactionId: id, categoryId, merchant: change.merchant, yours: true }
+          : null,
     }));
     if (change.moved === 0 || change.step == null) return;
     const step = change.step;

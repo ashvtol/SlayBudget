@@ -49,24 +49,45 @@ interface Source_ {
   checks: PriceCheck[];
   changes: BillPriceChange[];
   lookAlikes: [number, number][];
+  /** Charges you answered "New price? No" for: no question, no arrow. */
+  dismissedPrices: number[];
 }
+
+/** The setting listing charges whose "New price?" you answered No (a JSON array of transaction ids). */
+const PRICE_DISMISSED = 'price_change_dismissed';
+const parseIds = (v: string | null): number[] => {
+  try {
+    const x = JSON.parse(v ?? '[]');
+    return Array.isArray(x) ? x.filter((n): n is number => typeof n === 'number') : [];
+  } catch {
+    return [];
+  }
+};
 
 /** A price change is highlighted on its bill for this long. */
 const HIGHLIGHT_DAYS = 30;
 const dayNumber = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86_400_000;
 /** A charge this far off the one before shows as a price change, even inside the bill's range. */
 const NOTABLE_CHANGE = 0.1;
-/** The bill's recent price change: one you confirmed, or else its latest charge 10% or more off the one before. */
-const recentChange = (src: Source_, id: number | undefined, today: string): PriceChange | undefined => {
+type RecentChange = PriceChange & {
+  /** You confirmed it (a saved price change); else it's the latest charge, which may be a one-off. */
+  confirmed: boolean;
+  /** The charge at the new price, for "New price?". */
+  txId?: number;
+};
+
+/** The bill's recent price change: one you confirmed, or else its latest charge 10% or more off the one before (unless
+ *  you said it isn't a new price). */
+const recentChange = (src: Source_, id: number | undefined, today: string): RecentChange | undefined => {
   if (id == null) return undefined;
   const recent = (c: PriceChange) => dayNumber(today) - dayNumber(c.changedOn) <= HIGHLIGHT_DAYS && c.toCents !== c.fromCents;
   const saved = src.changes.find((x) => x.recurringId === id);
-  if (saved && recent(saved)) return saved;
+  if (saved && recent(saved)) return { ...saved, confirmed: true };
   const [latest, before] = src.transactions
     .filter((t) => t.recurringId === id && t.amountCents < 0 && t.postedOn <= today)
     .sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id);
-  if (!latest || !before) return undefined;
-  const c = { changedOn: latest.postedOn, fromCents: -before.amountCents, toCents: -latest.amountCents };
+  if (!latest || !before || src.dismissedPrices.includes(latest.id)) return undefined;
+  const c = { changedOn: latest.postedOn, fromCents: -before.amountCents, toCents: -latest.amountCents, confirmed: false, txId: latest.id };
   return recent(c) && Math.abs(c.toCents - c.fromCents) >= c.fromCents * NOTABLE_CHANGE ? c : undefined;
 };
 
@@ -89,7 +110,8 @@ function useRecurringSource() {
       ipc().priceChecks(),
       ipc().latestPriceChanges(),
       ipc().lookAlikeRecurrings(),
-    ]).then(([recurring, suggestions, transactions, categories, sources, groups, checks, changes, lookAlikes]) => {
+      ipc().getSetting(PRICE_DISMISSED),
+    ]).then(([recurring, suggestions, transactions, categories, sources, groups, checks, changes, lookAlikes, dismissed]) => {
       if (!live) return;
       setSrc({
         recurring,
@@ -101,6 +123,7 @@ function useRecurringSource() {
         checks,
         changes,
         lookAlikes,
+        dismissedPrices: parseIds(dismissed),
       });
     });
     return () => {
@@ -631,9 +654,64 @@ function longDay(day: string): string {
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
-/** "Price went up: $22.11 → $100.18". */
+/** "Price went up: $22.11 → $100.18 · +$78.07 (+353%)": the change in money and in percent, the sign always shown. */
 function changeText(c: PriceChange, currency: string): string {
-  return `Price went ${c.toCents > c.fromCents ? 'up' : 'down'}: ${formatMoney(c.fromCents, currency)} → ${formatMoney(c.toCents, currency)}`;
+  const diff = c.toCents - c.fromCents;
+  const sign = diff > 0 ? '+' : '−';
+  const pct = c.fromCents > 0 ? Math.round((Math.abs(diff) / c.fromCents) * 100) : null;
+  return `Price went ${diff > 0 ? 'up' : 'down'}: ${formatMoney(c.fromCents, currency)} → ${formatMoney(c.toCents, currency)} · ${sign}${formatMoney(Math.abs(diff), currency)}${pct != null ? ` (${sign}${pct}%)` : ''}`;
+}
+
+/** A bill's price change: how much (a tinted ↑/↓ percent, the new price, what it was and the difference), and either
+ *  when it became the price, or, for a latest charge you haven't confirmed, "New price?" Yes (the bill expects it from
+ *  now on) or No (it stays as it was and this stops asking). */
+function PriceChangeBox({ change: c, currency, dismissed, onChanged }: { change: RecentChange; currency: string; dismissed: number[]; onChanged: () => void }) {
+  const up = c.toCents > c.fromCents;
+  const tone = up ? 'var(--warn)' : 'var(--pos)';
+  const diff = Math.abs(c.toCents - c.fromCents);
+  const pct = c.fromCents > 0 ? Math.round((diff / c.fromCents) * 100) : null;
+  const [busy, setBusy] = useState(false);
+  const answer = async (yes: boolean) => {
+    if (c.txId == null) return;
+    setBusy(true);
+    try {
+      if (yes) await ipc().confirmChargePrice(c.txId);
+      else await ipc().setSetting(PRICE_DISMISSED, JSON.stringify([...dismissed, c.txId]));
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const [, m, d] = c.changedOn.split('-').map(Number);
+  return (
+    <div role="group" aria-label="Price change" className="flex flex-col gap-2 rounded-[10px] border px-4 py-3" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="self-center rounded-full px-2 py-[2px] text-[12px] font-semibold tabular-nums" style={{ color: tone, background: `color-mix(in srgb, ${tone} 15%, transparent)` }}>
+          {up ? '↑' : '↓'} {pct ?? '—'}%
+        </span>
+        <span className="text-[16px] font-semibold tabular-nums">{formatMoney(c.toCents, currency)}</span>
+        <span className="text-[13px] tabular-nums" style={{ color: 'var(--muted)' }}>
+          was {formatMoney(c.fromCents, currency)} · {up ? '+' : '−'}
+          {formatMoney(diff, currency)}
+        </span>
+      </div>
+      {c.confirmed ? (
+        <span className="text-[12px]" style={{ color: 'var(--muted)' }}>
+          New price since {MONTHS[m - 1]} {d}
+        </span>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[12.5px]" style={{ color: 'var(--muted)' }}>
+            Last charge was {up ? 'higher' : 'lower'}. New price?
+          </span>
+          <span className="flex gap-2">
+            <Button disabled={busy} onClick={() => void answer(false)}>No</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void answer(true)}>Yes</Button>
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** "May 22nd" this year, "May 22, 2025" otherwise. */
@@ -744,7 +822,7 @@ function BillList({
                     <span
                       role="img"
                       aria-label={label}
-                      title={label}
+                      title={changeText(c, currency)}
                       className="absolute -right-[18px] top-1/2 -translate-y-1/2 text-[13px] font-bold"
                       style={{ color: c.toCents > c.fromCents ? 'var(--pos)' : 'var(--neg)' }}
                     >
@@ -810,11 +888,7 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
         </div>
       </header>
 
-      {recent && (
-        <p className="m-0 text-[13px] font-semibold" style={{ color: recent.toCents > recent.fromCents ? 'var(--warn)' : 'var(--pos)' }}>
-          {changeText(recent, currency)}
-        </p>
-      )}
+      {recent && <PriceChangeBox change={recent} currency={currency} dismissed={src.dismissedPrices} onChanged={onChanged} />}
       {checks.map((c) => (
         <PriceCheckBox
           key={c.id}
@@ -925,7 +999,6 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
                     selectable={false}
                     onToggleSelect={() => {}}
                     onOpen={() => {}}
-                    onPickCategory={() => {}}
                   />
                 </div>
               </div>

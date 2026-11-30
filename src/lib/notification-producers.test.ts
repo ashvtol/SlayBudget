@@ -106,7 +106,7 @@ describe('memory IPC price-change notifications', () => {
     const ipc = setup(['2026-11-05', 2211]);
     await ipc.listRecurring(null);
     await ipc.notificationsRefresh('2026-11-20', true);
-    await ipc.importCsvText(1, 'Statements/Visa/nov.csv', 'Date,Description,Amount\n2026-11-21,ANTHROPIC CLAUDE,-100.18\n', { kind: 'existing', sourceId: 1, remember: false });
+    await ipc.importCsvText(1, 'Statements/Visa/nov.csv', 'Date,Description,Amount\n2026-11-21,ANTHROPIC CLAUDE,-100.18\n', { kind: 'existing', sourceId: 1, remember: false }, { review: 'never' });
     const [check] = await ipc.priceChecks();
     expect(await bodies(ipc, '2026-11-22')).toEqual([
       ['Anthropic Claude may have a new price', '$100.18 (was $22.11)', { kind: 'transaction', id: check.txId }],

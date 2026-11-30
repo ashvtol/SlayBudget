@@ -272,3 +272,35 @@ fn a_payment_app_change_says_so_and_lists_the_same_name_to_ask_about() {
             .platform
     );
 }
+
+#[test]
+fn rows_you_set_yourself_are_held_back_and_counted_so_you_can_be_asked() {
+    let db = setup();
+    let ids = db.starbucks();
+    let dining = db.cat("Food & Dining");
+    let change = recategorize::change_category(&db.conn, ids[14], dining).unwrap();
+    // ids[0] is yours (held back, counted); ids[1] is locked (never asked about).
+    assert_eq!((change.moved, change.held), (12, 1));
+}
+
+#[test]
+fn when_every_other_row_is_yours_nothing_moves_and_all_are_held() {
+    // Peacock: all its rows were moved to Subscriptions together earlier, which made them yours.
+    let db = setup();
+    let ids: Vec<i64> = (1..=5).map(|d| db.add(d, "PEACOCK")).collect();
+    for id in &ids {
+        db.yours_in(*id, "Subscriptions");
+    }
+    let change = recategorize::change_category(&db.conn, ids[4], db.cat("Entertainment")).unwrap();
+    assert_eq!((change.moved, change.held), (0, 4));
+}
+
+#[test]
+fn rows_you_already_put_in_the_new_category_are_not_held() {
+    let db = setup();
+    let ids: Vec<i64> = (1..=3).map(|d| db.add(d, "PEACOCK")).collect();
+    db.yours_in(ids[0], "Entertainment");
+    db.yours_in(ids[1], "Subscriptions");
+    let change = recategorize::change_category(&db.conn, ids[2], db.cat("Entertainment")).unwrap();
+    assert_eq!(change.held, 1);
+}

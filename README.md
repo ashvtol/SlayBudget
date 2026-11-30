@@ -48,7 +48,7 @@ on your own computer, this is it.
 
 | Feature | What it does |
 |---|---|
-| 📥 **Statement import** | CSV, PDF, QFX/OFX, QuickBooks Web Connect (QBO) and Quicken (QIF). Built-in layouts for American Express, Citi credit cards and Citi checking, plus a generic CSV importer that reads most banks' layouts: signed amounts, separate Debit and Credit (or Withdrawal and Deposit) columns, an amount with a Debit/Credit column, cards that list purchases as positive, files with no header row or summary lines on top, dates with a time, and day-first dates. Tested against the export layouts of 20+ banks and apps. Exact repeats are skipped. Drop files in, or let SlayBudget pick up statements from a watched folder or, if you like, your Downloads folder. |
+| 📥 **Statement import** | CSV, PDF, QFX/OFX, QuickBooks Web Connect (QBO) and Quicken (QIF). Built-in layouts for American Express, Citi credit cards and Citi checking, plus a generic CSV importer that reads most banks' layouts: signed amounts, separate Debit and Credit (or Withdrawal and Deposit) columns, an amount with a Debit/Credit column, cards that list purchases as positive, files with no header row or summary lines on top, dates with a time, and day-first dates. Tested against the export layouts of 20+ banks and apps. Exact repeats are skipped. The first statement for a new account is **reviewed before anything is saved**: every row with the category it would get, rows already imported folded away, possible duplicates with the reason, and the statement's closing balance; untick rows, set categories, then Import (or Cancel and nothing is saved). Turn on **Review every import** to review every statement. Drop files in, or let SlayBudget pick up statements from a watched folder or, if you like, your Downloads folder. |
 | 🧭 **Statements land in the right account** | SlayBudget works out which account a statement belongs to from the file itself (the account's last 4 digits, the bank, its columns, or the account folder it's in). When it isn't sure, it asks once ("Which account is this?") with its best guess first, and remembers your answer. Drop in 50 statements and it asks once per card, not once per file ("Which account is Chase ending 7781?" for all 12 Chase statements), with **Import all** and **Skip all** for the lot. Two cards from the same bank never get mixed up. Each account can have a default tag (say "Business"), and an import that went to the wrong account can be moved. |
 | 🏷️ **Smart categorization** | Learns from every category you choose, on your Mac (nothing is sent anywhere). Change one transaction and the merchant's other ones move too, with **Undo** and **Only this one**. A built-in list of about 900 common merchants helps from day one; cryptic descriptions ("TST* JOES", "SQ *BLUE BTL") are matched by their letters and words. When it's sure it sets the category and says why ("Like 6 others you put in Coffee"); otherwise it suggests one for you to accept, reject or swap for another, alone or all at once. Select several transactions to give them one category together. Money moved between your own accounts (checking to savings, paying the card) is paired and counted as a transfer, not spending. Gas stations and payment apps (Wise, Zelle, PayPal) are only ever suggested; changing one offers the others with the same name, or with names containing what you type ("rent llc"), with nothing ticked. Change several at once and the others with those names are offered together. Every offer lists the matching transactions behind an ⓘ, with Select all and Select none. Your rules and bank categories still apply, and Clean up "Other" works in bulk. |
 | 🎯 **Budgets** | Monthly budgets per category or group, per-month overrides, rollovers, and one-click rebalancing. |
@@ -366,7 +366,9 @@ Yes. A saved bill claims charges near its usual amount. When a charge from the s
 below that (an upgrade, a downgrade, a new plan), SlayBudget asks once: "Is this Netflix at a new price?" Say **Yes,
 new price** and the bill follows the new amount and due day, keeping a price history; **No, a one-off** leaves the
 bill alone; **A separate subscription** makes it its own bill. The question shows on the charge, on the bill in
-Recurrings and in the bell. If you end up with two bills for the same subscription, including one whose name changed
+Recurrings and in the bell. A smaller change that still fits the bill (say 20% lower) shows on the bill as "↓ 20%",
+the new price, and what it was: "Last charge was lower. New price?" **Yes** makes the bill expect it from then on;
+**No** keeps it as it was. If you end up with two bills for the same subscription, including one whose name changed
 on your statement, Recurrings offers to merge them (⌘Z undoes it); the merged bill keeps every name.
 </details>
 
@@ -482,6 +484,27 @@ others are suggested for you to confirm. The transaction links to its other side
 Yes. ⌘Z undoes your last change and ⇧⌘Z redoes it, up to 15 steps back: categories (including the history that moved with them),
 reviews, notes, tags, splits, deletes, budgets, recurring bills, rules and imports. While you're typing in a field, ⌘Z
 undoes your typing instead. Settings aren't part of undo, and the steps are cleared when you quit.
+</details>
+
+<details>
+<summary><b>Can I see a statement before it's saved?</b></summary>
+
+Yes. A statement for a **new account** (or one you just picked in "Which account is this?") opens a review before
+anything is saved:
+
+- **New** rows, ticked, each with the category it would get. Untick any to leave it out (a pending charge, last year's
+  rows), or set a category; the merchant's other rows follow, as when you change one in Transactions.
+- **Possible duplicates**, ticked, with why ("the same charge, worded differently") and the row each looks like. Left
+  ticked, they're imported and tagged to check; untick to leave them out.
+- **Already imported**, counted and folded away.
+- The statement's **closing balance** when the file has one ("Balance $5,074.25 on Nov 10", or "You owe" for a card),
+  saved with the import for net worth later.
+
+**Import N** saves the ticked rows; **Cancel** saves nothing. Several new statements come one at a time, with **Import
+all without review** for the rest. Statements for accounts you've imported before go straight in, unless you turn on
+**Review every import** (Settings → Import sources). Statements found in your folders always go straight in.
+
+![SlayBudget Import page reviewing a new Ally Checking statement: eight new rows with their categories, one unticked, the closing balance, and Import 7](docs/screenshots/import-review.png)
 </details>
 
 <details>

@@ -96,7 +96,10 @@ describe('price changes on the Recurrings page', () => {
     const pill = within(row).getByText('Groceries');
     expect(pill.compareDocumentPosition(arrow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const d = screen.getByRole('region', { name: 'Details' });
-    expect(await within(d).findByText('Price went up: $22.11 → $100.18')).toBeInTheDocument();
+    const change = await within(d).findByRole('group', { name: 'Price change' });
+    expect(change).toHaveTextContent('↑ 353%');
+    expect(change).toHaveTextContent('$100.18');
+    expect(change).toHaveTextContent('was $22.11 · +$78.07');
     const history = await within(d).findByRole('list', { name: 'Price history' });
     expect(within(history).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Nov 21, 2026$22.11 → $100.18']);
   });
@@ -108,8 +111,14 @@ describe('price changes on the Recurrings page', () => {
     setIpc(createMemoryIpc({ sources, transactions: [...steady, claude('2026-11-20', 1000)] }));
     await renderRecurrings();
     await user.click(within(await screen.findByRole('region', { name: 'Possible new price' })).getByRole('button', { name: 'Yes, new price' }));
-    expect(await within(screen.getByRole('region', { name: 'Details' })).findByText('Price went down: $22.11 → $10.00')).toBeInTheDocument();
+    const change = await within(screen.getByRole('region', { name: 'Details' })).findByRole('group', { name: 'Price change' });
+    expect(change).toHaveTextContent('↓ 55%');
+    expect(change).toHaveTextContent('$10.00');
+    expect(change).toHaveTextContent('was $22.11 · −$12.11');
+    expect(change).toHaveTextContent('New price since Nov 20');
+    expect(within(change).queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Price went down' })).toHaveTextContent('↓');
+    expect(screen.getByRole('img', { name: 'Price went down' })).toHaveAttribute('title', 'Price went down: $22.11 → $10.00 · −$12.11 (−55%)');
   });
 
   it('suggests merging look-alike bills; Merge keeps one, Not the same stops asking', async () => {
@@ -204,8 +213,39 @@ describe('price changes on the Recurrings page', () => {
     expect(within(row).getByRole('img', { name: 'Price went down' }).style.color).toBe('var(--neg)');
     expect(row).toHaveTextContent('$17.00');
     expect(row).not.toHaveTextContent('$22.11');
-    expect(within(screen.getByRole('region', { name: 'Details' })).getByText('Price went down: $22.11 → $17.00')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Possible new price' })).not.toBeInTheDocument();
+  });
+
+  it('an unconfirmed change asks "New price?": Yes makes the bill expect it, No stops asking', async () => {
+    const user = userEvent.setup();
+    nextId = 1;
+    const steady = [6, 7, 8, 9, 10].map((m) => claude(`2026-${String(m).padStart(2, '0')}-05`, 2211));
+    setIpc(createMemoryIpc({ sources, transactions: [...steady, claude('2026-11-05', 1700)] }));
+    await renderRecurrings();
+    const d = screen.getByRole('region', { name: 'Details' });
+    let change = await within(d).findByRole('group', { name: 'Price change' });
+    expect(change).toHaveTextContent('↓ 23%');
+    expect(change).toHaveTextContent('was $22.11 · −$5.11');
+    expect(change).toHaveTextContent('Last charge was lower. New price?');
+    // Not confirmed: the bill still expects its usual price.
+    expect(within(d).getByText('Next payment').parentElement).toHaveTextContent('$22.11');
+    await user.click(within(change).getByRole('button', { name: 'Yes' }));
+    change = await within(d).findByRole('group', { name: 'Price change' });
+    await waitFor(() => expect(change).toHaveTextContent('New price since Nov 5'));
+    expect(within(d).getByText('Next payment').parentElement).toHaveTextContent('$17.00');
+  });
+
+  it('No keeps the usual price and the question goes away for that charge', async () => {
+    const user = userEvent.setup();
+    nextId = 1;
+    const steady = [6, 7, 8, 9, 10].map((m) => claude(`2026-${String(m).padStart(2, '0')}-05`, 2211));
+    setIpc(createMemoryIpc({ sources, transactions: [...steady, claude('2026-11-05', 1700)] }));
+    await renderRecurrings();
+    const d = screen.getByRole('region', { name: 'Details' });
+    await user.click(within(await within(d).findByRole('group', { name: 'Price change' })).getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(within(d).queryByRole('group', { name: 'Price change' })).not.toBeInTheDocument());
+    expect(within(d).getByText('Next payment').parentElement).toHaveTextContent('$22.11');
+    expect(screen.queryByRole('img', { name: /Price went/ })).not.toBeInTheDocument();
   });
 
   it('shows no arrow for a small wobble', async () => {

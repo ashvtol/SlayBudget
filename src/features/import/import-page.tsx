@@ -5,20 +5,24 @@ import { createDefaultImportDeps } from './default-deps';
 import { RecentImports } from './recent-imports';
 import { DUPLICATE_TAG_COLOR } from '@/lib/duplicates-memory';
 import { openTarget } from '@/features/notifications/route';
-import type { AccountChoice, ImportReport, Source, Tag } from '@/lib/types';
+import type { AccountChoice, Category, ImportReport, Source, Tag } from '@/lib/types';
+import { ImportReview, type ReviewChoices } from './review';
 import { WhichAccount } from './which-account';
 import { FolderGuide } from './folder-guide';
 import { useBackgroundImports } from './background-imports';
 import { answerGroup, importOne, runImports, summarize, type FileResult, type ImportDeps } from './run-imports';
+import type { ImportOptions } from '@/lib/types';
 import { groupChoice, groupWaiting, type WaitingGroup } from './group-waiting';
 import { Button } from '@/components/button';
 
 /** "Amex Gold · 17 added · 298 already imported · 3 to check" */
 function fileLine(r: FileResult): string {
   if (r.error) return r.error;
+  if (r.cancelled) return 'cancelled';
   if (r.skipped) return 'skipped';
   const report = r.report as ImportReport;
   if (report.needsAccount) return 'needs an account';
+  if (report.needsReview) return 'waiting for review';
   if (report.alreadyImported) return `${report.inserted} added (already imported)`;
   return reportLine(report);
 }
@@ -146,6 +150,43 @@ export function ImportPage({ deps = createDefaultImportDeps(), onImported }: { d
     onImported?.();
     return current.map((r, i) => changes.get(i) ?? r);
   }
+  // Files waiting for review, shown one at a time in the order they came.
+  const isReviewing = (r: FileResult) => !!r.report?.needsReview && !r.skipped && !r.error;
+  const reviewing = results.flatMap((r, i) => (isReviewing(r) ? [i] : []));
+  const [categories, setCategories] = useState<Category[]>([]);
+  useEffect(() => {
+    if (!reviewing.length) return;
+    void Promise.resolve()
+      .then(() => deps.ipc.listCategories())
+      .then(setCategories)
+      .catch(() => setCategories([]));
+  }, [reviewing.length, deps]);
+  /** Import a reviewed file (or, with no choices, straight in). A new account it made is where the other files waiting
+   *  with the same answer go, so one answer never makes two accounts. */
+  async function importReviewed(indexes: number[], choicesFor: (r: FileResult) => ImportOptions) {
+    if (targetProfileId == null) return;
+    let current = results;
+    for (const i of indexes) {
+      const r = current[i];
+      if (!r?.file || !isReviewing(r)) continue;
+      const done = await importOne(r.file, targetProfileId, deps, r.account, undefined, choicesFor(r));
+      const made = r.account?.kind === 'new' && done.report?.sourceId ? done.report.sourceId : null;
+      current = current.map((x, j) => {
+        if (j === i) return done;
+        if (made != null && x.account === r.account) return { ...x, account: { kind: 'existing', sourceId: made, remember: r.account!.remember } };
+        return x;
+      });
+    }
+    const final = current;
+    setStatus((s) => (s.phase === 'done' ? { phase: 'done', results: final } : s));
+    setImportsVersion((v) => v + 1);
+    onImported?.();
+  }
+  const importOneReviewed = (i: number, c: ReviewChoices) =>
+    importReviewed([i], (r) => ({ reviewedHash: r.report!.needsReview!.fileHash, leaveOut: c.leaveOut, categories: c.categories }));
+  const importRestWithoutReview = () => importReviewed(reviewing, () => ({ review: 'never' }));
+  const cancelReview = (i: number) => update(new Map([[i, { ...results[i], skipped: true, cancelled: true }]]));
+
   const skip = (ids: string[]) => update(new Map(ids.map((id) => [Number(id), { ...results[Number(id)], skipped: true }])));
 
   const [importingAll, setImportingAll] = useState(false);
@@ -281,6 +322,21 @@ export function ImportPage({ deps = createDefaultImportDeps(), onImported }: { d
           )}
         </section>
       )}
+      {reviewing.length > 0 && (() => {
+        const i = reviewing[0];
+        const r = results[i];
+        return (
+          <ImportReview
+            key={`${i}:${r.report!.needsReview!.fileHash}`}
+            fileName={r.name}
+            preview={r.report!.needsReview!}
+            categories={categories}
+            onImport={(c) => void importOneReviewed(i, c)}
+            onCancel={() => cancelReview(i)}
+            extra={reviewing.length > 1 && <Button onClick={() => void importRestWithoutReview()}>Import all without review</Button>}
+          />
+        );
+      })()}
       {status.phase === 'done' && summary && (
         <section aria-label="Import results" className="flex flex-col gap-3 rounded-2xl border p-5" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
           <h2 className="m-0 text-base font-semibold">
@@ -288,6 +344,7 @@ export function ImportPage({ deps = createDefaultImportDeps(), onImported }: { d
             {summary.duplicates > 0 && `, skipped ${summary.duplicates} already seen`}
             {summary.failed > 0 && `, ${summary.failed} failed`}
             {summary.waiting > 0 && `, ${summary.waiting} ${summary.waiting === 1 ? 'needs an account' : 'need an account'}`}
+            {summary.reviewing > 0 && `, ${summary.reviewing} waiting for review`}
           </h2>
           {resultGroups.map((g) =>
             card(

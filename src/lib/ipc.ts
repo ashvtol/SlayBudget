@@ -25,6 +25,8 @@ import type {
   LegacyReport,
   Recurring,
   Source,
+  ImportOptions,
+  ImportPreview,
   ImportReport,
   PdfTextDto,
   SplitPart,
@@ -61,6 +63,7 @@ import { produceCandidates } from './notification-producers';
 
 const BASELINED_KEY = 'notifications.baselined_at';
 import { MIN_CONTAINS, isPaymentPlatform, normalizeDescription } from './recategorize';
+import { REVIEW_ALL_SETTING } from './types';
 import {
   budgetStatus,
   cashFlow,
@@ -225,6 +228,8 @@ export interface Ipc {
   priceCheckFor(transactionId: number): Promise<PriceCheck | null>;
   /** Answer once; "separate" returns the prefilled form for the charge's own bill. */
   answerPriceCheck(id: number, answer: PriceAnswer): Promise<NewRecurring | null>;
+  /** "New price? Yes" for a charge already on its bill: the bill costs this from that day. */
+  confirmChargePrice(txId: number): Promise<void>;
   /** A bill's price changes, newest first. */
   priceHistory(recurringId: number): Promise<PriceChange[]>;
   /** Each bill's latest price change. */
@@ -276,9 +281,10 @@ export interface Ipc {
   scanWatchedFolder(): Promise<WatchScan>;
 
   /** Import a statement; without `account`, an unrecognized one comes back with `needsAccount` (nothing imported). */
-  importCsvText(profileId: number, path: string, text: string, account?: AccountChoice): Promise<ImportReport>;
-  importOfxText(profileId: number, path: string, text: string, account?: AccountChoice): Promise<ImportReport>;
-  importPdfDoc(profileId: number, path: string, doc: PdfTextDto, fileHash: string, account?: AccountChoice): Promise<ImportReport>;
+  /** Import a statement, or pause it for review (`needsReview`) per `options` (default: review new accounts). */
+  importCsvText(profileId: number, path: string, text: string, account?: AccountChoice, options?: ImportOptions): Promise<ImportReport>;
+  importOfxText(profileId: number, path: string, text: string, account?: AccountChoice, options?: ImportOptions): Promise<ImportReport>;
+  importPdfDoc(profileId: number, path: string, doc: PdfTextDto, fileHash: string, account?: AccountChoice, options?: ImportOptions): Promise<ImportReport>;
 }
 
 let current: Ipc | null = null;
@@ -379,6 +385,28 @@ const serializable = (v: unknown): unknown =>
   : Array.isArray(v) ? v.map(serializable)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, serializable(x)]))
   : v;
+
+/** A CSV's closing balance from its Balance column (mirrors import/balance.rs): the latest date's last transaction,
+ *  last in an oldest-first file, first in a newest-first one. */
+function csvBalance(lines: string[][]): { cents: number; on: string } | null {
+  const head = lines[0].map((h) => h.toLowerCase());
+  const dateCol = head.findIndex((h) => /date/.test(h));
+  const balCol = head.findIndex((h) => ['balance', 'running balance', 'runningbalance', 'current balance', 'ending balance'].includes(h));
+  if (dateCol < 0 || balCol < 0) return null;
+  const rows = lines.slice(1).flatMap((c) => (c[dateCol] && c[balCol] && !Number.isNaN(Number(c[balCol])) ? [{ on: c[dateCol], cents: Math.round(Number(c[balCol]) * 100) }] : []));
+  if (!rows.length) return null;
+  const newestFirst = rows[0].on > rows[rows.length - 1].on;
+  const latest = rows.reduce((m, r) => (r.on > m ? r.on : m), rows[0].on);
+  const onLatest = rows.filter((r) => r.on === latest);
+  return newestFirst ? onLatest[0] : onLatest[onLatest.length - 1];
+}
+
+/** A file's fingerprint for review (the desktop app uses SHA-256). */
+function textHash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return `mem-${(h >>> 0).toString(16)}-${text.length}`;
+}
 
 export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const settings = new Map(Object.entries(seed.settings ?? {}));
@@ -903,11 +931,16 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       if (!t) throw new Error('not_found');
       setOnly(t, categoryId);
       const platform = isPaymentPlatform(t.merchant) || isPaymentPlatform(t.description);
-      const change: CategoryChange = { moved: 0, merchant: t.merchant, suggested: 0, platform, step: null };
+      const change: CategoryChange = { moved: 0, merchant: t.merchant, suggested: 0, platform, held: 0, step: null };
       if (!t.merchant || platform) return change;
       learned.set(t.merchant, categoryId);
       for (const o of transactions) {
-        if (o.id === id || o.merchant !== t.merchant || o.categoryLocked || o.categorySource === 'user' || o.categoryId === categoryId) continue;
+        if (o.id === id || o.merchant !== t.merchant || o.categoryLocked || o.categoryId === categoryId) continue;
+        // Yours: held back, and counted so you're asked about them.
+        if (o.categorySource === 'user') {
+          change.held++;
+          continue;
+        }
         o.categoryId = categoryId;
         o.txType = typeOfCategory(categoryId);
         o.categorySource = 'learned';
@@ -1459,6 +1492,18 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       }
       return null;
     },
+    async confirmChargePrice(txId) {
+      const t = transactions.find((x) => x.id === txId);
+      const bill = t?.recurringId != null ? saved.find((b) => b.id === t.recurringId) : undefined;
+      if (!t || !bill) throw new Error("this charge isn't on a bill");
+      const before = transactions
+        .filter((x) => x.recurringId === bill.id && x.amountCents < 0 && (x.postedOn < t.postedOn || (x.postedOn === t.postedOn && x.id < t.id)))
+        .sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id - a.id)[0];
+      if (!before) throw new Error("there's no earlier charge to compare with");
+      [bill.minCents, bill.maxCents] = bandAround(-t.amountCents);
+      bill.dayOfMonth = dayFor(bill.frequency, t.postedOn) ?? bill.dayOfMonth;
+      prices.push({ id: nextPriceId++, recurringId: bill.id, changedOn: t.postedOn, fromCents: -before.amountCents, toCents: -t.amountCents });
+    },
     async priceHistory(recurringId) {
       return historyOf(recurringId);
     },
@@ -1695,7 +1740,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     },
     // A simple CSV import for tests and the preview (date, description and amount columns), mirroring how the app
     // recognizes the account or asks which one it is. The app's importer reads many more layouts.
-    async importCsvText(profileId, path, text, account) {
+    async importCsvText(profileId, path, text, account, options) {
       const lines = text.trim().split(/\r?\n/).map((l) => l.split(',').map((c) => c.trim()));
       const head = lines[0].map((h) => h.toLowerCase());
       const col = (re: RegExp) => head.findIndex((h) => re.test(h));
@@ -1709,11 +1754,15 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const layout = `csv:${[...head].sort().join('|')}`;
       const clueValue = last4 ? `${bank ?? ''}|${last4}` : null;
       let sourceId: number | null = null;
-      if (account?.kind === 'existing') sourceId = account.sourceId;
-      else if (account?.kind === 'new') {
+      // A new account is made on Import, not while the file waits for review.
+      const makeNew = () => {
+        if (account?.kind !== 'new') return;
         sourceId = Math.max(0, ...sources.map((x) => x.id)) + 1;
         sources.push({ id: sourceId, profileId, name: account.account.name.trim(), kind: 'csv', institution: account.account.institution, currency: 'USD', accountType: account.account.accountType, color: account.account.color, defaultTagId: account.account.defaultTagId });
-      } else {
+      };
+      if (account?.kind === 'existing') sourceId = account.sourceId;
+      else if (account?.kind === 'new') sourceId = null;
+      else {
         const owners = (kind: string, value: string | null) => [...new Set(accountClues.filter((c) => c.kind === kind && value != null && c.value.endsWith(value)).map((c) => c.sourceId))];
         const byEnding = last4 ? owners('last4', `|${last4}`) : [];
         const byLayout = owners('layout', layout);
@@ -1732,6 +1781,49 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
           };
         }
       }
+      // Review (mirrors import/review.rs): a new account, one just picked, or every import with Review every import on.
+      const hash = textHash(text);
+      const mode = options?.review ?? 'auto';
+      const known = sourceId == null ? undefined : sources.find((x) => x.id === sourceId);
+      const key = (r: { postedOn: string; description: string; amountCents: number }) => `${r.postedOn}|${r.description}|${r.amountCents}`;
+      const saved = (sid: number | undefined) => {
+        const n = new Map<string, number>();
+        for (const t of transactions) if (sid != null && t.sourceId === sid) n.set(key(t), (n.get(key(t)) ?? 0) + 1);
+        return n;
+      };
+      // Each row's place, and whether an identical row is already saved (the 2nd identical row in a file is new
+      // unless two are saved).
+      const placed = (sid: number | undefined) => {
+        const have = saved(sid);
+        const seen = new Map<string, number>();
+        return rows.map((r, place) => {
+          const occurrence = seen.get(key(r)) ?? 0;
+          seen.set(key(r), occurrence + 1);
+          return { ...r, place, already: (have.get(key(r)) ?? 0) > occurrence };
+        });
+      };
+      if (mode !== 'never' && options?.reviewedHash !== hash) {
+        const always = mode === 'always' || settings.get(REVIEW_ALL_SETTING) === '1';
+        const isNew = account?.kind === 'new' || !importsLog.some((i) => i.sourceId === sourceId);
+        if (always || account != null || isNew) {
+          const list = placed(known?.id);
+          const dates = rows.map((r) => r.postedOn).sort();
+          const preview: ImportPreview = {
+            fileHash: hash,
+            sourceId: account?.kind === 'new' ? null : (known?.id ?? null),
+            sourceName: account?.kind === 'new' ? account.account.name.trim() : (known?.name ?? ''),
+            balance: csvBalance(lines),
+            first: dates[0] ?? null,
+            last: dates.at(-1) ?? null,
+            rows: list.map((r) => ({
+              place: r.place, postedOn: r.postedOn, description: r.description, amountCents: r.amountCents,
+              status: r.already ? 'alreadyImported' : 'new', categoryId: null, categorySource: null, suggestedCategoryId: null, duplicateReason: null, duplicateOf: null,
+            })),
+          };
+          return { sourceId: preview.sourceId ?? 0, sourceName: preview.sourceName, inserted: 0, duplicates: 0, skipped: 0, alreadyImported: false, needsReview: preview };
+        }
+      }
+      makeNew();
       const target = sources.find((x) => x.id === sourceId);
       if (!target) throw new Error('not_found');
       if (!account || account.remember) {
@@ -1743,14 +1835,22 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       }
       const added: number[] = [];
       let duplicates = 0;
-      for (const r of rows) {
-        if (transactions.some((t) => t.sourceId === target.id && t.postedOn === r.postedOn && t.description === r.description && t.amountCents === r.amountCents)) {
+      const leaveOut = new Set(options?.leaveOut ?? []);
+      const chosen = new Map((options?.categories ?? []).map((c) => [c.place, c.categoryId]));
+      for (const r of placed(target.id)) {
+        if (leaveOut.has(r.place)) continue;
+        if (r.already) {
           duplicates++;
           continue;
         }
         const id = nextTxId++;
         transactions.push({ id, profileId, sourceId: target.id, postedOn: r.postedOn, description: r.description, merchant: r.description.toLowerCase(), amountCents: r.amountCents, currency: 'USD', categoryId: null, categoryLocked: false, reviewed: false, notes: null, refundOf: null, tagIds: target.defaultTagId != null ? [target.defaultTagId] : [] });
         added.push(id);
+      }
+      // Categories you set: yours, and the merchant's other new rows follow (as changing one in Transactions does).
+      for (const [place, categoryId] of chosen) {
+        const merchant = rows[place]?.description.toLowerCase();
+        for (const t of transactions) if (added.includes(t.id) && t.merchant === merchant) t.categoryId = categoryId;
       }
       importsLog.push({ id: Math.max(0, ...importsLog.map((i) => i.id)) + 1, sourceId: target.id, sourceName: target.name, fileName: name, importedAt: new Date().toISOString(), importedRows: added.length, skippedRows: duplicates, transactionIds: added });
       return { sourceId: target.id, sourceName: target.name, inserted: added.length, duplicates, skipped: 0, alreadyImported: false };

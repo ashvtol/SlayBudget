@@ -89,6 +89,7 @@ pub fn run() {
             commands::price_checks,
             commands::price_check_for,
             commands::answer_price_check,
+            commands::confirm_charge_price,
             commands::price_history,
             commands::latest_price_changes,
             commands::look_alike_recurrings,

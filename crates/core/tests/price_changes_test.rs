@@ -758,3 +758,53 @@ fn a_three_letter_word_alone_does_not_make_names_related() {
     monthly(&db, "Maxwell", "maxwell house club", 900, Some(25));
     assert!(price_changes::look_alikes(&db.conn).unwrap().is_empty());
 }
+
+#[test]
+fn a_charge_inside_the_range_can_be_confirmed_as_the_new_price_and_the_bill_follows_it() {
+    // GEICO: $327.90 for months, then $263.02, inside the range, so nothing asked.
+    let db = Db::setup();
+    let bill = db.anthropic();
+    let lower = db.charge("2026-12-05", CLAUDE, 1700);
+    db.import_done();
+    assert_eq!(
+        transactions::get(&db.conn, lower).unwrap().recurring_id,
+        Some(bill)
+    );
+    let view = |db: &Db| {
+        recurrings::views(&db.conn, None)
+            .unwrap()
+            .into_iter()
+            .find(|r| r.saved.as_ref().map(|s| s.id) == Some(bill))
+            .unwrap()
+    };
+    assert_eq!(view(&db).typical_amount_cents, 2211);
+
+    price_changes::confirm_charge_price(&db.conn, lower).unwrap();
+    assert_eq!(view(&db).typical_amount_cents, 1700);
+    assert_eq!(
+        price_changes::history(&db.conn, bill).unwrap(),
+        vec![PriceChange {
+            changed_on: "2026-12-05".into(),
+            from_cents: 2211,
+            to_cents: 1700
+        }]
+    );
+    // The range moves around the new price.
+    let saved = recurrings::get(&db.conn, bill).unwrap();
+    assert!(saved.min_cents <= 1700 && saved.max_cents >= 1700 && saved.max_cents < 2981);
+}
+
+#[test]
+fn confirming_a_charge_that_is_not_a_bills_or_has_no_charge_before_says_why() {
+    let db = Db::setup();
+    let loose = db.charge("2026-12-05", "COFFEE", 450);
+    assert!(price_changes::confirm_charge_price(&db.conn, loose).is_err());
+    let bill = db.anthropic();
+    let first = transactions::list(&db.conn, &Default::default())
+        .unwrap()
+        .into_iter()
+        .filter(|t| t.recurring_id == Some(bill))
+        .min_by_key(|t| t.posted_on)
+        .unwrap();
+    assert!(price_changes::confirm_charge_price(&db.conn, first.id).is_err());
+}

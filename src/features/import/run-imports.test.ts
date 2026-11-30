@@ -55,7 +55,7 @@ describe('runImports', () => {
     const d = deps(ipc);
     const results = await runImports([file('a.csv'), file('b.qfx'), file('c.pdf'), file('d.txt')], 1, d);
     expect(results.map((r) => r.error ?? r.report!.sourceName)).toEqual(['Amex', 'Citi', 'Citi-Checking', 'Unsupported file type']);
-    expect(ipc.importCsvText).toHaveBeenCalledWith(1, 'a.csv', 'data', undefined);
+    expect(ipc.importCsvText).toHaveBeenCalledWith(1, 'a.csv', 'data', undefined, undefined);
     expect(d.extractPdf).toHaveBeenCalledOnce();
   });
 
@@ -74,7 +74,16 @@ describe('runImports', () => {
       { name: 'b', report: report({ inserted: 5, duplicates: 2 }) },
       { name: 'c', error: 'nope' },
     ];
-    expect(summarize(results)).toEqual({ imported: 8, duplicates: 3, failed: 1, waiting: 0 });
+    expect(summarize(results)).toEqual({ imported: 8, duplicates: 3, failed: 1, waiting: 0, reviewing: 0 });
+  });
+
+  it('counts files waiting for review apart from ones waiting for an account', () => {
+    const preview = { fileHash: 'h', sourceId: null, sourceName: 'Ally', balance: null, first: null, last: null, rows: [] };
+    const results = [
+      { name: 'a', report: report({ inserted: 0, needsReview: preview }) },
+      { name: 'b', report: report({ inserted: 0, needsReview: preview }), skipped: true, cancelled: true },
+    ];
+    expect(summarize(results)).toEqual({ imported: 0, duplicates: 0, failed: 0, waiting: 0, reviewing: 1 });
   });
 });
 

@@ -421,11 +421,13 @@ export function DetailPane({ id, onPickCategory, onOpen }: { id: number | null; 
       </div>
 
       {platformOffer && platformOffer.transactionId === tx.id && (
-        // A payment app (Wise, Zelle): nothing moved by itself; the same choices as any merchant, nothing ticked.
+        // A payment app (Wise, Zelle): nothing moved by itself; the same choices as any merchant, nothing ticked. Or
+        // rows you set yourself, held back from moving: asked about, ticked, since they have this one's exact name.
         <RecategorizeOffer
           key={`${platformOffer.transactionId}-${platformOffer.categoryId}`}
           merchant={platformOffer.merchant}
           categoryId={platformOffer.categoryId}
+          tickYours={!!platformOffer.yours}
           categoriesById={categoriesById}
           onDone={(moved) => {
             closePlatformOffer();

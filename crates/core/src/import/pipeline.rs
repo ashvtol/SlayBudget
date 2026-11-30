@@ -46,6 +46,26 @@ pub struct ImportReport {
     /// Set when the file's account couldn't be recognized: nothing was imported; ask, then import with a choice.
     #[serde(default)]
     pub needs_account: Option<crate::accounts::NeedsAccount>,
+    /// Set when the import paused for review (a new account, or Review every import): nothing was saved.
+    #[serde(default)]
+    pub needs_review: Option<super::review::ImportPreview>,
+}
+
+/// What you chose in review: rows (by their place in the file) to leave out, and categories you set.
+#[derive(Debug, Clone, Default)]
+pub struct RowChoices {
+    pub leave_out: std::collections::HashSet<u32>,
+    pub categories: std::collections::HashMap<u32, i64>,
+}
+
+/// What happened to one row of the file, by its place: saved (new), already there, or left out.
+#[derive(Debug, Clone)]
+pub struct RowOutcome {
+    pub place: u32,
+    pub row: ParsedRow,
+    /// The saved row: the new one, or the one already there.
+    pub tx_id: Option<i64>,
+    pub already: bool,
 }
 
 pub fn content_hash(content: &[u8]) -> String {
@@ -210,6 +230,33 @@ pub fn import_rows(
     kind: StatementKind,
     rows: Vec<ParsedRow>,
 ) -> Result<ImportReport> {
+    Ok(import_rows_with(
+        conn,
+        profile_id,
+        source_id,
+        file_name,
+        file_hash,
+        kind,
+        rows,
+        &RowChoices::default(),
+    )?
+    .0)
+}
+
+/// `import_rows`, leaving out the rows you unticked and giving rows the categories you set (as if you changed them in
+/// Transactions), with what happened to each row.
+#[allow(clippy::too_many_arguments)]
+pub fn import_rows_with(
+    conn: &Connection,
+    profile_id: ProfileId,
+    source_id: SourceId,
+    file_name: &str,
+    file_hash: &str,
+    kind: StatementKind,
+    rows: Vec<ParsedRow>,
+    choices: &RowChoices,
+) -> Result<(ImportReport, Vec<RowOutcome>)> {
+    let mut outcomes = Vec::new();
     let source_name: String =
         conn.query_row("SELECT name FROM sources WHERE id = ?1", [source_id], |r| {
             r.get(0)
@@ -222,17 +269,21 @@ pub fn import_rows(
         )
         .optional()?;
     if let Some(import_id) = existing {
-        return Ok(ImportReport {
-            import_id: Some(import_id),
-            source_id,
-            source_name,
-            inserted: 0,
-            duplicates: rows.len(),
-            skipped: 0,
-            already_imported: true,
-            flags: Vec::new(),
-            needs_account: None,
-        });
+        return Ok((
+            ImportReport {
+                import_id: Some(import_id),
+                source_id,
+                source_name,
+                inserted: 0,
+                duplicates: rows.len(),
+                skipped: 0,
+                already_imported: true,
+                flags: Vec::new(),
+                needs_account: None,
+                needs_review: None,
+            },
+            outcomes,
+        ));
     }
     conn.execute(
         "INSERT INTO imports (source_id, file_name, file_hash) VALUES (?1, ?2, ?3)",
@@ -244,7 +295,17 @@ pub fn import_rows(
     let mut duplicates = 0;
     let mut new_ids = Vec::new();
     let mut accounted_ids = Vec::new();
-    for row in &rows {
+    for (place, row) in rows.iter().enumerate() {
+        let place = place as u32;
+        if choices.leave_out.contains(&place) {
+            outcomes.push(RowOutcome {
+                place,
+                row: row.clone(),
+                tx_id: None,
+                already: false,
+            });
+            continue;
+        }
         let choice = categorize(conn, profile_id, source_id, kind, row)?;
         let category_id = choice.category_id;
         let tx = NewTransaction {
@@ -268,16 +329,36 @@ pub fn import_rows(
                         suggested_reason = ?4 WHERE id = ?5",
                     params![choice.source.as_str(), choice.reason, suggested, why, id],
                 )?;
+                outcomes.push(RowOutcome {
+                    place,
+                    row: row.clone(),
+                    tx_id: Some(id),
+                    already: false,
+                });
                 id
             }
             InsertOutcome::Duplicate(id) => {
                 duplicates += 1;
                 accounted_ids.push(id);
+                outcomes.push(RowOutcome {
+                    place,
+                    row: row.clone(),
+                    tx_id: Some(id),
+                    already: true,
+                });
                 id
             }
         };
         // A richer export of rows already stored fills in their details (only where none yet).
         transactions::set_details_if_empty(conn, id, &row.details)?;
+    }
+    // Categories you set in review: yours, and the merchant's other rows follow, as in Transactions.
+    for o in &outcomes {
+        if let (Some(id), false, Some(category_id)) =
+            (o.tx_id, o.already, choices.categories.get(&o.place))
+        {
+            crate::categorize::recategorize::change_category(conn, id, *category_id)?;
+        }
     }
     conn.execute(
         "UPDATE imports SET imported_rows = ?1, skipped_rows = ?2 WHERE id = ?3",
@@ -294,17 +375,21 @@ pub fn import_rows(
         crate::upkeep::after_change(conn)?;
         flags = crate::duplicates::detect(conn, import_id, &new_ids, &accounted_ids)?;
     }
-    Ok(ImportReport {
-        import_id: Some(import_id),
-        source_id,
-        source_name,
-        inserted,
-        duplicates,
-        skipped: 0,
-        already_imported: false,
-        flags,
-        needs_account: None,
-    })
+    Ok((
+        ImportReport {
+            import_id: Some(import_id),
+            source_id,
+            source_name,
+            inserted,
+            duplicates,
+            skipped: 0,
+            already_imported: false,
+            flags,
+            needs_account: None,
+            needs_review: None,
+        },
+        outcomes,
+    ))
 }
 
 /// Give rows already stored the statement details from `rows`, where they have none.
@@ -368,6 +453,7 @@ fn already_imported_anywhere(
             already_imported: true,
             flags: Vec::new(),
             needs_account: None,
+            needs_review: None,
         }),
     )
 }
@@ -491,6 +577,19 @@ pub fn import_file(
     file: StatementFile<'_>,
     choice: Option<crate::accounts::Choice>,
 ) -> Result<ImportReport> {
+    Ok(import_file_with(conn, profile_id, path, file, choice, &RowChoices::default())?.0)
+}
+
+/// `import_file` with your review choices, giving what happened to each row and whether the account had no import
+/// before this one (a new account).
+pub fn import_file_with(
+    conn: &Connection,
+    profile_id: ProfileId,
+    path: &str,
+    file: StatementFile<'_>,
+    choice: Option<crate::accounts::Choice>,
+    row_choices: &RowChoices,
+) -> Result<(ImportReport, Vec<RowOutcome>, bool)> {
     use crate::accounts::{self, Choice, NeedsAccount, Preview, Recognized, SampleRow};
     use crate::import::clues;
 
@@ -567,7 +666,7 @@ pub fn import_file(
         if let StatementFile::Csv(_) = file {
             fill_details(conn, profile_id, report.source_id, &rows)?;
         }
-        return Ok(report);
+        return Ok((report, Vec::new(), false));
     }
 
     let (source_id, remember) = match choice {
@@ -598,22 +697,27 @@ pub fn import_file(
                         })
                         .collect(),
                 };
-                return Ok(ImportReport {
-                    import_id: None,
-                    source_id: 0,
-                    source_name: String::new(),
-                    inserted: 0,
-                    duplicates: 0,
-                    skipped: 0,
-                    already_imported: false,
-                    flags: Vec::new(),
-                    needs_account: Some(NeedsAccount {
-                        suggested_name: accounts::suggested_name(&clues),
-                        clues,
-                        guess,
-                        preview,
-                    }),
-                });
+                return Ok((
+                    ImportReport {
+                        import_id: None,
+                        source_id: 0,
+                        source_name: String::new(),
+                        inserted: 0,
+                        duplicates: 0,
+                        skipped: 0,
+                        already_imported: false,
+                        flags: Vec::new(),
+                        needs_account: Some(NeedsAccount {
+                            suggested_name: accounts::suggested_name(&clues),
+                            clues,
+                            guess,
+                            preview,
+                        }),
+                        needs_review: None,
+                    },
+                    Vec::new(),
+                    false,
+                ));
             }
         },
     };
@@ -627,10 +731,36 @@ pub fn import_file(
         StatementFile::Pdf { doc, .. } => doc.filename.clone(),
         _ => path.rsplit(['/', '\\']).next().unwrap_or(path).to_string(),
     };
-    let mut report = import_rows(conn, profile_id, source_id, &file_name, &hash, kind, rows)?;
+    let had_imports: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM imports WHERE source_id = ?1)",
+        [source_id],
+        |r| r.get(0),
+    )?;
+    let (mut report, outcomes) = import_rows_with(
+        conn,
+        profile_id,
+        source_id,
+        &file_name,
+        &hash,
+        kind,
+        rows,
+        row_choices,
+    )?;
     report.skipped = skipped;
     if let Some(import_id) = report.import_id.filter(|_| !report.already_imported) {
         accounts::tag_import(conn, source_id, import_id)?;
+        // The statement's closing balance, when the file says one.
+        let balance = match &file {
+            StatementFile::Csv(text) => super::balance::from_csv(text),
+            StatementFile::Ofx(text) => super::balance::from_ofx(text),
+            StatementFile::Pdf { doc, .. } => super::balance::from_pdf(doc),
+        };
+        if let Some(b) = balance {
+            conn.execute(
+                "UPDATE imports SET balance_cents = ?1, balance_on = ?2 WHERE id = ?3",
+                params![b.cents, b.on.to_string(), import_id],
+            )?;
+        }
     }
-    Ok(report)
+    Ok((report, outcomes, !had_imports))
 }

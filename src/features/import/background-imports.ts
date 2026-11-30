@@ -11,6 +11,8 @@ import { answerGroup, classifyFile, importOne, type FileResult, type ImportDeps 
 
 /** How often to look for new files while the app is open. */
 export const SCAN_EVERY_MS = 2 * 60_000;
+/** Statements found in folders never wait for a review: they go in once their account is known. */
+const STRAIGHT_IN = { review: 'never' } as const;
 
 export interface WaitingFile {
   path: string;
@@ -72,7 +74,7 @@ export const useBackgroundImports = create<BackgroundImports>((set, get) => ({
       set((s) => ({ seen: { ...s.seen, [c.path]: c.modifiedMs } }));
       let result: FileResult;
       try {
-        result = await importOne(await readFile(c.path, c.name), profile, deps(), undefined, c.path);
+        result = await importOne(await readFile(c.path, c.name), profile, deps(), undefined, c.path, STRAIGHT_IN);
       } catch {
         continue;
       }
@@ -116,7 +118,7 @@ export const useBackgroundImports = create<BackgroundImports>((set, get) => ({
     const file = get().waiting.find((w) => w.path === path);
     const profile = profileId();
     if (!file || profile == null) return null;
-    const result = await importOne(await readFile(path, file.name), profile, deps(), choice, path);
+    const result = await importOne(await readFile(path, file.name), profile, deps(), choice, path, STRAIGHT_IN);
     if (!result.error) set((s) => ({ waiting: s.waiting.filter((w) => w.path !== path) }));
     get().onImported?.();
     return result;
@@ -131,12 +133,13 @@ export const useBackgroundImports = create<BackgroundImports>((set, get) => ({
       profile,
       deps(),
       choice,
+      STRAIGHT_IN,
     );
     const done = (r: FileResult | undefined) => !!r && !r.error && !r.report?.needsAccount;
     set((s) => ({ waiting: s.waiting.filter((w) => !done(results.get(w.path))) }));
     if (choice.remember) {
       for (const w of get().waiting) {
-        const r = await importOne(await readFile(w.path, w.name), profile, deps(), undefined, w.path).catch(() => undefined);
+        const r = await importOne(await readFile(w.path, w.name), profile, deps(), undefined, w.path, STRAIGHT_IN).catch(() => undefined);
         if (done(r)) set((s) => ({ waiting: s.waiting.filter((x) => x.path !== w.path) }));
       }
     }

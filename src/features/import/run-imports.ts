@@ -1,4 +1,4 @@
-import type { AccountChoice, ImportReport, PdfTextDto } from '@/lib/types';
+import type { AccountChoice, ImportOptions, ImportReport, PdfTextDto } from '@/lib/types';
 import type { Ipc } from '@/lib/ipc';
 
 export type ImportKind = 'csv' | 'ofx' | 'pdf' | 'unsupported';
@@ -31,22 +31,34 @@ export interface FileResult {
   error?: string;
   /** Kept so a file that needs an account can be imported once you say which. */
   file?: File;
-  /** You skipped a file that needed an account. */
+  /** You skipped a file that needed an account, or cancelled its review. */
   skipped?: boolean;
+  /** You cancelled its review: nothing was saved. */
+  cancelled?: boolean;
+  /** The account it was imported with (a file waiting for review imports again with it). */
+  account?: AccountChoice;
 }
 
-/** Import one file (into `account` when you chose one); failures are returned, never thrown. */
-export async function importOne(file: File, profileId: number, deps: ImportDeps, account?: AccountChoice, path = importPath(file)): Promise<FileResult> {
+/** Import one file (into `account` when you chose one), or pause it for review per `options` (by default a new
+ *  account, or one you just picked, is reviewed); failures are returned, never thrown. */
+export async function importOne(
+  file: File,
+  profileId: number,
+  deps: ImportDeps,
+  account?: AccountChoice,
+  path = importPath(file),
+  options?: ImportOptions,
+): Promise<FileResult> {
   const kind = classifyFile(file.name);
   try {
     let report: ImportReport;
-    if (kind === 'csv') report = await deps.ipc.importCsvText(profileId, path, await deps.readText(file), account);
-    else if (kind === 'ofx') report = await deps.ipc.importOfxText(profileId, path, await deps.readText(file), account);
-    else if (kind === 'pdf') report = await deps.ipc.importPdfDoc(profileId, path, await deps.extractPdf(file), deps.hashFile(file), account);
+    if (kind === 'csv') report = await deps.ipc.importCsvText(profileId, path, await deps.readText(file), account, options);
+    else if (kind === 'ofx') report = await deps.ipc.importOfxText(profileId, path, await deps.readText(file), account, options);
+    else if (kind === 'pdf') report = await deps.ipc.importPdfDoc(profileId, path, await deps.extractPdf(file), deps.hashFile(file), account, options);
     else return { name: file.name, error: 'Unsupported file type' };
-    return { name: file.name, report, file };
+    return { name: file.name, report, file, account };
   } catch (e) {
-    return { name: file.name, error: e instanceof Error ? e.message : String(e), file };
+    return { name: file.name, error: e instanceof Error ? e.message : String(e), file, account };
   }
 }
 
@@ -57,11 +69,12 @@ export async function answerGroup(
   profileId: number,
   deps: ImportDeps,
   choice: AccountChoice,
+  options?: ImportOptions,
 ): Promise<Map<string, FileResult>> {
   const results = new Map<string, FileResult>();
   let current = choice;
   for (const f of files) {
-    const result = await importOne(f.file, profileId, deps, current, f.path ?? importPath(f.file));
+    const result = await importOne(f.file, profileId, deps, current, f.path ?? importPath(f.file), options);
     results.set(f.id, result);
     const sourceId = result.report?.sourceId;
     if (!result.error && !result.report?.needsAccount && sourceId) {
@@ -91,7 +104,8 @@ export async function runImports(
   return results;
 }
 
-export function summarize(results: FileResult[]): { imported: number; duplicates: number; failed: number; waiting: number } {
+export function summarize(results: FileResult[]): { imported: number; duplicates: number; failed: number; waiting: number; reviewing: number } {
+  let reviewing = 0;
   let imported = 0;
   let duplicates = 0;
   let failed = 0;
@@ -99,10 +113,13 @@ export function summarize(results: FileResult[]): { imported: number; duplicates
   for (const r of results) {
     if (r.error) failed++;
     else if (r.report?.needsAccount && !r.skipped) waiting++;
+    else if (r.report?.needsReview) {
+      if (!r.skipped) reviewing++;
+    }
     else if (r.report) {
       imported += r.report.inserted;
       duplicates += r.report.duplicates;
     }
   }
-  return { imported, duplicates, failed, waiting };
+  return { imported, duplicates, failed, waiting, reviewing };
 }

@@ -154,6 +154,10 @@ pub struct Change {
     pub suggested: usize,
     /// A payment app or gas station: nothing moved; ask about the others with `same_merchant`.
     pub platform: bool,
+    /// The merchant's other rows in another category that didn't move because you set them yourself: ask about them
+    /// (they're listed by `preview` for this merchant).
+    #[serde(default)]
+    pub held: usize,
 }
 
 /// You changed one transaction's category: it becomes yours, SlayBudget learns the merchant and the classifier learns
@@ -171,6 +175,7 @@ pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -
         merchant: merchant.clone(),
         suggested: 0,
         platform,
+        held: 0,
     };
     if merchant.is_empty() || platform {
         return Ok(change);
@@ -196,6 +201,13 @@ pub fn change_category(conn: &Connection, id: TransactionId, category_id: i64) -
             format!("Moved with your change to {}", super::model::title(&merchant))
         ],
     )?;
+    // Yours (not locked, not split parts or transfers) in another category: held back, so you're asked about them.
+    change.held = conn.query_row(
+        "SELECT count(*) FROM transactions WHERE merchant = ?3 AND id != ?2 AND parent_id IS NULL
+            AND category_locked = 0 AND category_source = 'user' AND transfer_pair_id IS NULL AND category_id IS NOT ?1",
+        params![category_id, id, merchant],
+        |r| r.get::<_, i64>(0),
+    )? as usize;
     let mut stmt = conn.prepare(&format!(
         "SELECT id, merchant FROM transactions WHERE merchant != ?3 AND {MOVABLE}"
     ))?;

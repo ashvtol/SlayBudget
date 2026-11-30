@@ -398,7 +398,48 @@ export interface ImportReport {
   flags?: DuplicateFlag[];
   /** Set when the account couldn't be recognized: nothing was imported yet. */
   needsAccount?: NeedsAccount | null;
+  /** Set when the import paused for review (a new account, or Review every import): nothing was saved yet. */
+  needsReview?: ImportPreview | null;
 }
+
+/** How an import is reviewed (mirrors `import::review`). */
+export type ReviewMode = 'auto' | 'always' | 'never';
+export interface ImportOptions {
+  /** auto: new accounts and an account just picked; always: every import; never: straight in. */
+  review?: ReviewMode;
+  /** Rows (by their place in the file) left out. */
+  leaveOut?: number[];
+  categories?: { place: number; categoryId: number }[];
+  /** The file you reviewed: the same file imports with these choices, a different one is reviewed again. */
+  reviewedHash?: string | null;
+}
+export type RowStatus = 'new' | 'alreadyImported' | 'possibleDuplicate';
+export interface PreviewRow {
+  place: number;
+  postedOn: string;
+  description: string;
+  amountCents: number;
+  status: RowStatus;
+  categoryId: number | null;
+  categorySource: string | null;
+  suggestedCategoryId: number | null;
+  duplicateReason: string | null;
+  duplicateOf: { postedOn: string; description: string; amountCents: number } | null;
+}
+export interface ImportPreview {
+  fileHash: string;
+  /** The account it goes into; null for a new one (made on Import). */
+  sourceId: number | null;
+  sourceName: string;
+  /** The statement's closing balance: held positive, owed negative. */
+  balance: { cents: number; on: string } | null;
+  first: string | null;
+  last: string | null;
+  rows: PreviewRow[];
+}
+
+/** "Review every import": "1" when on (mirrors `review::REVIEW_ALL_SETTING`). */
+export const REVIEW_ALL_SETTING = 'import_review_all';
 
 export interface PdfItemDto { x: number; text: string }
 export interface PdfLineDto { y: number; items: PdfItemDto[] }
@@ -575,6 +616,8 @@ export interface CategoryChange {
   suggested: number;
   /** A payment app or gas station: nothing moved; ask about the others with sameMerchant. */
   platform: boolean;
+  /** The merchant's other rows in another category that didn't move because you set them yourself: ask about them. */
+  held: number;
   /** The undo step this change made (for the note's Undo and Only this one); null when nothing changed. */
   step: number | null;
 }

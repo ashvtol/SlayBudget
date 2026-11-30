@@ -8,21 +8,46 @@ unless you turn on daily prices, which sends ticker symbols only.
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
+| `perf-bench` | Benchmarks with a history: core operations (release build, generated data at 2k/20k/100k transactions) and screen timings (headless browser), each run appended to `bench/history.jsonl` with a report against earlier releases; grows with every feature and every slowness fix | none |
 | `recurring-outlook` | Recurrings: a next 30 days strip of expected charges, and each bill's yearly cost with monthly and yearly totals | none |
-| `insight-cards` | Dashboard cards (budget over, overlapping subscriptions, unusual spending; later debts) with "Why am I seeing this?" and one action | none (gains net worth cards after `net-worth-core`) |
+| `insight-cards` | Dashboard cards (budget over, overlapping subscriptions, unusual spending; later debts) with "Why am I seeing this?" and one action. Shipped in 0.11.0; **follow-up (its own delta spec): no-shame overspending**: the over-budget card's action says how to cover it ("Dining is $80 over. Take it from Fun ($120 left) or from savings"), and the second time in 3 months it offers to raise the budget to the real spend ("Set the budget to $520?"); no warning tone | none (gains net worth cards after `net-worth-core`) |
 | `import-review` | Review a statement before saving: new, already imported, possible duplicate, category, untick; skippable for known accounts | none |
-| `net-worth-core` | Accounts with balances (closing balance read from statements, or set by hand), assets (home, car, metals, cash), debts (rate, payment, payoff, linked to the bill or transfer that pays them), dated snapshots, history, debt-to-asset ratio, "paid down this month" | `import-review` (statement balances arrive through it) |
+| `set-aside` | Set money aside for bills that aren't monthly: each bill's monthly share (yearly cost after credits / 12), Free to spend sets aside shares instead of this month's charges (with a setting to switch back and a one-line explanation), "about $X should be saved by now", a "Set aside each month" total; plus one-time dated bills ("Once") and installments with an end date ("· 9 left", Ended), with a Profile field on hand-added bills | none |
+| `left-to-plan` | **Left to plan, with pay-cycle months**: Budgets gets an income line (expected take-home, suggested from detected paychecks) minus budgets, bills, set-aside shares and savings = Left to plan, green at $0 and red when the plan spends more than income; savings is a line, so $0 never means "spend it all"; the month can start on payday (suggested from paychecks) for budgets, Cash flow and Free to spend | `set-aside` |
+| `net-worth-core` | Accounts with balances (closing balance read from statements, or set by hand), assets (home, car, metals, cash), debts (rate, payment, payoff, linked to the bill or transfer that pays them), dated snapshots, history, debt-to-asset ratio, "paid down this month"; **savings goals**: a target and a date ("Emergency fund $9,000 by next December": $640/mo, 42%), progress by hand or linked to an account balance, a suggested emergency fund of 6× monthly spending | `import-review` (statement balances arrive through it) |
 | `brokerage-import` | Holdings from brokerage files: Fidelity, Schwab, Vanguard and E*TRADE positions CSV, OFX/QFX investment statements (positions), Robinhood statements; quantity, price, value, cost basis, as-of date; funds without a ticker keep their statement value | `net-worth-core`, `import-review` |
 | `price-updates` | Opt-in (off by default) daily closing prices for held tickers; sends ticker symbols only; values shown with their price date; never blocks or fails the app when offline | `brokerage-import` |
-| `ask-local` | A question box answering a fixed set of questions from the local database ("spend on X in a month", "compare two months", "my subscriptions", "biggest categories", later "my net worth"), with a chart and "Show the N transactions" | none (gains net worth questions after `net-worth-core`) |
+| `ask-local` | A question box answering a fixed set of questions from the local database ("spend on X in a month", "compare two months", "my subscriptions", "biggest categories", later "my net worth"), with a chart and "Show the N transactions"; **"Copy for AI"**: one button copies a month's summary as plain text (categories, bills, budgets, biggest changes) to paste into any chatbot, the app sends nothing; later an opt-in local stdio MCP server reading the database, no network | none (gains net worth questions after `net-worth-core`) |
 
 Build order:
 
-1. `recurring-outlook`, `insight-cards`, `import-review` (independent; each ships on its own)
+0. `perf-bench` next (asked for 2026-11-29), then the list below
+1. `recurring-outlook`, `insight-cards`, `import-review`, then `set-aside`, then `left-to-plan` (each ships on its own;
+   `left-to-plan` needs `set-aside`)
 2. `net-worth-core`
 3. `brokerage-import`
 4. `price-updates`
 5. `ask-local` (independent of 2 to 4; can move earlier)
+
+`set-aside` (added 2026-11-29, approved in another chat): its approved design is
+[docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md](../docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md);
+when its turn comes it's converted to `spec/SPEC-set-aside.md` for review.
+
+Anytime (small jobs, no spec needed):
+
+- **Hide amounts:** one switch and a shortcut that mask every amount as "•••".
+- **FX tolerance in bill matching:** first check on real data that foreign-currency subscriptions still join their bill
+  when the converted amount moves; only if they don't, allow a range (Liquify uses −2% to +12%).
+
+Later or maybe (backlog, not in the build order):
+
+- **Plan grades:** Weak, Fair, Good or Excellent on each Money habits number, with a why and a next step.
+- **Get started and Monthly tasks checklist:** "3 of 5 done", then a monthly list; each row opens the right screen.
+- **Budget from a pasted list:** "Rent 1200, Groceries 450, Car insurance 600 yearly" becomes budgets and bills,
+  reviewed before saving; plain parsing, no AI.
+- **Projected month-end:** a dashed pace line on the Dashboard and Cash flow, marked as an estimate.
+
+Source for these: the Liquify research (`docs/launch/competitors/liquify.md`, "Ideas worth taking"), approved 2026-11-29.
 
 Each module gets its own spec in `spec/SPEC-<module id>.md`, written and approved one at a time, in this order. Every
 spec carries test-first edge cases.

@@ -19,10 +19,12 @@ export interface RecategorizeOfferProps {
   onlyOther?: boolean;
   /** Other names changed together (several transactions at once): "All named" covers them all. */
   others?: string[];
+  /** Rows with this exact name that you set yourself start ticked (they were held back from moving with your change). */
+  tickYours?: boolean;
 }
 
 /** "Apply to other transactions?" after a category change: choose a match, see the rows, apply. */
-export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone, onlyOther = false, others = [] }: RecategorizeOfferProps) {
+export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone, onlyOther = false, others = [], tickYours = false }: RecategorizeOfferProps) {
   const category = categoriesById[categoryId];
   const names = useMemo(() => [merchant, ...others.filter((o) => o !== merchant)], [merchant, others]);
   const platform = names.some(isPaymentPlatform);
@@ -76,7 +78,7 @@ export function RecategorizeOffer({ merchant, categoryId, categoriesById, onDone
   // Clean up Other: nothing has moved yet, so "just this one" moves this name's rows that are in Other.
   const own = onlyOther ? named.filter((m) => !m.similar && !m.locked) : [];
   // Similar names, categories you chose yourself, and payment-app rows stay unticked unless you tick them.
-  const startsTicked = (m: RecatMatch) => !m.similar && m.transaction.categorySource !== 'user' && !isPaymentPlatform(m.transaction.merchant);
+  const startsTicked = (m: RecatMatch) => !m.similar && (tickYours || m.transaction.categorySource !== 'user') && !isPaymentPlatform(m.transaction.merchant);
   const isTicked = (m: RecatMatch) => !m.locked && (picked.get(m.transaction.id) ?? startsTicked(m));
   const ticked = shown.filter(isTicked);
   const title = `Apply “${category?.name ?? 'this category'}” to other transactions?`;

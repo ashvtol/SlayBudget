@@ -725,6 +725,7 @@ pub struct ImportReportDto {
     pub already_imported: bool,
     pub flags: Vec<slaybudget_core::duplicates::DuplicateFlag>,
     pub needs_account: Option<slaybudget_core::accounts::NeedsAccount>,
+    pub needs_review: Option<slaybudget_core::import::review::ImportPreview>,
 }
 
 impl From<ImportReport> for ImportReportDto {
@@ -739,6 +740,7 @@ impl From<ImportReport> for ImportReportDto {
             already_imported: r.already_imported,
             flags: r.flags,
             needs_account: r.needs_account,
+            needs_review: r.needs_review,
         }
     }
 }
@@ -750,14 +752,17 @@ pub fn import_csv_text(
     path: String,
     text: String,
     account: Option<slaybudget_core::accounts::Choice>,
+    options: Option<slaybudget_core::import::review::ImportOptions>,
 ) -> IpcResult<ImportReportDto> {
+    let options = options.unwrap_or_default();
     recorded(&state, format!("Import {}", file_name(&path)), |c| {
-        pipeline::import_file(
+        slaybudget_core::import::review::import_with(
             c,
             profile_id,
             &path,
             pipeline::StatementFile::Csv(&text),
             account,
+            &options,
         )
     })
     .map(Into::into)
@@ -770,14 +775,17 @@ pub fn import_ofx_text(
     path: String,
     text: String,
     account: Option<slaybudget_core::accounts::Choice>,
+    options: Option<slaybudget_core::import::review::ImportOptions>,
 ) -> IpcResult<ImportReportDto> {
+    let options = options.unwrap_or_default();
     recorded(&state, format!("Import {}", file_name(&path)), |c| {
-        pipeline::import_file(
+        slaybudget_core::import::review::import_with(
             c,
             profile_id,
             &path,
             pipeline::StatementFile::Ofx(&text),
             account,
+            &options,
         )
     })
     .map(Into::into)
@@ -812,7 +820,9 @@ pub fn import_pdf_doc(
     doc: PdfTextDto,
     file_hash: String,
     account: Option<slaybudget_core::accounts::Choice>,
+    options: Option<slaybudget_core::import::review::ImportOptions>,
 ) -> IpcResult<ImportReportDto> {
+    let options = options.unwrap_or_default();
     let today = chrono::Local::now().date_naive();
     let pdf = PdfText {
         lines: doc
@@ -834,7 +844,7 @@ pub fn import_pdf_doc(
         today,
     };
     recorded(&state, format!("Import {}", file_name(&path)), |c| {
-        pipeline::import_file(
+        slaybudget_core::import::review::import_with(
             c,
             profile_id,
             &path,
@@ -843,6 +853,7 @@ pub fn import_pdf_doc(
                 hash: &file_hash,
             },
             account,
+            &options,
         )
     })
     .map(Into::into)
@@ -1180,6 +1191,7 @@ pub struct ChangeDto {
     pub merchant: String,
     pub suggested: usize,
     pub platform: bool,
+    pub held: usize,
     pub step: Option<u64>,
 }
 
@@ -1204,6 +1216,7 @@ pub fn set_transaction_category(
         merchant: change.merchant,
         suggested: change.suggested,
         platform: change.platform,
+        held: change.held,
         step: if after != before { after } else { None },
     })
 }
@@ -1685,6 +1698,14 @@ pub fn answer_price_check(
         let draft = price_changes::answer(c, id, answer)?;
         let shown = slaybudget_core::fx::Shown::of(c);
         Ok(draft.map(|d| rule_shown(&shown, d)))
+    })
+}
+
+/// "New price? Yes" for a charge already on its bill.
+#[tauri::command]
+pub fn confirm_charge_price(state: State<'_, AppState>, tx_id: i64) -> IpcResult<()> {
+    recorded(&state, "New Price".to_string(), |c| {
+        price_changes::confirm_charge_price(c, tx_id)
     })
 }
 

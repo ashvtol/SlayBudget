@@ -24,7 +24,7 @@ const cat = async (ipc: ReturnType<typeof seed>, id: number) => (await ipc.listT
 describe('changing a category', () => {
   it('moves the merchant’s other rows, not yours or locked ones, and says how many', async () => {
     const ipc = seed();
-    expect(await ipc.setTransactionCategory(1, 20)).toMatchObject({ moved: 1, merchant: 'starbucks', suggested: 0 });
+    expect(await ipc.setTransactionCategory(1, 20)).toMatchObject({ moved: 1, merchant: 'starbucks', suggested: 0, held: 1 });
     expect(await cat(ipc, 2)).toBe(20);
     expect(await cat(ipc, 3)).toBe(1);
     expect(await cat(ipc, 4)).toBe(1);

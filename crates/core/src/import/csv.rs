@@ -423,3 +423,42 @@ pub fn parse_csv_from(text: &str, amex_account: bool) -> Result<ParsedStatement>
         skipped,
     })
 }
+
+/// Each row's date and running balance, in file order, when the file has a balance column ("Balance", "Running
+/// balance", "Current balance", "Ending balance"). Rows without a date or a balance are left out.
+pub(crate) fn balance_rows(text: &str) -> Vec<(chrono::NaiveDate, i64)> {
+    let text = strip_preamble(text.trim_start_matches('\u{feff}'));
+    let headers = fields(lines(text).map(|(_, l)| l).next().unwrap_or(""));
+    let Ok((_, cols)) = detect(&headers) else {
+        return Vec::new();
+    };
+    let Some(bal) = find(
+        &headers,
+        &[
+            "balance",
+            "running balance",
+            "runningbalance",
+            "current balance",
+            "ending balance",
+        ],
+    ) else {
+        return Vec::new();
+    };
+    let mut reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(true)
+        .trim(csv::Trim::All)
+        .from_reader(text.as_bytes());
+    let records: Vec<csv::StringRecord> = reader.records().filter_map(|r| r.ok()).collect();
+    let day_first = records
+        .iter()
+        .any(|r| r.get(cols.date).is_some_and(day_comes_first));
+    records
+        .iter()
+        .filter_map(|r| {
+            let on = parse_date_order(r.get(cols.date)?.trim(), day_first)?;
+            let cents = parse_cents(r.get(bal)?.trim())?;
+            Some((on, cents))
+        })
+        .collect()
+}

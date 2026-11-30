@@ -28,6 +28,22 @@ describe('displayMerchant', () => {
 });
 
 describe('TransactionRow', () => {
+  it('a click on the category pill picks a category, and does not open the row', async () => {
+    const user = userEvent.setup();
+    const p = renderRow();
+    await user.click(screen.getByRole('button', { name: /Restaurants/ }));
+    expect(p.onPickCategory).toHaveBeenCalled();
+    expect(p.onOpen).not.toHaveBeenCalled();
+  });
+
+  it('with no category action (a read-only list), the pill is plain and a click on it opens the row', async () => {
+    const user = userEvent.setup();
+    const p = renderRow({ onPickCategory: undefined });
+    expect(screen.queryByRole('button', { name: /Restaurants/ })).not.toBeInTheDocument();
+    await user.click(screen.getByText(/Restaurants/i));
+    expect(p.onOpen).toHaveBeenCalledOnce();
+  });
+
   it('shows the merchant with the source name beside it', () => {
     renderRow();
     expect(screen.getByText('Marinara Pizza')).toBeInTheDocument();

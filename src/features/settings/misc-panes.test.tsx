@@ -49,4 +49,17 @@ describe('ImportSourcesPane', () => {
     await user.click(toggle);
     await waitFor(async () => expect(await ipc().getSetting('watch_downloads')).toBe('false'));
   });
+
+  it('Review every import: off by default (new accounts only), on saves it', async () => {
+    setIpc(createMemoryIpc());
+    const user = userEvent.setup();
+    render(<ImportSourcesPane />);
+    const toggle = await screen.findByRole('switch', { name: 'Review every import' });
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText(/Statements for a new account are always reviewed/)).toBeInTheDocument();
+    await user.click(toggle);
+    await waitFor(async () => expect(await ipc().getSetting('import_review_all')).toBe('1'));
+    await user.click(toggle);
+    await waitFor(async () => expect(await ipc().getSetting('import_review_all')).toBe('0'));
+  });
 });

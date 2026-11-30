@@ -56,7 +56,7 @@ describe('memory IPC CSV import (preview)', () => {
     expect(first.needsAccount?.preview).toMatchObject({ rows: 2, first: '2026-11-03', last: '2026-11-05' });
     const done = await ipc.importCsvText(1, 'Chase7781_Activity.csv', file, {
       kind: 'new', account: { name: 'Sapphire', institution: 'Chase', accountType: 'card', color: null, defaultTagId: null }, remember: true,
-    });
+    }, { review: 'never' });
     expect([done.sourceName, done.inserted]).toEqual(['Sapphire', 2]);
     const next = await ipc.importCsvText(1, 'Chase7781_Activity (1).csv', 'Transaction Date,Description,Amount\n2026-12-01,TARGET,-25.00\n');
     expect([next.needsAccount ?? null, next.sourceName, next.inserted]).toEqual([null, 'Sapphire', 1]);

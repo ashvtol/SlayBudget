@@ -391,6 +391,41 @@ describe('DetailPane in another display currency', () => {
     expect(screen.queryByRole('region', { name: /to other transactions/ })).not.toBeInTheDocument();
   });
 
+  it('rows you set yourself are held back, then asked about, ticked: one Apply moves them all (Peacock)', async () => {
+    const user = userEvent.setup();
+    // Every Peacock row was moved to Subscriptions together earlier, which made each one yours.
+    setIpc(createMemoryIpc({ sources, transactions: [
+      tx({ id: 7, postedOn: '2026-11-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10, categorySource: 'user' }),
+      tx({ id: 8, postedOn: '2026-10-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10, categorySource: 'user' }),
+      tx({ id: 9, postedOn: '2026-09-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1657, categoryId: 10, categorySource: 'user' }),
+      tx({ id: 10, postedOn: '2026-08-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1657, categoryId: 10, categoryLocked: true }),
+    ] }));
+    useTransactionsStore.setState({ transactions: [], categoriesById: {}, sourcesById: {}, selected: new Set(), cursor: 0, moveNote: null, platformOffer: null });
+    await useTransactionsStore.getState().load(null);
+    render(<DetailPane id={7} onPickCategory={() => {}} />);
+    await act(() => useTransactionsStore.getState().setCategory(7, 20));
+    const ask = await screen.findByRole('region', { name: /Apply .Fuel. to other transactions\?/ });
+    const boxes = within(ask).getAllByRole('checkbox', { name: /^Include / });
+    expect(boxes.filter((b) => (b as HTMLInputElement).checked)).toHaveLength(2);
+    await user.click(within(ask).getByRole('button', { name: 'Apply to 2' }));
+    await waitFor(() => expect(useTransactionsStore.getState().byId(8)?.categoryId).toBe(20));
+    expect(useTransactionsStore.getState().byId(9)?.categoryId).toBe(20);
+    expect(useTransactionsStore.getState().byId(10)?.categoryId).toBe(10);
+  });
+
+  it('nothing held back: no question, only the note', async () => {
+    setIpc(createMemoryIpc({ sources, transactions: [
+      tx({ id: 7, postedOn: '2026-11-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10 }),
+      tx({ id: 8, postedOn: '2026-10-09', description: 'PEACOCK', merchant: 'peacock new', amountCents: -1989, categoryId: 10 }),
+    ] }));
+    useTransactionsStore.setState({ transactions: [], categoriesById: {}, sourcesById: {}, selected: new Set(), cursor: 0, moveNote: null, platformOffer: null });
+    await useTransactionsStore.getState().load(null);
+    render(<DetailPane id={7} onPickCategory={() => {}} />);
+    await act(() => useTransactionsStore.getState().setCategory(7, 20));
+    await waitFor(() => expect(useTransactionsStore.getState().byId(8)?.categoryId).toBe(20));
+    expect(screen.queryByRole('region', { name: /to other transactions/ })).not.toBeInTheDocument();
+  });
+
   it('Not now closes the question without moving anything', async () => {
     const user = userEvent.setup();
     setIpc(createMemoryIpc({ sources, transactions: [

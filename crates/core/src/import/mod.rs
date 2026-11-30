@@ -1,5 +1,6 @@
 //! Statement import: parsers produce `ParsedRow`s, the pipeline categorizes and stores them.
 
+pub mod balance;
 pub mod clues;
 pub mod csv;
 pub mod ft_model;
@@ -9,6 +10,7 @@ pub mod pdf;
 pub mod pipeline;
 pub mod plaid;
 pub mod qif;
+pub mod review;
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};

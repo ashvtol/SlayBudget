@@ -67,7 +67,7 @@ describe('ImportPage: which account is this?', () => {
     expect(options[0]).toBeChecked();
     expect(within(ask).getByRole('checkbox', { name: 'Remember for files like this' })).toBeChecked();
     await user.click(within(ask).getByRole('button', { name: 'Import' }));
-    await waitFor(() => expect(importCsvText).toHaveBeenLastCalledWith(1, 'Chase7781_Activity.csv', expect.any(String), { kind: 'existing', sourceId: 2, remember: true }));
+    await waitFor(() => expect(importCsvText).toHaveBeenLastCalledWith(1, 'Chase7781_Activity.csv', expect.any(String), { kind: 'existing', sourceId: 2, remember: true }, undefined));
     expect(screen.queryByRole('region', { name: /Which account/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Import results')).toHaveTextContent('Sapphire · 2 added');
   });
@@ -93,7 +93,7 @@ describe('ImportPage: which account is this?', () => {
         kind: 'new',
         account: { name: 'Sapphire Reserve', institution: 'Chase', accountType: 'checking', color: null, defaultTagId: 9 },
         remember: false,
-      }),
+      }, undefined),
     );
   });
 
@@ -359,5 +359,85 @@ describe('ImportPage', () => {
     useProfileStore.setState({ profiles: [], activeProfileId: null });
     render(<ImportPage deps={deps()} />);
     expect(screen.getByText('Create a profile first')).toBeInTheDocument();
+  });
+});
+
+describe('ImportPage: review before saving', () => {
+  const statement = (name: string, rows: [string, string, string][]) =>
+    new File([['Date,Description,Amount', ...rows.map((r) => r.join(','))].join('\n')], name, { type: 'text/csv' });
+  const real = () => {
+    const ipc = createMemoryIpc({ transactions: [] });
+    setIpc(ipc);
+    return { ipc, d: { ...deps(), ipc } as ImportDeps };
+  };
+  const newAccount = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    const ask = await screen.findByRole('region', { name: /Which account/ });
+    await user.click(within(ask).getByRole('radio', { name: 'New account' }));
+    const field = within(ask).getByRole('textbox', { name: 'Account name' });
+    await user.clear(field);
+    await user.type(field, name);
+    await user.click(within(ask).getByRole('button', { name: 'Import' }));
+  };
+
+  it('14, 15. a new account is reviewed first: Import saves the ticked rows, nothing before', async () => {
+    setProfiles();
+    const { ipc, d } = real();
+    const user = userEvent.setup();
+    render(<ImportPage deps={d} />);
+    await user.upload(screen.getByLabelText('Choose files'), statement('Chase7781_Activity.csv', [['2026-11-03', 'UBER TRIP', '-12.00'], ['2026-11-04', 'LUNCH', '-15.00']]));
+    await newAccount(user, 'Sapphire');
+    const review = await screen.findByRole('region', { name: 'Review Chase7781_Activity.csv' });
+    expect(await ipc.listTransactions({})).toEqual([]);
+    expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('1 waiting for review');
+    await user.click(within(review).getByRole('checkbox', { name: 'Import LUNCH on Nov 4' }));
+    await user.click(within(review).getByRole('button', { name: 'Import 1' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument());
+    expect((await ipc.listTransactions({})).map((t) => t.description)).toEqual(['UBER TRIP']);
+    expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('1 added');
+  });
+
+  it('Cancel saves nothing and leaves the file out', async () => {
+    setProfiles();
+    const { ipc, d } = real();
+    const user = userEvent.setup();
+    render(<ImportPage deps={d} />);
+    await user.upload(screen.getByLabelText('Choose files'), statement('Chase7781_Activity.csv', [['2026-11-03', 'UBER TRIP', '-12.00']]));
+    await newAccount(user, 'Sapphire');
+    await user.click(within(await screen.findByRole('region', { name: 'Review Chase7781_Activity.csv' })).getByRole('button', { name: 'Cancel' }));
+    expect(await ipc.listTransactions({})).toEqual([]);
+    expect((await ipc.listSources()).some((s) => s.name === 'Sapphire')).toBe(false);
+    expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('cancelled');
+  });
+
+  it('14. a known account goes straight in', async () => {
+    setProfiles();
+    const { ipc, d } = real();
+    await ipc.importCsvText(1, 'Chase7781_Activity.csv', 'Date,Description,Amount\n2026-10-03,COFFEE,-4.00', { kind: 'new', account: { name: 'Sapphire', institution: 'Chase', accountType: 'card', color: null, defaultTagId: null }, remember: true }, { review: 'never' });
+    const user = userEvent.setup();
+    render(<ImportPage deps={d} />);
+    await user.upload(screen.getByLabelText('Choose files'), statement('Chase7781_Activity (1).csv', [['2026-11-03', 'UBER TRIP', '-12.00']]));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('Sapphire · 1 added'));
+    expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument();
+  });
+
+  it('17. one answer for three statements reviews them one at a time, into one new account; Import all without review takes the rest', async () => {
+    setProfiles();
+    const { ipc, d } = real();
+    const user = userEvent.setup();
+    render(<ImportPage deps={d} />);
+    await user.upload(screen.getByLabelText('Choose files'), [
+      statement('Chase7781_Sep.csv', [['2026-09-03', 'UBER TRIP', '-12.00']]),
+      statement('Chase7781_Oct.csv', [['2026-10-03', 'UBER TRIP', '-13.00']]),
+      statement('Chase7781_Nov.csv', [['2026-11-03', 'UBER TRIP', '-14.00']]),
+    ]);
+    await newAccount(user, 'Sapphire');
+    const first = await screen.findByRole('region', { name: /^Review Chase7781_/ });
+    expect(screen.getAllByRole('region', { name: /^Review / })).toHaveLength(1);
+    await user.click(within(first).getByRole('button', { name: 'Import 1' }));
+    const next = await screen.findByRole('region', { name: /^Review Chase7781_/ });
+    await user.click(within(next).getByRole('button', { name: 'Import all without review' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument());
+    expect((await ipc.listTransactions({})).length).toBe(3);
+    expect((await ipc.listSources()).filter((s) => s.name === 'Sapphire')).toHaveLength(1);
   });
 });

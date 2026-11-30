@@ -6,6 +6,7 @@ import type { Source, Transaction } from '@/lib/types';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import { useAnalyticsStore } from './analytics-store';
 import { RecurringPage } from './recurring-page';
+import { useNavStore } from '@/lib/stores/nav-store';
 
 afterEach(() => cleanup());
 
@@ -36,6 +37,16 @@ async function setup() {
 const details = () => screen.getByRole('region', { name: 'Details' });
 
 describe('RecurringPage', () => {
+  it('a bill\'s transaction opens in Transactions from anywhere on its row, its category pill too', async () => {
+    const user = userEvent.setup();
+    await setup();
+    useNavStore.setState({ section: 'recurring' });
+    const row = await within(details()).findByRole('button', { name: /^Open .* on Nov 1, 2026$/ });
+    const pill = within(row).getByText(/category|Uncategorized|Other/i);
+    await user.click(pill);
+    await waitFor(() => expect(useNavStore.getState().section).toBe('transactions'));
+  });
+
   it('summarises this month against last, the last 12 months, and this year against last', async () => {
     await setup();
     const summary = screen.getByRole('region', { name: 'Recurring summary' });

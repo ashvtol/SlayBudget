@@ -63,7 +63,9 @@ interface Props {
   active: boolean;
   onToggleSelect: () => void;
   onOpen: () => void;
-  onPickCategory: () => void;
+  /** Picks a category from the pill. Without it (a read-only list) the pill is plain, and a click on it opens the row
+   *  like anywhere else on it. */
+  onPickCategory?: () => void;
   /** False for read-only lists (dashboard): no checkbox. */
   selectable?: boolean;
   /** Show the short day ("Nov 1") before the merchant, for lists headed by month. */
@@ -118,7 +120,7 @@ export function TransactionRow({ tx, category, source, selected, active, onToggl
         {source && <span className="min-w-0 shrink truncate" style={{ color: 'var(--muted)' }}>{source.name}</span>}
         <RowTags tagIds={tx.tagIds} />
       </span>
-      <span className="flex w-[150px] shrink-0 justify-start" onClick={(e) => e.stopPropagation()}>
+      <span className="flex w-[150px] shrink-0 justify-start" onClick={onPickCategory ? (e) => e.stopPropagation() : undefined}>
         {txTypeOf(tx) === 'transfer' ? <TransferPill /> : <CategoryPill category={category} onClick={onPickCategory} />}
       </span>
       <span data-testid="amount" className="w-[78px] shrink-0 text-right text-[13px] font-semibold" style={{ color: txTypeOf(tx) === 'transfer' ? 'var(--muted)' : tx.amountCents > 0 ? 'var(--pos)' : 'var(--text)' }}>

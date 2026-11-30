@@ -513,3 +513,38 @@ pub fn merge(conn: &Connection, a: i64, b: i64) -> Result<i64> {
         Ok(keep.id)
     })
 }
+
+/// "New price? Yes" for a charge already on its bill (inside its range, so never asked about): the bill costs this from
+/// the charge's day, its range moves around it, and the change goes into its price history.
+pub fn confirm_charge_price(conn: &Connection, tx_id: TransactionId) -> Result<()> {
+    let charge = transactions::get(conn, tx_id)?;
+    let bill_id = charge
+        .recurring_id
+        .ok_or_else(|| CoreError::Invalid("this charge isn't on a bill".into()))?;
+    let before: Option<i64> = conn
+        .query_row(
+            "SELECT amount_cents FROM transactions WHERE recurring_id = ?1 AND amount_cents < 0
+               AND (posted_on < ?2 OR (posted_on = ?2 AND id < ?3))
+             ORDER BY posted_on DESC, id DESC LIMIT 1",
+            params![bill_id, charge.posted_on.to_string(), tx_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let old_cents = -before
+        .ok_or_else(|| CoreError::Invalid("there's no earlier charge to compare with".into()))?;
+    let new_cents = -charge.amount_cents;
+    crate::db::atomically(conn, |c| {
+        let bill = recurrings::get(c, bill_id)?;
+        let (min, max) = recurrings::band_around(new_cents);
+        let day = recurrings::day_for(bill.frequency, charge.posted_on).or(bill.day_of_month);
+        c.execute(
+            "UPDATE recurrings SET min_cents = ?1, max_cents = ?2, day_of_month = ?3 WHERE id = ?4",
+            params![min, max, day, bill_id],
+        )?;
+        c.execute(
+            "INSERT INTO recurring_prices (recurring_id, changed_on, from_cents, to_cents) VALUES (?1, ?2, ?3, ?4)",
+            params![bill_id, charge.posted_on.to_string(), old_cents, new_cents],
+        )?;
+        Ok(())
+    })
+}

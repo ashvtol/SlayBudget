@@ -28,6 +28,8 @@ export const IconInsights = make('Insights', <><path d="M8 2v2M8 12v2M2 8h2M12 8
 export const IconImport = make('Import', <><path d="M8 2.5v7" /><path d="M5 6.8 8 9.8l3-3" /><path d="M2.5 10.5v1.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5v-1.5" /></>);
 export const IconSettings = make('Settings', <><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" /></>);
 export const IconHelp = make('Help', <><circle cx="8" cy="8" r="6" /><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1" /><path d="M8 11.3h.01" /></>);
+export const IconEye = make('Eye', <><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.9" /></>);
+export const IconEyeOff = make('Eye off', <><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" /><path d="M2.5 13.5 13.5 2.5" /></>);
 export const IconSearch = make('Search', <><circle cx="7" cy="7" r="4.5" /><path d="m13.5 13.5-3.2-3.2" /></>);
 export const IconFilter = make('Filter', <path d="M2.5 4h11M4.5 8h7M6.5 12h3" />);
 export const IconSort = make('Sort', <path d="M2.5 4h11M2.5 8h8M2.5 12h5" />);

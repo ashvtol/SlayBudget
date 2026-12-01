@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { localeFor } from '@/lib/format';
+import { currencyParts } from '@/lib/format';
 import { useDisplayStore } from '@/lib/stores/display-store';
 import { useCurrencyStore } from '@/features/currency/currency-store';
 
@@ -18,12 +18,7 @@ const TONE: Record<Exclude<MoneyTone, 'auto'>, string> = {
 /** Split a formatted amount into its currency symbol and the number. */
 export function moneyParts(cents: number, currency: string, opts: { decimals?: boolean } = {}): { symbol: string; number: string } {
   const decimals = opts.decimals ?? true;
-  const parts = new Intl.NumberFormat(localeFor(currency), {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: decimals ? 2 : 0,
-    maximumFractionDigits: decimals ? 2 : 0,
-  }).formatToParts(Math.abs(cents) / 100);
+  const parts = currencyParts(Math.abs(cents) / 100, currency, { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 });
   const symbol = parts.filter((p) => p.type === 'currency').map((p) => p.value).join('').trim();
   const number = parts.filter((p) => p.type !== 'currency' && p.type !== 'literal').map((p) => p.value).join('');
   return { symbol, number };
@@ -50,11 +45,19 @@ export function Money({
   still?: boolean;
 }) {
   const display = useCurrencyStore((s) => s.displayCurrency);
+  const hidden = useDisplayStore((s) => s.amountsHidden);
   const currency = given ?? display;
   const { symbol, number } = moneyParts(cents, currency, { decimals });
   const rolled = useRoll(number, `${currency}${decimals}`);
   const roll = still ? null : rolled;
   const resolved = tone === 'auto' ? (cents > 0 ? 'pos' : 'default') : tone;
+  if (hidden) {
+    return (
+      <span className={`tabular-nums whitespace-nowrap ${className}`} style={{ color: TONE[resolved] }} aria-label="Hidden amount">
+        •••
+      </span>
+    );
+  }
   const prefix = sign === 'always' ? (cents > 0 ? '+' : cents < 0 ? '-' : '') : sign === 'negative' && cents < 0 ? '-' : '';
   return (
     <span className={`tabular-nums whitespace-nowrap ${className}`} style={{ color: TONE[resolved] }} aria-label={roll ? `${prefix}${symbol}${number}` : undefined}>

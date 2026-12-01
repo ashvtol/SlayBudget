@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatCurrency } from '@/lib/format';
 import { useScreen } from '@/app/shell/screen';
 import { SplitPage } from '@/app/shell/page';
 import { Button } from '@/components/button';
@@ -25,7 +26,7 @@ const SORTS: { id: Sort; label: string }[] = [
 ];
 
 const price = (micros: number | null, currency: string) =>
-  micros == null ? '' : new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(micros / 1_000_000);
+  micros == null ? '' : formatCurrency(micros / 1_000_000, currency, { minimumFractionDigits: 2, maximumFractionDigits: 4 }, 'en-US');
 const unitOf = (h: CombinedHolding) => (h.assetType === 'crypto' ? h.symbol : 'shares');
 /** Gain since cost, summed only when every account knows the cost. */
 function gainOf(h: CombinedHolding, currency: string): { words: string; tone: string; note?: string } | null {

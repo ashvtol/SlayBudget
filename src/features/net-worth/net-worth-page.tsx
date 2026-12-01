@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatCurrency } from '@/lib/format';
 import { useScreen } from '@/app/shell/screen';
 import { SplitPage } from '@/app/shell/page';
 import { Money } from '@/components/money';
@@ -423,7 +424,7 @@ export function NetWorthPage() {
               })}
               {suggestion != null && !hasEmergency && (
                 <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>
-                  <span>{`Suggested: ${new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(suggestion / 100)}, 6 months of spending`}</span>
+                  <span>{`Suggested: ${formatCurrency(suggestion / 100, currency, { maximumFractionDigits: 0 }, 'en-US')}, 6 months of spending`}</span>
                   <button
                     type="button"
                     aria-label="Add Emergency fund"

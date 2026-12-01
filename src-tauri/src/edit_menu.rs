@@ -1,6 +1,7 @@
 //! The Edit menu's Undo and Redo name the step they'd take ("Undo Change Category"). They replace the standard items
 //! and send `menu-undo` / `menu-redo` to the app, which undoes typing when you're in a field and your last change
 //! otherwise. They stay enabled: in a text field they're the field's own undo even when there's no change to undo.
+//! The View menu gets Hide Amounts (⇧⌘H): the menu sees that key before the page does, so it has to live here.
 
 use slaybudget_core::undo::UndoState;
 use tauri::menu::{Menu, MenuItem, MenuItemKind};
@@ -16,10 +17,21 @@ impl EditMenu {
         let menu = Menu::default(app)?;
         let undo = MenuItem::with_id(app, "undo", "Undo", true, Some("CmdOrCtrl+Z"))?;
         let redo = MenuItem::with_id(app, "redo", "Redo", true, Some("Shift+CmdOrCtrl+Z"))?;
+        let hide = MenuItem::with_id(
+            app,
+            "hide_amounts",
+            "Hide Amounts",
+            true,
+            Some("Shift+CmdOrCtrl+H"),
+        )?;
         for item in menu.items()? {
             let MenuItemKind::Submenu(edit) = item else {
                 continue;
             };
+            if edit.text()? == "View" {
+                edit.insert(&hide, 0)?;
+                continue;
+            }
             if edit.text()? != "Edit" {
                 continue;
             }
@@ -48,21 +60,33 @@ fn menu_text(verb: &str, label: Option<&str>) -> String {
     label.map_or_else(|| verb.to_string(), |l| format!("{verb} {l}"))
 }
 
+/// The event a menu item sends to the app.
+fn event_for(id: &str) -> Option<&'static str> {
+    match id {
+        "undo" => Some("menu-undo"),
+        "redo" => Some("menu-redo"),
+        "hide_amounts" => Some("menu-hide-amounts"),
+        _ => None,
+    }
+}
+
 /// Menu clicks (and their shortcuts) go to the app.
 pub fn on_menu_event(app: &AppHandle, id: &str) {
-    match id {
-        "undo" => {
-            let _ = app.emit("menu-undo", ());
-        }
-        "redo" => {
-            let _ = app.emit("menu-redo", ());
-        }
-        _ => {}
+    if let Some(event) = event_for(id) {
+        let _ = app.emit(event, ());
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn menu_items_send_their_events() {
+        assert_eq!(super::event_for("undo"), Some("menu-undo"));
+        assert_eq!(super::event_for("redo"), Some("menu-redo"));
+        assert_eq!(super::event_for("hide_amounts"), Some("menu-hide-amounts"));
+        assert_eq!(super::event_for("about"), None);
+    }
+
     #[test]
     fn menu_text_names_the_step() {
         assert_eq!(

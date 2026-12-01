@@ -4,7 +4,7 @@
 // Copilot); hovering any day shows a guide line and a card with what was spent and what the budget allowed by then.
 
 import { useId } from 'react';
-import { localeFor } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { displayCurrency } from '@/features/currency/currency-store';
 import { signedMoney, useMeasuredWidth } from './bar-chart';
 import type { PlotArea } from './frame';
@@ -34,7 +34,7 @@ export function paceColors(daily: number[], daysInMonth: number, budgetCents: nu
 }
 
 const wholeMoney = (cents: number) =>
-  new Intl.NumberFormat(localeFor(displayCurrency()), { style: 'currency', currency: displayCurrency(), minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(cents) / 100);
+  formatCurrency(Math.abs(cents) / 100, displayCurrency(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 /** "$37 over" (ahead of the even pace) or "$120 under", in the color of today's standing. */
 export function pacePill(daily: number[], daysInMonth: number, budgetCents: number): { text: string; color: string } | null {

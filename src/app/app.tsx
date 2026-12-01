@@ -20,7 +20,7 @@ import { useProfileStore } from '@/lib/stores/profile-store';
 import { useTransactionsStore } from '@/features/transactions/transactions-store';
 import { sectionForShortcut, useNavStore } from '@/lib/stores/nav-store';
 import { useThemeStore } from '@/lib/stores/theme-store';
-import { useDisplayStore } from '@/lib/stores/display-store';
+import { toggleAmountsOnShortcut, useDisplayStore } from '@/lib/stores/display-store';
 import { useUpdateStore } from '@/features/updates/update-store';
 import { watchToday } from '@/features/analytics/analytics-store';
 import { UpdateDialog } from '@/features/updates/update-ui';
@@ -55,10 +55,13 @@ export function App() {
   const loadProfiles = useProfileStore((s) => s.load);
   const activeProfile = useProfileStore((s) => s.activeProfileId);
   useUndoKeys();
+  // Hide amounts: reading it here redraws every screen when it changes, so text built from formatted amounts updates too.
+  useDisplayStore((s) => s.amountsHidden);
 
   useEffect(() => {
     void loadTheme();
     void useDisplayStore.getState().load();
+    const stopHideShortcut = toggleAmountsOnShortcut();
     // Statements in the watched folder (and Downloads, if on): imported in the background now and every few minutes,
     // through the same import as a file you drop in. Then reminders.
     const background = useBackgroundImports;
@@ -78,7 +81,10 @@ export function App() {
       .then(scan)
       .then(() => useNotificationsStore.getState().load());
     const timer = setInterval(() => void scan(), SCAN_EVERY_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      stopHideShortcut();
+    };
   }, [loadTheme, loadProfiles]);
 
   // Notifications: check on launch and hourly; a clicked macOS banner opens its item (or the bell).

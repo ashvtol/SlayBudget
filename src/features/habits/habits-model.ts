@@ -2,9 +2,9 @@
 // history (crates/core/src/habits.rs gathers it). Pure, so the screens only render. Rules of thumb, not advice.
 
 import type { BudgetStatus, Category, HabitMonth, HabitsData, Recurring } from '@/lib/types';
+import { formatCurrency } from '@/lib/format';
 import type { OutlookBill } from '@/features/analytics/recurring-outlook';
 import { budgetCards, overlapCards, unusualCards } from './insight-cards';
-import { localeFor } from '@/lib/format';
 import { cleanMerchant } from '@/lib/merchant';
 
 export type Style = 'fire' | 'soft';
@@ -258,7 +258,7 @@ export function guiltFree(d: HabitsData): number {
 // ---------- tips ----------
 
 function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.abs(cents) / 100);
+  return formatCurrency(Math.abs(cents) / 100, currency, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
 }
 const growth = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : 0);
 const PER_YEAR: Record<Recurring['cadence'], number> = { weekly: 52, biweekly: 26, monthly: 12, quarterly: 4, yearly: 1, biennial: 1 / 2, triennial: 1 / 3, quadrennial: 1 / 4, once: 0 };

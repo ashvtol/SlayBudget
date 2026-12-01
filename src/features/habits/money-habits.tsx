@@ -2,13 +2,13 @@
 // a savings target, and tips, all from every month of history. The time range at the top of the page doesn't apply.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatCurrency } from '@/lib/format';
 import { Card } from '@/components/card';
 import { Money } from '@/components/money';
 import { Button } from '@/components/button';
 import { SegmentedControl } from '@/components/segmented-control';
 import { IconClose, IconHelp } from '@/components/icons';
 import { ipc } from '@/lib/ipc';
-import { localeFor } from '@/lib/format';
 import { useNavStore } from '@/lib/stores/nav-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import { displayCurrency } from '@/features/currency/currency-store';
@@ -441,7 +441,7 @@ function SuggestedBudget({ ctx }: { ctx: HabitsContext }) {
 }
 
 const wholeMoney = (cents: number) =>
-  new Intl.NumberFormat(localeFor(displayCurrency()), { style: 'currency', currency: displayCurrency(), maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(cents / 100);
+  formatCurrency(cents / 100, displayCurrency(), { maximumFractionDigits: 0, minimumFractionDigits: 0 });
 
 /** Next to a suggestion: how it compares with the budget you have now. */
 function ChangeMark({ row }: { row: SuggestionRow }) {

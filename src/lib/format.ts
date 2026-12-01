@@ -3,22 +3,42 @@ import type { Transaction } from './types';
 /** Rupees group the Indian way (12,34,567); everything else as in the US. */
 export const localeFor = (currency: string) => (currency === 'INR' ? 'en-IN' : 'en-US');
 
+/** What an amount reads as while Hide amounts is on. */
+export const HIDDEN_AMOUNT = '•••';
+let amountsHidden = false;
+/** Hide amounts (Settings, the sidebar's eye, ⌘⇧H): every formatted amount reads •••. Set by the display store. */
+export function setFormatAmountsHidden(on: boolean) {
+  amountsHidden = on;
+}
+
+/** Every amount in the app goes through here (or a helper built on it), so Hide amounts reaches all of them: an amount
+ *  in units (dollars, not cents) in `currency`, with `opts` as for Intl.NumberFormat. A test fails on any other
+ *  currency formatter. */
+export function formatCurrency(value: number, currency: string, opts: Intl.NumberFormatOptions = {}, locale?: string): string {
+  if (amountsHidden) return HIDDEN_AMOUNT;
+  return new Intl.NumberFormat(locale ?? localeFor(currency), { ...opts, style: 'currency', currency }).format(value);
+}
+
+/** A formatted amount in parts (its symbol, its number), hidden as no symbol and •••. */
+export function currencyParts(value: number, currency: string, opts: Intl.NumberFormatOptions = {}): Intl.NumberFormatPart[] {
+  if (amountsHidden) return [{ type: 'integer', value: HIDDEN_AMOUNT }];
+  return new Intl.NumberFormat(localeFor(currency), { ...opts, style: 'currency', currency }).formatToParts(value);
+}
+
 /** Format integer cents as currency, always positive (callers add any sign). */
 export function formatMoney(cents: number, currency: string): string {
-  return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency }).format(Math.abs(cents) / 100);
+  return formatCurrency(Math.abs(cents) / 100, currency);
 }
 
 /** Whole currency units for totals: "$2,218". */
 export function formatWholeMoney(cents: number, currency: string): string {
-  return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(
-    Math.abs(Math.round(cents / 100)),
-  );
+  return formatCurrency(Math.abs(Math.round(cents / 100)), currency, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
 }
 
 /** Money in gets a leading plus; money out is shown bare. */
 export function formatSignedMoney(cents: number, currency: string): string {
   const base = formatMoney(cents, currency);
-  return cents > 0 ? `+${base}` : base;
+  return cents > 0 && !amountsHidden ? `+${base}` : base;
 }
 
 export interface DayGroup {

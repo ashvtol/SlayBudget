@@ -5,6 +5,11 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+### Added
+- **Hide amounts**: the eye beside Settings in the sidebar, ⌘⇧H (View › Hide Amounts), or Settings → Privacy shows every amount as ••• (totals,
+  lists, charts, tips) for sharing your screen or using the app in public. It stays on until you turn it off.
+
 ## [0.19.0] - 2026-12-01
 ### Added
 - **Flow** on Insights: switch "Where your money went" between the map and a flow of your income into each group of

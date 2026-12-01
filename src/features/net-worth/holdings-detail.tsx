@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatCurrency } from '@/lib/format';
 import { Money } from '@/components/money';
 import { displayCurrency } from '@/features/currency/currency-store';
 import { ipc } from '@/lib/ipc';
@@ -11,7 +12,7 @@ const day = (d: string) => `${LONG[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(
 /** Millionths as a plain number: 10500000 → "10.5". */
 const units = (micros: number | null) => (micros == null ? '' : String(micros / 1_000_000));
 const price = (micros: number | null, currency: string) =>
-  micros == null ? '' : new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(micros / 1_000_000);
+  micros == null ? '' : formatCurrency(micros / 1_000_000, currency, { minimumFractionDigits: 2, maximumFractionDigits: 4 }, 'en-US');
 
 const short = (d: string) => `${LONG[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
 

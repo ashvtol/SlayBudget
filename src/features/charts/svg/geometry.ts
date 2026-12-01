@@ -1,7 +1,7 @@
 // Pure geometry for the SVG charts: where each month's bar goes, round axis ticks, and which month the pointer is
 // over. Amounts are integer cents; labels are in the display currency.
 
-import { localeFor } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { displayCurrency } from '@/features/currency/currency-store';
 
 export interface Slot {
@@ -37,13 +37,7 @@ export function indexAt(px: number, layout: Slot[]): number | null {
 
 /** "$3K", "-$2K", "$0" in the display currency. */
 export function axisMoney(cents: number): string {
-  return new Intl.NumberFormat(localeFor(displayCurrency()), {
-    style: 'currency',
-    currency: displayCurrency(),
-    notation: 'compact',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 1,
-  }).format(cents / 100);
+  return formatCurrency(cents / 100, displayCurrency(), { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 });
 }
 
 export interface ValueScale {

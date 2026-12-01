@@ -1,12 +1,15 @@
 import { useState, type ComponentType } from 'react';
 import { SOURCE_DOTS } from '@/lib/source-colors';
 import { SECTIONS, useNavStore, type SectionId } from '@/lib/stores/nav-store';
+import { useDisplayStore } from '@/lib/stores/display-store';
 import { useSearchStore } from '@/features/search/search-store';
 import { Money } from '@/components/money';
 import {
   IconChevronLeft,
   IconChevronRight,
   IconRefresh,
+  IconEye,
+  IconEyeOff,
   IconCashflow,
   IconNetWorth,
   IconInvestments,
@@ -100,20 +103,23 @@ export function Sidebar() {
       <div className="mt-auto flex flex-col gap-2 px-3 pb-4 pt-3">
         <ProfileSwitcher />
         <UpdateBadge />
-        <a
-          href="#settings"
-          aria-current={settingsOpen ? 'page' : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            go('settings');
-          }}
-          className="flex h-[24px] items-center gap-2 rounded-md px-2.5 text-[12px] font-medium no-underline"
-          style={{ color: settingsOpen ? 'var(--text)' : 'var(--muted)' }}
-          title="Settings (⌘,)"
-        >
-          <IconSettings size={14} />
-          Settings
-        </a>
+        <div className="flex items-center gap-1">
+          <a
+            href="#settings"
+            aria-current={settingsOpen ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              go('settings');
+            }}
+            className="flex h-[24px] flex-1 items-center gap-2 rounded-md px-2.5 text-[12px] font-medium no-underline"
+            style={{ color: settingsOpen ? 'var(--text)' : 'var(--muted)' }}
+            title="Settings (⌘,)"
+          >
+            <IconSettings size={14} />
+            Settings
+          </a>
+          <HideAmountsButton />
+        </div>
       </div>
     </nav>
   );
@@ -177,6 +183,25 @@ function NavLink({
         </span>
       )}
     </a>
+  );
+}
+
+/** Hide amounts (also ⌘⇧H and Settings › Privacy), in the Settings row so the title bar keeps its place. */
+function HideAmountsButton() {
+  const hidden = useDisplayStore((s) => s.amountsHidden);
+  const setHidden = useDisplayStore((s) => s.setAmountsHidden);
+  return (
+    <button
+      type="button"
+      aria-label="Hide amounts"
+      aria-pressed={hidden}
+      title={hidden ? 'Show amounts (⌘⇧H)' : 'Hide amounts (⌘⇧H)'}
+      onClick={() => void setHidden(!hidden)}
+      className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-md hover:bg-[var(--hover)]"
+      style={{ color: hidden ? 'var(--accent)' : 'var(--muted)' }}
+    >
+      {hidden ? <IconEyeOff size={14} /> : <IconEye size={14} />}
+    </button>
   );
 }
 

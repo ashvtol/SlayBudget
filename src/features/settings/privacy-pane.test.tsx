@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
 import { usePriceStore } from '@/features/prices/price-store';
+import { useDisplayStore } from '@/lib/stores/display-store';
 import { PrivacyPane } from './privacy-pane';
 
 afterEach(() => cleanup());
@@ -22,5 +23,21 @@ describe('Settings › Privacy', () => {
     expect(screen.getByRole('switch', { name: 'Daily prices' })).toBeChecked();
     await user.click(screen.getByRole('switch', { name: 'Daily prices' }));
     expect(await ipc().getSetting('daily_prices')).toBe('0');
+  });
+});
+
+describe('Settings › Privacy: Hide amounts', () => {
+  it('a switch hides every amount, says how to toggle it quickly, and is remembered', async () => {
+    setIpc(createMemoryIpc({ settings: { recurrings_seeded: '1' } }));
+    usePriceStore.setState({ enabled: false, loaded: false });
+    useDisplayStore.setState({ amountsHidden: false });
+    render(<PrivacyPane />);
+    const sw = await screen.findByRole('switch', { name: 'Hide amounts' });
+    expect(sw).not.toBeChecked();
+    expect(screen.getByRole('region', { name: 'Privacy' })).toHaveTextContent('⌘⇧H');
+    await userEvent.setup().click(sw);
+    expect(useDisplayStore.getState().amountsHidden).toBe(true);
+    expect(await ipc().getSetting('display.hide_amounts')).toBe('1');
+    await useDisplayStore.getState().setAmountsHidden(false);
   });
 });

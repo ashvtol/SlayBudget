@@ -1,4 +1,6 @@
 import { MONTH_START_SETTING, cycleOf, readStartDay } from './cycle';
+import { readPositionsCsv, UNKNOWN_CSV, ending as positionsEnding, suggestedName as positionsName, type Positions } from './positions';
+import { emptyNetWorthStore, netWorthHistory, netWorthSummary, type NetWorthData, type NetWorthStore } from './net-worth-memory';
 import { planEnd, planNumbers } from './plan-end';
 /**
  * The boundary between the React app and the Rust core.
@@ -52,6 +54,15 @@ import type {
   RecurringStatus,
   BudgetPlan,
   RebalanceScope,
+  AssetKind,
+  DebtDetails,
+  Goal,
+  NetWorth,
+  NetWorthPoint,
+  NewAsset,
+  NewDebt,
+  NewGoal,
+  SavedSnapshot,
   StatementInfo,
   Tag,
   TagPatch,
@@ -264,6 +275,27 @@ export interface Ipc {
   setRollover(categoryId: number, since: string | null): Promise<void>;
   /** Save a rebalance; the total budget must not change. */
   applyRebalance(changes: { categoryId: number; amountCents: number }[], scope: RebalanceScope, month: string): Promise<void>;
+  // ----- net worth (crates/core/src/net_worth) -----
+  /** Where you stand on `today`: accounts, assets, loans, totals and what was paid down this month. */
+  netWorth(profileId: number | null, today: string): Promise<NetWorth>;
+  /** Assets and debts every `stepDays` from `from`, and on `to`. */
+  netWorthHistory(profileId: number | null, from: string, to: string, stepDays: number): Promise<NetWorthPoint[]>;
+  /** "Balance today" on an account: held positive, owed negative. */
+  setAccountBalance(sourceId: number, cents: number, on: string): Promise<void>;
+  addAsset(asset: NewAsset): Promise<number>;
+  setAssetValue(id: number, cents: number, on: string): Promise<void>;
+  updateAsset(id: number, name: string, kind: AssetKind, profileId: number | null): Promise<void>;
+  deleteAsset(id: number): Promise<void>;
+  addDebt(debt: NewDebt): Promise<number>;
+  updateDebt(id: number, details: DebtDetails): Promise<void>;
+  setDebtBalance(id: number, cents: number, on: string): Promise<void>;
+  deleteDebt(id: number): Promise<void>;
+  listGoals(): Promise<Goal[]>;
+  addGoal(goal: NewGoal): Promise<number>;
+  updateGoal(id: number, goal: NewGoal): Promise<void>;
+  deleteGoal(id: number): Promise<void>;
+  /** An investment account's holdings snapshots, oldest first. */
+  accountSnapshots(sourceId: number): Promise<SavedSnapshot[]>;
   /** Set several budgets from `month` on, as one undoable change (the suggested budget). */
   applyBudgets(month: string, items: { categoryId: number; amountCents: number }[]): Promise<void>;
 
@@ -311,6 +343,8 @@ export const NEW_TAG_ORDER = [0, 7, 11, 9, 2, 8, 12, 4, 10, 1, 6, 13, 3, 5] as c
 export const TAG_MAX_NAME = 40;
 
 export interface MemoryIpcSeed {
+  /** Net worth to start with; a loan can name the bill that pays it (`paidByBill`), found once bills are saved. */
+  netWorth?: Partial<Omit<NetWorthStore, 'debts'>> & { debts?: (NetWorthStore['debts'][number] & { paidByBill?: string })[] };
   settings?: Record<string, string>;
   /** Bills saved before any are detected (the sample data's yearly, one-time and installment bills). */
   bills?: NewRecurring[];
@@ -426,6 +460,111 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const fxRates: FxRate[] = (seed.fxRates ?? []).map((r) => ({ ...r }));
   const inbox = createNotificationInbox();
   const importsLog = (seed.imports ?? []).map((i) => ({ ...i, transactionIds: [...i.transactionIds] }));
+  // ----- net worth (mirror crates/core/src/net_worth) -----
+  const worth: NetWorthStore = { ...emptyNetWorthStore(), ...structuredClone(seed.netWorth ?? {}) };
+  let nextWorthId = 1 + Math.max(0, ...[...worth.setBalances, ...worth.assets, ...worth.debts, ...worth.goals].map((x) => x.id));
+  const worthName = (name: string) => {
+    const n = name.trim();
+    if (!n) throw new Error('A name is needed');
+    return n;
+  };
+  const worthValue = (cents: number) => {
+    if (cents < 0) throw new Error("A value can't be below $0");
+  };
+  const checkDebt = (d: DebtDetails) => {
+    if (d.aprBp != null && (d.aprBp < 0 || d.aprBp > 10_000)) throw new Error('A rate is between 0% and 100%');
+    if (d.paymentCents != null && d.paymentCents <= 0) throw new Error('A payment is more than $0');
+    return worthName(d.name);
+  };
+  const checkGoal = (g: NewGoal) => {
+    if (g.targetCents <= 0) throw new Error('A goal is more than $0');
+    if (g.haveCents != null && g.haveCents < 0) throw new Error("What you have can't be below $0");
+    return worthName(g.name);
+  };
+  /** A positions file (mirrors import/positions.rs `import`): snapshots per account, a review the first time. */
+  const importPositions = async (profileId: number, path: string, text: string, p: Positions, options?: ImportOptions): Promise<ImportReport> => {
+    const hash = textHash(text);
+    const done = importsLog.find((i) => (i as { fileHash?: string }).fileHash === hash && sources.some((x) => x.id === i.sourceId && x.profileId === profileId));
+    const base = { sourceName: '', inserted: 0, duplicates: 0, skipped: 0, alreadyImported: false };
+    if (done) return { ...base, importId: done.id, sourceId: done.sourceId, sourceName: done.sourceName, alreadyImported: true };
+    const bank = p.broker;
+    const reviewed = options?.reviewedHash === hash;
+    const asOf = p.asOf ?? (reviewed ? (options?.asOf ?? null) : null);
+    const matched = p.accounts.map((a) => {
+      const owners = [...new Set(accountClues.filter((c) => c.kind === 'last4' && (c.value === `${bank}|${positionsEnding(a.number)}` || c.value === `|${positionsEnding(a.number)}`)).map((c) => c.sourceId))];
+      return owners.length === 1 ? owners[0] : null;
+    });
+    const answer = (n: string) => options?.positions?.find((c) => c.number === n)?.choice;
+    const always = options?.review === 'always' || ((options?.review ?? 'auto') === 'auto' && settings.get(REVIEW_ALL_SETTING) === '1');
+    const unanswered = p.accounts.some((a, i) => matched[i] == null && !(reviewed && answer(a.number)));
+    if (unanswered || asOf == null || (always && !reviewed)) {
+      return {
+        ...base,
+        sourceId: matched.find((m) => m != null) ?? 0,
+        needsPositions: {
+          fileHash: hash,
+          broker: bank,
+          format: p.format,
+          asOf,
+          accounts: p.accounts.map((a, i) => {
+            // A suggested name already taken (another account in this file, or one you have) adds its last four.
+            const plain = positionsName(bank, a);
+            const twice = p.accounts.filter((b) => positionsName(bank, b) === plain).length > 1;
+            const taken = matched[i] == null && sources.some((x) => x.profileId === profileId && x.name.toLowerCase() === plain.toLowerCase());
+            const suggested = twice || taken ? `${plain} ••${positionsEnding(a.number)}` : plain;
+            return { number: a.number, ending: positionsEnding(a.number), name: a.name, suggestedName: suggested, matchedSource: matched[i], totalCents: a.holdings.reduce((t, h) => t + h.valueCents, 0), holdings: a.holdings.length, note: a.note ?? undefined };
+          }),
+        },
+      };
+    }
+    const saved: { sourceId: number; name: string; totalCents: number }[] = [];
+    let firstImport: number | null = null;
+    p.accounts.forEach((a, i) => {
+      const c = reviewed ? answer(a.number) : undefined;
+      let sourceId: number | null = matched[i];
+      let remember = true;
+      if (c?.kind === 'existing') [sourceId, remember] = [c.sourceId, c.remember];
+      else if (c?.kind === 'new') {
+        sourceId = Math.max(0, ...sources.map((x) => x.id)) + 1;
+        remember = c.remember;
+        sources.push({ id: sourceId, profileId, name: c.account.name.trim(), kind: 'csv', institution: c.account.institution, currency: 'USD', accountType: c.account.accountType, color: c.account.color, defaultTagId: c.account.defaultTagId });
+      }
+      if (sourceId == null) return;
+      const value = `${bank}|${positionsEnding(a.number)}`;
+      if (remember && !accountClues.some((x) => x.sourceId === sourceId && x.kind === 'last4' && x.value === value)) {
+        accountClues.push({ id: Math.max(0, ...accountClues.map((x) => x.id)) + 1, sourceId, kind: 'last4', value });
+      }
+      const source = sources.find((x) => x.id === sourceId)!;
+      const importId = Math.max(0, ...importsLog.map((x) => x.id)) + 1;
+      firstImport ??= importId;
+      importsLog.push({ id: importId, sourceId, sourceName: source.name, fileName: fileName(path), importedAt: new Date().toISOString(), importedRows: a.holdings.length, skippedRows: 0, transactionIds: [], fileHash: hash } as (typeof importsLog)[number]);
+      // One snapshot per account per day.
+      worth.snapshots = worth.snapshots.filter((x) => !(x.sourceId === sourceId && x.asOf === asOf));
+      const costs = a.holdings.map((h) => h.costCents).filter((c): c is number => c != null);
+      const total = a.holdings.reduce((t, h) => t + h.valueCents, 0);
+      worth.snapshots.push({ id: nextWorthId++, sourceId, asOf, importId, totalCents: total, costCents: costs.length ? costs.reduce((x, y) => x + y, 0) : null, opening: false, fromStatement: false, holdings: structuredClone(a.holdings) });
+      saved.push({ sourceId, name: source.name, totalCents: total });
+    });
+    return { ...base, importId: firstImport, sourceId: saved[0]?.sourceId ?? 0, sourceName: saved[0]?.name ?? '', positions: { asOf, format: p.format, accounts: saved } };
+  };
+  const worthData = (): NetWorthData => {
+    // A seeded loan paid by a bill named in the seed: find the bill once bills are saved.
+    for (const d of worth.debts as (NetWorthStore['debts'][number] & { paidByBill?: string })[]) {
+      if (d.paidByBill == null) continue;
+      ensureSeeded();
+      d.paidBy = saved.find((b) => b.name === d.paidByBill)?.id ?? null;
+      delete d.paidByBill;
+    }
+    const s = shown();
+    return {
+      store: worth,
+      sources,
+      transactions,
+      statements: importsLog.flatMap((i) => (i.balanceCents != null && i.balanceOn ? [{ id: i.id, sourceId: i.sourceId, cents: i.balanceCents, on: i.balanceOn }] : [])),
+      toDisplay: (cents, currency, on) => (currency === s.display.currency ? cents : s.transaction(cents, currency, on)),
+      startDay: readStartDay(settings.get(MONTH_START_SETTING) ?? null),
+    };
+  };
 
   // ----- budget plan (mirror `budgets.rs`) -----
   const plan: BudgetPlan = { months: [], groups: [], rollovers: [] };
@@ -1238,6 +1377,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const imp = importsLog.find((i) => i.id === id);
       if (!imp) return 0;
       const removed = await this.deleteTransactions(imp.transactionIds);
+      // A positions file's snapshots go with it (as ON DELETE CASCADE).
+      worth.snapshots = worth.snapshots.filter((x) => x.importId !== id);
       importsLog.splice(importsLog.indexOf(imp), 1);
       return removed;
     },
@@ -1481,6 +1622,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     },
     async deleteRecurring(id) {
       for (const t of transactions) if (t.recurringId === id) t.recurringId = null;
+      // A loan it paid stays, unlinked (as ON DELETE SET NULL).
+      for (const d of worth.debts) if (d.paidBy === id) d.paidBy = null;
       const i = saved.findIndex((x) => x.id === id);
       if (i >= 0) saved.splice(i, 1);
     },
@@ -1571,6 +1714,79 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         categoryById(c.categoryId).budgetCents = c.amountCents;
         plan.months = plan.months.filter((m) => !(m.categoryId === c.categoryId && m.month >= month));
       }
+    },
+    async netWorth(profileId, today) {
+      return netWorthSummary(worthData(), profileId, today);
+    },
+    async netWorthHistory(profileId, from, to, stepDays) {
+      return netWorthHistory(worthData(), profileId, from, to, stepDays);
+    },
+    async setAccountBalance(sourceId, cents, on) {
+      worth.setBalances.push({ id: nextWorthId++, sourceId, cents, on });
+    },
+    async addAsset(a) {
+      const name = worthName(a.name);
+      worthValue(a.cents);
+      const id = nextWorthId++;
+      worth.assets.push({ id, name, kind: a.kind, profileId: a.profileId, values: [{ cents: a.cents, on: a.on }] });
+      return id;
+    },
+    async setAssetValue(id, cents, on) {
+      worthValue(cents);
+      worth.assets.find((a) => a.id === id)?.values.push({ cents, on });
+    },
+    async updateAsset(id, name, kind, profileId) {
+      const a = worth.assets.find((x) => x.id === id);
+      if (a) Object.assign(a, { name: worthName(name), kind, profileId });
+    },
+    async deleteAsset(id) {
+      worth.assets = worth.assets.filter((a) => a.id !== id);
+    },
+    async addDebt(d) {
+      const name = checkDebt(d);
+      worthValue(d.cents);
+      const id = nextWorthId++;
+      worth.debts.push({ id, name, kind: d.kind, profileId: d.profileId, aprBp: d.aprBp, paymentCents: d.paymentCents, paidBy: d.paidBy, balances: [{ cents: d.cents, on: d.on }] });
+      return id;
+    },
+    async updateDebt(id, details) {
+      const name = checkDebt(details);
+      const d = worth.debts.find((x) => x.id === id);
+      if (d) Object.assign(d, { ...details, name });
+    },
+    async setDebtBalance(id, cents, on) {
+      worthValue(cents);
+      worth.debts.find((d) => d.id === id)?.balances.push({ cents, on });
+    },
+    async deleteDebt(id) {
+      worth.debts = worth.debts.filter((d) => d.id !== id);
+    },
+    async listGoals() {
+      return worth.goals.map((g) => ({ ...g }));
+    },
+    async addGoal(g) {
+      const name = checkGoal(g);
+      const id = nextWorthId++;
+      worth.goals.push({ ...g, name, id });
+      return id;
+    },
+    async updateGoal(id, g) {
+      const name = checkGoal(g);
+      const i = worth.goals.findIndex((x) => x.id === id);
+      if (i >= 0) worth.goals[i] = { ...g, name, id };
+    },
+    async deleteGoal(id) {
+      worth.goals = worth.goals.filter((g) => g.id !== id);
+    },
+    async accountSnapshots(sourceId) {
+      return worth.snapshots
+        .filter((x) => x.sourceId === sourceId)
+        .sort((a, b) => a.asOf.localeCompare(b.asOf) || a.id - b.id)
+        .map((x) => {
+          const copy = structuredClone(x) as Partial<typeof x>;
+          delete copy.importId;
+          return copy as SavedSnapshot;
+        });
     },
     async applyRebalance(changes, scope, month) {
       checkMonth(month);
@@ -1881,11 +2097,13 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     // A simple CSV import for tests and the preview (date, description and amount columns), mirroring how the app
     // recognizes the account or asks which one it is. The app's importer reads many more layouts.
     async importCsvText(profileId, path, text, account, options) {
+      const held = readPositionsCsv(text);
+      if (held) return importPositions(profileId, path, text, held, options);
       const lines = text.trim().split(/\r?\n/).map((l) => l.split(',').map((c) => c.trim()));
       const head = lines[0].map((h) => h.toLowerCase());
       const col = (re: RegExp) => head.findIndex((h) => re.test(h));
       const [dateCol, descCol, amountCol] = [col(/date/), col(/description|memo/), col(/amount/)];
-      if (dateCol < 0 || descCol < 0 || amountCol < 0) throw new Error('unrecognized CSV header');
+      if (dateCol < 0 || descCol < 0 || amountCol < 0) throw new Error(UNKNOWN_CSV);
       const rows = lines.slice(1).map((c) => ({ postedOn: c[dateCol], description: c[descCol], amountCents: Math.round(Number(c[amountCol]) * 100) }));
       const name = fileName(path);
       const spaced = name.replace(/[_.-]/g, ' ').replace(/([a-z])(\d)/gi, '$1 $2');
@@ -1992,7 +2210,9 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         const merchant = rows[place]?.description.toLowerCase();
         for (const t of transactions) if (added.includes(t.id) && t.merchant === merchant) t.categoryId = categoryId;
       }
-      importsLog.push({ id: Math.max(0, ...importsLog.map((i) => i.id)) + 1, sourceId: target.id, sourceName: target.name, fileName: name, importedAt: new Date().toISOString(), importedRows: added.length, skippedRows: duplicates, transactionIds: added });
+      // The statement's closing balance, when it has a balance column (mirrors import/balance.rs); net worth reads it.
+      const closing = csvBalance(lines);
+      importsLog.push({ id: Math.max(0, ...importsLog.map((i) => i.id)) + 1, sourceId: target.id, sourceName: target.name, fileName: name, importedAt: new Date().toISOString(), importedRows: added.length, skippedRows: duplicates, transactionIds: added, balanceCents: closing?.cents ?? null, balanceOn: closing?.on ?? null });
       // Mirrors `recurrings::after_import`: a payment plan that says "N OF M" becomes a bill.
       if (seeded) planBills();
       return { sourceId: target.id, sourceName: target.name, inserted: added.length, duplicates, skipped: 0, alreadyImported: false };
@@ -2183,8 +2403,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const capture = () =>
     structuredClone({
       profiles, sources, transactions, groups, categories, children, importsLog, plan, tags, duplicateFlags, saved, accountClues,
-      optedOut, dismissed, learned, rules, checks, prices, apart,
-      counters: { nextCatId, nextTxId, nextProfileId, nextTagId, otherId, nextRecurringId, seeded, nextRuleId, nextCheckId, nextPriceId },
+      optedOut, dismissed, learned, rules, checks, prices, apart, worth,
+      counters: { nextCatId, nextTxId, nextProfileId, nextTagId, otherId, nextRecurringId, seeded, nextRuleId, nextCheckId, nextPriceId, nextWorthId },
     });
   type Snapshot = ReturnType<typeof capture>;
   const restore = (s: Snapshot) => {
@@ -2211,7 +2431,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     for (const v of s.dismissed) dismissed.add(v);
     learned.clear();
     for (const [k, v] of s.learned) learned.set(k, v);
-    ({ nextCatId, nextTxId, nextProfileId, nextTagId, otherId, nextRecurringId, seeded, nextRuleId, nextCheckId, nextPriceId } = s.counters);
+    Object.assign(worth, structuredClone(s.worth));
+    ({ nextCatId, nextTxId, nextProfileId, nextTagId, otherId, nextRecurringId, seeded, nextRuleId, nextCheckId, nextPriceId, nextWorthId } = s.counters);
   };
   const history = createUndoStack(capture, restore, (a, b) => JSON.stringify(serializable(a)) === JSON.stringify(serializable(b)));
   for (const [name, label] of Object.entries(UNDO_LABELS)) {

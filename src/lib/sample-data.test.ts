@@ -113,3 +113,34 @@ describe('sample bills that are spread over the year (set-aside)', () => {
     expect(bills.filter((b) => b.merchant === 'affirm')).toHaveLength(1);
   });
 });
+
+describe('sample data: net worth', () => {
+  it('has a statement balance, a card set by hand and rolled forward, one account to fill in, a home, a car, a loan paid by a bill and a goal', async () => {
+    const today = new Date(2026, 10, 30);
+    const ipc = createMemoryIpc(sampleSeed(today));
+    const nw = await ipc.netWorth(null, '2026-11-30');
+    const by = (name: string) => nw.accounts.find((a) => a.name === name)!;
+    expect(by('Citi Checking').balance).toMatchObject({ origin: 'statement' });
+    expect(by('Amex Gold').balance).toMatchObject({ origin: 'set' });
+    expect(by('Amex Gold').balance!.since).toBeGreaterThan(0);
+    expect(by('Citi Costco').balance).toBeNull();
+    expect(nw.missingBalances).toBe(1);
+    expect(nw.assets.map((a) => a.kind).sort()).toEqual(['home', 'vehicle']);
+    const laptop = nw.debts.find((d) => d.name === 'Laptop')!;
+    expect(laptop.paidBy).not.toBeNull();
+    expect(laptop.balance!.estimate).toBe(true);
+    expect((await ipc.listGoals()).map((g) => g.name)).toEqual(['Emergency fund']);
+  });
+});
+
+describe('sample data: investments', () => {
+  it('has a Fidelity account with holdings in two snapshots', async () => {
+    const ipc = createMemoryIpc(sampleSeed(new Date(2026, 10, 30)));
+    const nw = await ipc.netWorth(null, '2026-11-30');
+    const fidelity = nw.accounts.find((a) => a.name === 'Fidelity Individual')!;
+    expect(fidelity.investment).toMatchObject({ asOf: '2026-11-28' });
+    const snaps = await ipc.accountSnapshots(fidelity.sourceId);
+    expect(snaps.map((s) => s.asOf)).toEqual(['2026-10-31', '2026-11-28']);
+    expect(snaps[1].holdings.map((h) => h.kind)).toContain('cash');
+  });
+});

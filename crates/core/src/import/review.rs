@@ -35,7 +35,7 @@ pub struct RowCategory {
     pub category_id: i64,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ImportOptions {
     pub review: ReviewMode,
@@ -44,6 +44,20 @@ pub struct ImportOptions {
     pub categories: Vec<RowCategory>,
     /// The file you reviewed; the same file imports with your choices, a different one is reviewed again.
     pub reviewed_hash: Option<String>,
+    /// A positions file: which SlayBudget account each of its accounts is.
+    #[serde(default)]
+    pub positions: Vec<PositionsChoice>,
+    /// A positions file's date, when the file doesn't say.
+    #[serde(default)]
+    pub as_of: Option<chrono::NaiveDate>,
+}
+
+/// Your answer for one account in a positions file (by its number as the file writes it).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PositionsChoice {
+    pub number: String,
+    pub choice: Choice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +119,10 @@ pub fn import_with(
     opts: &ImportOptions,
 ) -> Result<ImportReport> {
     let hash = hash_of(&file);
+    // A positions file (what investment accounts hold) is never a statement: it saves snapshots, not rows.
+    if let Some(positions) = super::positions::read(&file)? {
+        return super::positions::import(conn, profile_id, path, &hash, positions, opts);
+    }
     let row_choices = RowChoices {
         leave_out: opts.leave_out.iter().copied().collect(),
         categories: opts
@@ -158,6 +176,8 @@ pub fn import_with(
                 flags: Vec::new(),
                 needs_account: None,
                 needs_review: Some(preview),
+                positions: None,
+                needs_positions: None,
             })
         }
         Err(e) => {

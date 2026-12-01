@@ -55,6 +55,7 @@ export async function importOne(
     if (kind === 'csv') report = await deps.ipc.importCsvText(profileId, path, await deps.readText(file), account, options);
     else if (kind === 'ofx') report = await deps.ipc.importOfxText(profileId, path, await deps.readText(file), account, options);
     else if (kind === 'pdf') report = await deps.ipc.importPdfDoc(profileId, path, await deps.extractPdf(file), deps.hashFile(file), account, options);
+    else if (/\.xlsx?$/i.test(file.name)) return { name: file.name, error: 'An Excel file. Save it as CSV and drop it again' };
     else return { name: file.name, error: 'Unsupported file type' };
     return { name: file.name, report, file, account };
   } catch (e) {
@@ -113,7 +114,7 @@ export function summarize(results: FileResult[]): { imported: number; duplicates
   for (const r of results) {
     if (r.error) failed++;
     else if (r.report?.needsAccount && !r.skipped) waiting++;
-    else if (r.report?.needsReview) {
+    else if (r.report?.needsReview || r.report?.needsPositions) {
       if (!r.skipped) reviewing++;
     }
     else if (r.report) {

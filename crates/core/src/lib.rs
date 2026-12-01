@@ -18,6 +18,7 @@ pub mod fx;
 pub mod habits;
 pub mod import;
 pub mod imports;
+pub mod net_worth;
 pub mod notifications;
 pub mod price_changes;
 pub mod profiles;

@@ -1,0 +1,76 @@
+{
+ "note": "brokerage-import: what the Rust core and the memory IPC must read from positions_fidelity.csv (made up).",
+ "asOf": "2026-11-30",
+ "accounts": [
+  {
+   "number": "Z99990001",
+   "name": "Individual - TOD",
+   "suggestedName": "Fidelity Individual - TOD",
+   "totalCents": 2377698,
+   "holdings": [
+    {
+     "symbol": "FZFXX",
+     "description": "HELD IN MONEY MARKET",
+     "kind": "cash",
+     "quantityMicros": null,
+     "priceMicros": null,
+     "valueCents": 25000,
+     "costCents": null
+    },
+    {
+     "symbol": "AAPL",
+     "description": "APPLE INC",
+     "kind": "ticker",
+     "quantityMicros": 10500000,
+     "priceMicros": 200000000,
+     "valueCents": 210000,
+     "costCents": 150000
+    },
+    {
+     "symbol": "ELFY",
+     "description": "ALPS ETF TR ELECTRIFICATION",
+     "kind": "ticker",
+     "quantityMicros": 20125000,
+     "priceMicros": 36123400,
+     "valueCents": 72698,
+     "costCents": 73000
+    },
+    {
+     "symbol": "VOO",
+     "description": "VANGUARD INDEX FUNDS S&P 500 ETF USD",
+     "kind": "ticker",
+     "quantityMicros": 30000000,
+     "priceMicros": 690000000,
+     "valueCents": 2070000,
+     "costCents": 2100000
+    }
+   ]
+  },
+  {
+   "number": "12345",
+   "name": "ACME CORP",
+   "suggestedName": "ACME CORP 401(k)",
+   "totalCents": 2500015,
+   "holdings": [
+    {
+     "symbol": "123456789",
+     "description": "VANGUARD TARGET 2055",
+     "kind": "fund",
+     "quantityMicros": 100001000,
+     "priceMicros": 150000000,
+     "valueCents": 1500015,
+     "costCents": 1000000
+    },
+    {
+     "symbol": "DOXFX",
+     "description": "DODGE & COX INT SK X",
+     "kind": "ticker",
+     "quantityMicros": 500000000,
+     "priceMicros": 20000000,
+     "valueCents": 1000000,
+     "costCents": 800000
+    }
+   ]
+  }
+ ]
+}

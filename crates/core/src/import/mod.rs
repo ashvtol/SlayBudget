@@ -9,6 +9,7 @@ pub mod ofx;
 pub mod pdf;
 pub mod pipeline;
 pub mod plaid;
+pub mod positions;
 pub mod qif;
 pub mod review;
 

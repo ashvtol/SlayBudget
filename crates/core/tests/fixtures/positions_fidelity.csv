@@ -1,0 +1,13 @@
+Account number,Account name,Symbol,Description,Quantity,Last price,Last price change,Current value,Today's gain/loss dollar,Today's gain/loss percent,Total gain/loss dollar,Total gain/loss percent,Percent of account,Cost basis total,Average cost basis,Type
+Z99990001,Individual - TOD,FZFXX**,HELD IN MONEY MARKET,,,,$250.00,,,,,1.05%,,,Cash,
+Z99990001,Individual - TOD,AAPL,APPLE INC,10.5,$200.00,-$1.50,$2100.00,-$15.75,-0.74%,+$600.00,+40.00%,8.80%,$1500.00,$142.86,Cash,
+Z99990001,Individual - TOD,ELFY,ALPS ETF TR ELECTRIFICATION,20.125,$36.1234,+$0.3873,$726.98,+$7.79,+1.07%,-$3.02,-0.41%,3.05%,$730.00,$36.27,Cash,
+Z99990001,Individual - TOD,VOO,VANGUARD INDEX FUNDS S&P 500 ETF USD,30,$690.00,+$3.05,$20700.00,+$91.50,+0.44%,-$300.00,-1.43%,87.10%,$21000.00,$700.00,Margin,
+12345,ACME CORP,123456789,VANGUARD TARGET 2055,100.001,$150.00,+$2.63,$15000.15,$0.00,0.00%,+$5000.15,+50.00%,60.00%,$10000.00,$100.00,,
+12345,ACME CORP,DOXFX,DODGE & COX INT SK X,500,$20.00,+$0.03,$10000.00,+$15.00,+0.15%,+$2000.00,+25.00%,40.00%,$8000.00,$16.00,,
+
+"The data and information in this spreadsheet is provided to you solely for your use and is not for distribution. The spreadsheet is provided for informational purposes only."
+
+"Brokerage services are provided by Fidelity Brokerage Services LLC (FBS). Both are Fidelity Investment companies and members SIPC, NYSE."
+
+"Date downloaded Nov-30-2026 9:05 a.m ET"

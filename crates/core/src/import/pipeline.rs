@@ -49,6 +49,12 @@ pub struct ImportReport {
     /// Set when the import paused for review (a new account, or Review every import): nothing was saved.
     #[serde(default)]
     pub needs_review: Option<super::review::ImportPreview>,
+    /// A positions file was saved: what each account held, as of its date.
+    #[serde(default)]
+    pub positions: Option<super::positions::PositionsReport>,
+    /// A positions file paused for review (an account seen for the first time, or no date): nothing was saved.
+    #[serde(default)]
+    pub needs_positions: Option<super::positions::PositionsPreview>,
 }
 
 /// What you chose in review: rows (by their place in the file) to leave out, and categories you set.
@@ -281,6 +287,8 @@ pub fn import_rows_with(
                 flags: Vec::new(),
                 needs_account: None,
                 needs_review: None,
+                positions: None,
+                needs_positions: None,
             },
             outcomes,
         ));
@@ -387,6 +395,8 @@ pub fn import_rows_with(
             flags,
             needs_account: None,
             needs_review: None,
+            positions: None,
+            needs_positions: None,
         },
         outcomes,
     ))
@@ -454,6 +464,8 @@ fn already_imported_anywhere(
             flags: Vec::new(),
             needs_account: None,
             needs_review: None,
+            positions: None,
+            needs_positions: None,
         }),
     )
 }
@@ -714,6 +726,8 @@ pub fn import_file_with(
                             preview,
                         }),
                         needs_review: None,
+                        positions: None,
+                        needs_positions: None,
                     },
                     Vec::new(),
                     false,

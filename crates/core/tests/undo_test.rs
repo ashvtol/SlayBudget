@@ -358,3 +358,38 @@ fn undoing_a_named_step_refuses_when_another_step_came_after_it() {
     );
     assert_ne!(by(&conn, "UBER TRIP 1").category_id, Some(groceries));
 }
+
+#[test]
+fn net_worth_edits_undo_and_redo() {
+    use slaybudget_core::net_worth::storage::{self, AssetKind, NewAsset};
+    let (conn, _, mut stack) = setup();
+    let source: i64 = conn
+        .query_row("SELECT id FROM sources LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let on = chrono::NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+    stack
+        .record(&conn, "Set Balance", |c| {
+            storage::set_balance(c, source, 500_000, on)
+        })
+        .unwrap();
+    stack
+        .record(&conn, "Add Asset", |c| {
+            storage::add_asset(
+                c,
+                &NewAsset {
+                    name: "Home".into(),
+                    kind: AssetKind::Home,
+                    profile_id: None,
+                    cents: 42_000_000,
+                    on,
+                },
+            )
+        })
+        .unwrap();
+    assert_eq!(stack.undo(&conn).unwrap().as_deref(), Some("Add Asset"));
+    assert!(storage::assets(&conn).unwrap().is_empty());
+    assert_eq!(stack.undo(&conn).unwrap().as_deref(), Some("Set Balance"));
+    assert!(storage::set_balances(&conn).unwrap().is_empty());
+    stack.redo(&conn).unwrap();
+    assert_eq!(storage::set_balances(&conn).unwrap().len(), 1);
+}

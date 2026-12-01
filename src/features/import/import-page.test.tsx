@@ -460,3 +460,101 @@ describe('ImportPage: review before saving', () => {
     expect((await ipc.listSources()).filter((s) => s.name === 'Sapphire')).toHaveLength(1);
   });
 });
+
+describe('ImportPage: a positions file', () => {
+  it('reviews the file\'s accounts, then saves their holdings (no transactions)', async () => {
+    const { default: positionsCsv } = await import('../../../crates/core/tests/fixtures/positions_fidelity.csv?raw');
+    setProfiles();
+    const ipc = createMemoryIpc({ settings: { recurrings_seeded: '1' } });
+    const d: ImportDeps = { ipc, readText: (f) => f.text(), extractPdf: vi.fn(), hashFile: (f) => f.name };
+    const user = userEvent.setup();
+    render(<ImportPage deps={d} />);
+    await user.upload(screen.getByLabelText('Choose files'), new File([positionsCsv], 'Portfolio_Positions_Nov-30-2026.csv', { type: 'text/csv' }));
+    const review = await screen.findByRole('region', { name: 'Review Portfolio_Positions_Nov-30-2026.csv' });
+    expect(review).toHaveTextContent('Holdings as of Nov 30, 2026');
+    expect(review).toHaveTextContent('Individual - TOD ••0001');
+    expect(review).toHaveTextContent('ACME CORP ••2345');
+    expect(within(review).getByRole('textbox', { name: 'Name for Individual - TOD ••0001' })).toHaveValue('Fidelity Individual - TOD');
+    expect(within(review).getByRole('textbox', { name: 'Name for ACME CORP ••2345' })).toHaveValue('ACME CORP 401(k)');
+    await user.click(within(review).getByRole('button', { name: 'Import holdings' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('Fidelity positions · 2 accounts · as of Nov 30');
+    expect(await ipc.listTransactions({})).toEqual([]);
+    expect((await ipc.netWorth(null, '2026-12-01')).accounts.filter((a) => a.investment).map((a) => a.name)).toEqual(['ACME CORP 401(k)', 'Fidelity Individual - TOD']);
+  });
+});
+
+describe('ImportPage: smoothly across sources', () => {
+  async function page() {
+    setProfiles();
+    const ipc = createMemoryIpc({ settings: { recurrings_seeded: '1' } });
+    const d: ImportDeps = { ipc, readText: (f) => f.text(), extractPdf: vi.fn(), hashFile: (f) => f.name };
+    render(<ImportPage deps={d} />);
+    return ipc;
+  }
+  const file = (text: string, name: string) => new File([text], name, { type: 'text/csv' });
+
+  it('a drop of five mixed files: five result lines, the two reviews one at a time, nothing saved for the two it cannot read', async () => {
+    const { default: fidelity } = await import('../../../crates/core/tests/fixtures/positions_fidelity.csv?raw');
+    const { default: schwab } = await import('../../../crates/core/tests/fixtures/positions/schwab_all_accounts.csv?raw');
+    const ipc = await page();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Choose files'), [
+      file('Date,Description,Amount\n2026-11-02,Coffee,-4.50\n', 'checking.csv'),
+      file(fidelity, 'Portfolio_Positions.csv'),
+      file(schwab, 'All-Accounts-Positions.csv'),
+      new File(['PK'], 'holdings.xlsx'),
+      file('Name,Color\nA,red\n', 'colors.csv'),
+    ]);
+    // One review at a time, in file order: Fidelity first, Schwab waits.
+    const first = await screen.findByRole('region', { name: 'Review Portfolio_Positions.csv' });
+    expect(screen.queryByRole('region', { name: 'Review All-Accounts-Positions.csv' })).not.toBeInTheDocument();
+    expect(first).toHaveTextContent('Fidelity positions');
+    const results = screen.getByRole('region', { name: 'Import results' });
+    const line = (name: string) => within(results).getByText(name).parentElement!;
+    expect(line('holdings.xlsx')).toHaveTextContent('Save it as CSV and drop it again');
+    expect(line('colors.csv')).toHaveTextContent('Not a statement or holdings file SlayBudget knows');
+    expect(line('All-Accounts-Positions.csv')).toHaveTextContent('Schwab positions · waiting for review');
+    await user.click(within(first).getByRole('button', { name: 'Import holdings' }));
+    const second = await screen.findByRole('region', { name: 'Review All-Accounts-Positions.csv' });
+    expect(second).toHaveTextContent('Schwab positions');
+    await user.click(within(second).getByRole('button', { name: 'Import holdings' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument());
+    expect(line('Portfolio_Positions.csv')).toHaveTextContent('Fidelity positions · 2 accounts');
+    expect(line('All-Accounts-Positions.csv')).toHaveTextContent('Schwab positions · 3 accounts');
+    // A new bank statement asks for its account, as always; the positions files never added transactions.
+    expect(line('checking.csv')).toHaveTextContent('needs an account');
+    expect(await ipc.listTransactions({})).toEqual([]);
+    expect((await ipc.listImports()).map((i) => i.fileName).sort()).toEqual(['All-Accounts-Positions.csv', 'All-Accounts-Positions.csv', 'All-Accounts-Positions.csv', 'Portfolio_Positions.csv', 'Portfolio_Positions.csv']);
+  });
+
+  it('two files for the same new account: the second goes into the account the first review made, not a second one', async () => {
+    const { default: all } = await import('../../../crates/core/tests/fixtures/positions/schwab_all_accounts.csv?raw');
+    const { default: one } = await import('../../../crates/core/tests/fixtures/positions/schwab_individual.csv?raw');
+    const ipc = await page();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Choose files'), [file(all, 'All-Accounts.csv'), file(one.replace('...321', '...111'), 'Individual.csv')]);
+    const first = await screen.findByRole('region', { name: 'Review All-Accounts.csv' });
+    await user.click(within(first).getByRole('button', { name: 'Import holdings' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Review / })).not.toBeInTheDocument());
+    const names = (await ipc.listSources()).map((s) => s.name);
+    expect(names.filter((n) => n.startsWith('Schwab Individual'))).toEqual(['Schwab Individual']);
+    expect(within(screen.getByRole('region', { name: 'Import results' })).getByText('Individual.csv').parentElement).toHaveTextContent('Schwab positions · Schwab Individual');
+  });
+
+  it('a Coinbase file reviews with its estimate note', async () => {
+    const { default: coinbase } = await import('../../../crates/core/tests/fixtures/positions/coinbase_new.csv?raw');
+    await page();
+    await userEvent.setup().upload(screen.getByLabelText('Choose files'), file(coinbase, 'coinbase.csv'));
+    const review = await screen.findByRole('region', { name: 'Review coinbase.csv' });
+    expect(review).toHaveTextContent('Coinbase history');
+    expect(review).toHaveTextContent("values use each asset's last transaction price");
+  });
+
+  it('says what it can import', async () => {
+    await page();
+    const help = screen.getByRole('group', { name: 'What can I import?' });
+    await userEvent.setup().click(within(help).getByText('What can I import?'));
+    for (const t of ['Schwab', 'Vanguard', 'E*TRADE', 'Merrill', 'Robinhood', 'Kraken', 'Coinbase', 'OFX']) expect(help).toHaveTextContent(t);
+  });
+});

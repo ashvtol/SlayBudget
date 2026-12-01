@@ -5,6 +5,31 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-30
+### Added
+- **Net worth** (⌘8). Every account's balance, from your statement when it says one or set by you once ("I owe" for a
+  card), moving with your transactions since and saying where it comes from ("From your Nov 28 statement · + 6
+  transactions since"). Add your home, car and other assets, and loans with their rate, payment and payoff date; a loan
+  paid by one of your bills goes down with each payment, less its interest (an estimate until you set it again). A
+  chart from 1 month to all time, debts as a share of assets, and what you paid down this month. Every change can be
+  undone.
+- **Investments from your brokerage's files**: Fidelity's positions CSV (several accounts in one file, money-market
+  cash, funds without a ticker), Robinhood's monthly statements (holdings and cash at the month's end, and its opening
+  value the day before), and OFX/QFX investment downloads. The first file asks which accounts they are; later ones go
+  straight in. Net worth shows them under Investments with each holding's value, gain and share, and keeps each file
+  as history. No transactions are created and nothing is fetched from the internet.
+- **More brokerages and crypto**: holdings CSVs from Schwab (one account or All accounts), Vanguard, E*TRADE and
+  Merrill; Kraken's balance export (Spot and Earn wallets added up, fiat as cash) and Coinbase's transaction history
+  (quantities from every buy, send, reward and convert, valued at each asset's last price and marked as estimates).
+  Fidelity files are read whatever the header's capitals, with options and pending activity. Crypto and options are
+  holdings of their own.
+- **Import says what each file is** ("Schwab positions · 3 accounts · as of Jan 15"), takes statement and holdings
+  reviews one at a time, and has a **What can I import?** list with where to download each file. Robinhood's activity
+  CSV is refused with where to get a statement (it used to import as about a hundred tiny transactions); Excel files
+  are told to save as CSV; any other CSV it doesn't know is refused with the list of what works.
+- **Savings goals**: a target, a date if you like, and progress by hand or from an account ("$6,300 of $15,000 · 42% ·
+  $670 a month to reach it by Dec 2027"), with an emergency fund suggested at 6 months of spending.
+
 ## [0.14.0] - 2026-11-30
 ### Added
 - **Left to plan.** A Plan block on Categories checks that your budget fits your pay: take-home (suggested from your

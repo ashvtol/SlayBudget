@@ -1,0 +1,11 @@
+Transactions
+User,Alex Sample,0a1b2c3d4e5f
+ID,Timestamp,Transaction Type,Asset,Quantity Transacted,Price Currency,Price at Transaction,Subtotal,Total (inclusive of fees and/or spread),Fees and/or Spread,Notes
+a1,2026-10-01 12:00:00 UTC,Buy,BTC,0.02,USD,$80000.00,$1600.00,$1615.00,$15.00,Bought 0.02 BTC for 1615.00 USD
+a2,2026-10-05 09:30:00 UTC,Buy,ETH,2,USD,$2500.00,$5000.00,$5050.00,$50.00,Bought 2 ETH for 5050.00 USD
+a3,2026-11-02 18:00:00 UTC,Sell,BTC,-0.005,USD,$85000.00,$425.00,$420.00,$5.00,Sold 0.005 BTC for 420.00 USD
+a4,2026-11-20 10:00:00 UTC,Convert,ETH,-1,USD,$3000.00,$3000.00,$3000.00,$0.00,Converted 1 ETH to 3000 USDC
+a5,2026-12-01 08:00:00 UTC,Send,BTC,-0.001,USD,$88000.00,$88.00,$88.00,$0.00,Sent 0.001 BTC to 1Example
+a6,2026-12-15 08:00:00 UTC,Staking Income,ETH,0.01,USD,$3100.00,$31.00,$31.00,$0.00,
+a7,2027-01-05 14:03:11 UTC,Receive,SOL,3,USD,$200.00,$600.00,$600.00,$0.00,Received 3 SOL from an external account
+a8,2027-01-06 14:03:11 UTC,Send,SOL,-3,USD,$210.00,$630.00,$630.00,$0.00,Sent 3 SOL to an external account

@@ -376,7 +376,7 @@ pub fn generate(conn: &Connection, size: Size, seed: u64) -> Result<()> {
         Some(renewal.day()),
         Schedule::default(),
     )?;
-    bill(
+    let laptop = bill(
         "Laptop",
         "affirm inc payment",
         10_000,
@@ -398,6 +398,36 @@ pub fn generate(conn: &Connection, size: Size, seed: u64) -> Result<()> {
             due_on: NaiveDate::from_ymd_opt(2027, 4, 15),
             save_from: NaiveDate::from_ymd_opt(2026, 11, 1),
             ..Schedule::default()
+        },
+    )?;
+    // Net worth: balances a year back (so history rolls through a year of rows), a home, and a loan paid by a bill.
+    let year_ago = NaiveDate::from_ymd_opt(2025, 11, 28).unwrap_or_default();
+    crate::net_worth::storage::set_balance(conn, checking, 850_000, year_ago)?;
+    crate::net_worth::storage::set_balance(conn, savings, 1_200_000, year_ago)?;
+    crate::net_worth::storage::set_balance(conn, card, -140_000, year_ago)?;
+    crate::net_worth::storage::add_asset(
+        conn,
+        &crate::net_worth::storage::NewAsset {
+            name: "Home".into(),
+            kind: crate::net_worth::storage::AssetKind::Home,
+            profile_id: None,
+            cents: 42_000_000,
+            on: year_ago,
+        },
+    )?;
+    crate::net_worth::storage::add_debt(
+        conn,
+        &crate::net_worth::storage::NewDebt {
+            details: crate::net_worth::storage::DebtDetails {
+                name: "Laptop".into(),
+                kind: crate::net_worth::storage::DebtKind::Personal,
+                profile_id: None,
+                apr_bp: Some(1_200),
+                payment_cents: Some(10_000),
+                paid_by: Some(laptop),
+            },
+            cents: 120_000,
+            on: year_ago,
         },
     )?;
     Ok(())

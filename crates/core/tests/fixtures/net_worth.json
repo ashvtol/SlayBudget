@@ -1,0 +1,38 @@
+{
+  "note": "net-worth-core: the Rust core and the memory IPC must agree. One profile (1). Sources: 1 Checking (statement balance), 2 Amex (balance set), 3 Savings (none). Bill 1 pays the mortgage; transactions get ids 1.. in order.",
+  "today": "2026-12-02",
+  "sources": [
+    { "id": 1, "name": "Checking", "accountType": "checking" },
+    { "id": 2, "name": "Amex", "accountType": "card" },
+    { "id": 3, "name": "Savings", "accountType": "savings" }
+  ],
+  "statements": [{ "sourceId": 1, "cents": 421240, "on": "2026-11-28" }],
+  "setBalances": [{ "sourceId": 2, "cents": -124000, "on": "2026-11-20" }],
+  "transactions": [
+    { "sourceId": 1, "postedOn": "2026-11-28", "description": "ALREADY IN IT", "amountCents": -9999 },
+    { "sourceId": 1, "postedOn": "2026-11-29", "description": "SHELL", "amountCents": -5000 },
+    { "sourceId": 1, "postedOn": "2026-12-01", "description": "PAYROLL", "amountCents": 100000 },
+    { "sourceId": 1, "postedOn": "2026-12-01", "description": "MORTGAGE", "amountCents": -189000, "bill": 1 },
+    { "sourceId": 2, "postedOn": "2026-11-21", "description": "WHOLE FOODS", "amountCents": -30000 },
+    { "sourceId": 2, "postedOn": "2026-11-22", "description": "PAYMENT THANK YOU", "amountCents": 100000 }
+  ],
+  "asset": { "name": "Home", "kind": "home", "cents": 42000000, "on": "2026-11-01" },
+  "debt": { "name": "Mortgage", "kind": "mortgage", "aprBp": 610, "paymentCents": 189000, "paidBy": 1, "cents": 31000000, "on": "2026-11-15" },
+  "expect": {
+    "accounts": [
+      { "sourceId": 2, "cents": -54000, "origin": "set", "since": 2 },
+      { "sourceId": 1, "cents": 327240, "origin": "statement", "since": 3 },
+      { "sourceId": 3, "cents": null }
+    ],
+    "debt": { "cents": 30968583, "estimate": true, "payments": 1, "payoffMonths": 353 },
+    "missingBalances": 1,
+    "assetsCents": 42327240,
+    "debtsCents": 31022583,
+    "paidDownCents": 31417,
+    "history": [
+      { "on": "2026-11-12", "assetsCents": 42431239, "debtsCents": 124000 },
+      { "on": "2026-11-22", "assetsCents": 42431239, "debtsCents": 31054000 },
+      { "on": "2026-12-02", "assetsCents": 42327240, "debtsCents": 31022583 }
+    ]
+  }
+}

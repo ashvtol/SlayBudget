@@ -5,6 +5,7 @@ export const SECTIONS = [
   { id: 'dashboard', label: 'Dashboard', shortcut: '1' },
   { id: 'transactions', label: 'Transactions', shortcut: '2' },
   { id: 'cashflow', label: 'Cash flow', shortcut: '3' },
+  { id: 'networth', label: 'Net worth', shortcut: '8' },
   { id: 'categories', label: 'Categories', shortcut: '4' },
   { id: 'recurring', label: 'Recurrings', shortcut: '5' },
   { id: 'insights', label: 'Insights', shortcut: '6' },

@@ -1,0 +1,591 @@
+{
+ "lines": [
+  {
+   "y": 1000,
+   "items": [
+    {
+     "x": 40,
+     "text": "Robinhood"
+    }
+   ]
+  },
+  {
+   "y": 990,
+   "items": [
+    {
+     "x": 40,
+     "text": "500 Colonial Center Parkway, Suite 100, Lake Mary, FL 32746"
+    }
+   ]
+  },
+  {
+   "y": 980,
+   "items": [
+    {
+     "x": 40,
+     "text": "help@robinhood.com"
+    }
+   ]
+  },
+  {
+   "y": 970,
+   "items": [
+    {
+     "x": 40,
+     "text": "Page 1 of 5"
+    }
+   ]
+  },
+  {
+   "y": 960,
+   "items": [
+    {
+     "x": 40,
+     "text": "10/01/2026 to 10/31/2026"
+    }
+   ]
+  },
+  {
+   "y": 950,
+   "items": [
+    {
+     "x": 40,
+     "text": "Alex Sample"
+    }
+   ]
+  },
+  {
+   "y": 940,
+   "items": [
+    {
+     "x": 40,
+     "text": "Individual Account #:*****1234"
+    }
+   ]
+  },
+  {
+   "y": 930,
+   "items": [
+    {
+     "x": 40,
+     "text": "1 Example Street, Springfield, ST 00000"
+    }
+   ]
+  },
+  {
+   "y": 920,
+   "items": [
+    {
+     "x": 40,
+     "text": "Account Summary"
+    },
+    {
+     "x": 140,
+     "text": "Opening Balance"
+    },
+    {
+     "x": 240,
+     "text": "Closing Balance"
+    }
+   ]
+  },
+  {
+   "y": 910,
+   "items": [
+    {
+     "x": 40,
+     "text": "Net Account Balance"
+    },
+    {
+     "x": 140,
+     "text": "$5.00"
+    },
+    {
+     "x": 240,
+     "text": "$0.79"
+    }
+   ]
+  },
+  {
+   "y": 900,
+   "items": [
+    {
+     "x": 40,
+     "text": "Total Securities"
+    },
+    {
+     "x": 140,
+     "text": "$1,595.00"
+    },
+    {
+     "x": 240,
+     "text": "$1,699.21"
+    }
+   ]
+  },
+  {
+   "y": 890,
+   "items": [
+    {
+     "x": 40,
+     "text": "Portfolio Value"
+    },
+    {
+     "x": 140,
+     "text": "$1,600.00"
+    },
+    {
+     "x": 240,
+     "text": "$1,700.00"
+    }
+   ]
+  },
+  {
+   "y": 880,
+   "items": [
+    {
+     "x": 40,
+     "text": "Portfolio Allocation"
+    }
+   ]
+  },
+  {
+   "y": 870,
+   "items": [
+    {
+     "x": 40,
+     "text": "Equities"
+    }
+   ]
+  },
+  {
+   "y": 860,
+   "items": [
+    {
+     "x": 40,
+     "text": "100.00%"
+    }
+   ]
+  },
+  {
+   "y": 850,
+   "items": [
+    {
+     "x": 40,
+     "text": "Income and Expense Summary"
+    },
+    {
+     "x": 140,
+     "text": "This Period"
+    },
+    {
+     "x": 240,
+     "text": "Year to Date"
+    }
+   ]
+  },
+  {
+   "y": 840,
+   "items": [
+    {
+     "x": 40,
+     "text": "Dividends"
+    },
+    {
+     "x": 140,
+     "text": "$0.00"
+    },
+    {
+     "x": 240,
+     "text": "$4.20"
+    }
+   ]
+  },
+  {
+   "y": 830,
+   "items": [
+    {
+     "x": 40,
+     "text": "Page 2 of 5"
+    }
+   ]
+  },
+  {
+   "y": 820,
+   "items": [
+    {
+     "x": 40,
+     "text": "Portfolio Summary"
+    }
+   ]
+  },
+  {
+   "y": 810,
+   "items": [
+    {
+     "x": 40,
+     "text": "Securities Held in Account"
+    },
+    {
+     "x": 140,
+     "text": "Sym/Cusip"
+    },
+    {
+     "x": 240,
+     "text": "Acct Type"
+    },
+    {
+     "x": 340,
+     "text": "Qty"
+    },
+    {
+     "x": 440,
+     "text": "Price"
+    },
+    {
+     "x": 540,
+     "text": "Mkt Value"
+    },
+    {
+     "x": 640,
+     "text": "Est. Dividend Yield"
+    },
+    {
+     "x": 740,
+     "text": "% of Total Portfolio"
+    }
+   ]
+  },
+  {
+   "y": 800,
+   "items": [
+    {
+     "x": 40,
+     "text": "Apple"
+    }
+   ]
+  },
+  {
+   "y": 790,
+   "items": [
+    {
+     "x": 40,
+     "text": "Estimated Yield: 0.30%"
+    },
+    {
+     "x": 140,
+     "text": "AAPL"
+    },
+    {
+     "x": 240,
+     "text": "Margin"
+    },
+    {
+     "x": 340,
+     "text": "2.5"
+    },
+    {
+     "x": 440,
+     "text": "$200.00000"
+    },
+    {
+     "x": 540,
+     "text": "$500.00"
+    },
+    {
+     "x": 640,
+     "text": "$1.50"
+    },
+    {
+     "x": 740,
+     "text": "29.43%"
+    }
+   ]
+  },
+  {
+   "y": 780,
+   "items": [
+    {
+     "x": 40,
+     "text": "Robinhood Markets"
+    }
+   ]
+  },
+  {
+   "y": 770,
+   "items": [
+    {
+     "x": 40,
+     "text": "Estimated Yield: 0.00%"
+    },
+    {
+     "x": 140,
+     "text": "HOOD"
+    },
+    {
+     "x": 240,
+     "text": "Margin"
+    },
+    {
+     "x": 340,
+     "text": "10"
+    },
+    {
+     "x": 440,
+     "text": "$50.00000"
+    },
+    {
+     "x": 540,
+     "text": "$500.00"
+    },
+    {
+     "x": 640,
+     "text": "$0.00"
+    },
+    {
+     "x": 740,
+     "text": "29.43%"
+    }
+   ]
+  },
+  {
+   "y": 760,
+   "items": [
+    {
+     "x": 40,
+     "text": "Vanguard S&P 500 ETF"
+    }
+   ]
+  },
+  {
+   "y": 750,
+   "items": [
+    {
+     "x": 40,
+     "text": "Estimated Yield: 1.03%"
+    },
+    {
+     "x": 140,
+     "text": "VOO"
+    },
+    {
+     "x": 240,
+     "text": "Margin"
+    },
+    {
+     "x": 340,
+     "text": "1.075509"
+    },
+    {
+     "x": 440,
+     "text": "$650.12345"
+    },
+    {
+     "x": 540,
+     "text": "$699.21"
+    },
+    {
+     "x": 640,
+     "text": "$7.20"
+    },
+    {
+     "x": 740,
+     "text": "41.14%"
+    }
+   ]
+  },
+  {
+   "y": 740,
+   "items": [
+    {
+     "x": 40,
+     "text": "Total Securities"
+    },
+    {
+     "x": 140,
+     "text": "$1,699.21"
+    },
+    {
+     "x": 240,
+     "text": "$8.70"
+    },
+    {
+     "x": 340,
+     "text": "100.00%"
+    }
+   ]
+  },
+  {
+   "y": 730,
+   "items": [
+    {
+     "x": 40,
+     "text": "Brokerage Cash Balance"
+    },
+    {
+     "x": 140,
+     "text": "$0.79"
+    },
+    {
+     "x": 240,
+     "text": "0.05%"
+    }
+   ]
+  },
+  {
+   "y": 720,
+   "items": [
+    {
+     "x": 40,
+     "text": "Total Priced Portfolio"
+    },
+    {
+     "x": 140,
+     "text": "$1,700.00"
+    }
+   ]
+  },
+  {
+   "y": 710,
+   "items": [
+    {
+     "x": 40,
+     "text": "Page 3 of 5"
+    }
+   ]
+  },
+  {
+   "y": 700,
+   "items": [
+    {
+     "x": 40,
+     "text": "Account Activity"
+    }
+   ]
+  },
+  {
+   "y": 690,
+   "items": [
+    {
+     "x": 40,
+     "text": "Description"
+    },
+    {
+     "x": 140,
+     "text": "Symbol"
+    },
+    {
+     "x": 240,
+     "text": "Acct Type"
+    },
+    {
+     "x": 340,
+     "text": "Transaction"
+    },
+    {
+     "x": 440,
+     "text": "Date"
+    },
+    {
+     "x": 540,
+     "text": "Qty"
+    },
+    {
+     "x": 640,
+     "text": "Price"
+    },
+    {
+     "x": 740,
+     "text": "Debit"
+    },
+    {
+     "x": 840,
+     "text": "Credit"
+    }
+   ]
+  },
+  {
+   "y": 680,
+   "items": [
+    {
+     "x": 40,
+     "text": "Vanguard S&P 500 ETF"
+    }
+   ]
+  },
+  {
+   "y": 670,
+   "items": [
+    {
+     "x": 40,
+     "text": "CUSIP: 922908363"
+    }
+   ]
+  },
+  {
+   "y": 660,
+   "items": [
+    {
+     "x": 40,
+     "text": "Dividend Reinvestment"
+    },
+    {
+     "x": 140,
+     "text": "VOO"
+    },
+    {
+     "x": 240,
+     "text": "Margin"
+    },
+    {
+     "x": 340,
+     "text": "Buy"
+    },
+    {
+     "x": 440,
+     "text": "10/01/2026"
+    },
+    {
+     "x": 540,
+     "text": "0.002801"
+    },
+    {
+     "x": 640,
+     "text": "$699.56000"
+    },
+    {
+     "x": 740,
+     "text": "$1.96"
+    }
+   ]
+  },
+  {
+   "y": 650,
+   "items": [
+    {
+     "x": 40,
+     "text": "Total Funds Paid and Received"
+    },
+    {
+     "x": 140,
+     "text": "$1.96"
+    },
+    {
+     "x": 240,
+     "text": "$0.00"
+    }
+   ]
+  },
+  {
+   "y": 640,
+   "items": [
+    {
+     "x": 40,
+     "text": "Page 5 of 5"
+    }
+   ]
+  }
+ ],
+ "filename": "robinhood-oct.pdf",
+ "today": "2026-11-30"
+}

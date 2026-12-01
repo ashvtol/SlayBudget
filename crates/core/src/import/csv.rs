@@ -132,6 +132,9 @@ fn find(headers: &[String], names: &[&str]) -> Option<usize> {
         .position(|h| names.contains(&h.trim().to_lowercase().as_str()))
 }
 
+/// A CSV that's neither a statement nor a holdings file SlayBudget knows.
+pub const UNKNOWN_CSV: &str = "Not a statement or holdings file SlayBudget knows. These work: bank and card statements (CSV, PDF, OFX, QFX, QBO, QIF); Fidelity, Schwab, Vanguard, E*TRADE and Merrill holdings (CSV); Robinhood monthly statements (PDF); Kraken balances and Coinbase history (CSV); and any brokerage's OFX or QFX download.";
+
 fn detect(headers: &[String]) -> Result<(CsvLayout, Columns)> {
     let date = find(
         headers,
@@ -208,14 +211,10 @@ fn detect(headers: &[String]) -> Result<(CsvLayout, Columns)> {
         ],
     );
     let (Some(date), Some(description)) = (date, description) else {
-        return Err(CoreError::Invalid(
-            "CSV has no date and description columns".into(),
-        ));
+        return Err(CoreError::Invalid(UNKNOWN_CSV.into()));
     };
     if amount.is_none() && debit.is_none() && credit.is_none() {
-        return Err(CoreError::Invalid(
-            "CSV has no amount, debit or credit column".into(),
-        ));
+        return Err(CoreError::Invalid(UNKNOWN_CSV.into()));
     }
     let columns = Columns {
         date,

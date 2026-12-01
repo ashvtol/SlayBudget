@@ -727,6 +727,8 @@ pub struct ImportReportDto {
     pub flags: Vec<slaybudget_core::duplicates::DuplicateFlag>,
     pub needs_account: Option<slaybudget_core::accounts::NeedsAccount>,
     pub needs_review: Option<slaybudget_core::import::review::ImportPreview>,
+    pub positions: Option<slaybudget_core::import::positions::PositionsReport>,
+    pub needs_positions: Option<slaybudget_core::import::positions::PositionsPreview>,
 }
 
 impl From<ImportReport> for ImportReportDto {
@@ -742,6 +744,8 @@ impl From<ImportReport> for ImportReportDto {
             flags: r.flags,
             needs_account: r.needs_account,
             needs_review: r.needs_review,
+            positions: r.positions,
+            needs_positions: r.needs_positions,
         }
     }
 }
@@ -2605,4 +2609,156 @@ mod sort_history_tests {
             .unwrap();
         assert!(docs > 0.0, "the starter list and your rows stay learned");
     }
+}
+
+// ----- net worth (crates/core/src/net_worth) -----
+
+use slaybudget_core::net_worth::{self as net_worth_core, storage as worth};
+
+#[tauri::command]
+pub fn net_worth(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+    today: String,
+) -> IpcResult<net_worth_core::NetWorth> {
+    Ok(net_worth_core::summary(
+        &lock(&state),
+        profile_id,
+        parse_date(&today)?,
+    )?)
+}
+
+#[tauri::command]
+pub fn net_worth_history(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+    from: String,
+    to: String,
+    step_days: i64,
+) -> IpcResult<Vec<net_worth_core::Point>> {
+    Ok(net_worth_core::history(
+        &lock(&state),
+        profile_id,
+        parse_date(&from)?,
+        parse_date(&to)?,
+        step_days,
+    )?)
+}
+
+#[tauri::command]
+pub fn set_account_balance(
+    state: State<'_, AppState>,
+    source_id: i64,
+    cents: i64,
+    on: String,
+) -> IpcResult<()> {
+    let on = parse_date(&on)?;
+    recorded(&state, "Set Balance".into(), |c| {
+        worth::set_balance(c, source_id, cents, on).map(|_| ())
+    })
+}
+
+#[tauri::command]
+pub fn add_asset(state: State<'_, AppState>, asset: worth::NewAsset) -> IpcResult<i64> {
+    recorded(&state, "Add Asset".into(), |c| worth::add_asset(c, &asset))
+}
+
+#[tauri::command]
+pub fn set_asset_value(
+    state: State<'_, AppState>,
+    id: i64,
+    cents: i64,
+    on: String,
+) -> IpcResult<()> {
+    let on = parse_date(&on)?;
+    recorded(&state, "Update Value".into(), |c| {
+        worth::set_asset_value(c, id, cents, on)
+    })
+}
+
+#[tauri::command]
+pub fn update_asset(
+    state: State<'_, AppState>,
+    id: i64,
+    name: String,
+    kind: worth::AssetKind,
+    profile_id: Option<i64>,
+) -> IpcResult<()> {
+    recorded(&state, "Edit Asset".into(), |c| {
+        worth::update_asset(c, id, &name, kind, profile_id)
+    })
+}
+
+#[tauri::command]
+pub fn delete_asset(state: State<'_, AppState>, id: i64) -> IpcResult<()> {
+    recorded(&state, "Delete Asset".into(), |c| {
+        worth::delete_asset(c, id)
+    })
+}
+
+#[tauri::command]
+pub fn add_debt(state: State<'_, AppState>, debt: worth::NewDebt) -> IpcResult<i64> {
+    recorded(&state, "Add Loan".into(), |c| worth::add_debt(c, &debt))
+}
+
+#[tauri::command]
+pub fn update_debt(
+    state: State<'_, AppState>,
+    id: i64,
+    details: worth::DebtDetails,
+) -> IpcResult<()> {
+    recorded(&state, "Edit Loan".into(), |c| {
+        worth::update_debt(c, id, &details)
+    })
+}
+
+#[tauri::command]
+pub fn set_debt_balance(
+    state: State<'_, AppState>,
+    id: i64,
+    cents: i64,
+    on: String,
+) -> IpcResult<()> {
+    let on = parse_date(&on)?;
+    recorded(&state, "Update Balance".into(), |c| {
+        worth::set_debt_balance(c, id, cents, on)
+    })
+}
+
+#[tauri::command]
+pub fn delete_debt(state: State<'_, AppState>, id: i64) -> IpcResult<()> {
+    recorded(&state, "Delete Loan".into(), |c| worth::delete_debt(c, id))
+}
+
+#[tauri::command]
+pub fn list_goals(state: State<'_, AppState>) -> IpcResult<Vec<worth::Goal>> {
+    Ok(worth::goals(&lock(&state))?)
+}
+
+#[tauri::command]
+pub fn add_goal(state: State<'_, AppState>, goal: worth::NewGoal) -> IpcResult<i64> {
+    recorded(&state, "Add Goal".into(), |c| worth::add_goal(c, &goal))
+}
+
+#[tauri::command]
+pub fn update_goal(state: State<'_, AppState>, id: i64, goal: worth::NewGoal) -> IpcResult<()> {
+    recorded(&state, "Edit Goal".into(), |c| {
+        worth::update_goal(c, id, &goal)
+    })
+}
+
+#[tauri::command]
+pub fn delete_goal(state: State<'_, AppState>, id: i64) -> IpcResult<()> {
+    recorded(&state, "Delete Goal".into(), |c| worth::delete_goal(c, id))
+}
+
+#[tauri::command]
+pub fn account_snapshots(
+    state: State<'_, AppState>,
+    source_id: i64,
+) -> IpcResult<Vec<slaybudget_core::net_worth::holdings::SavedSnapshot>> {
+    Ok(slaybudget_core::net_worth::holdings::snapshots(
+        &lock(&state),
+        source_id,
+    )?)
 }

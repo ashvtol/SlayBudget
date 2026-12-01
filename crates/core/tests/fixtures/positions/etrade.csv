@@ -1,0 +1,19 @@
+Account Summary
+Account,Net Account Value,Total Gain $,Total Gain %,Day's Gain Unrealized $,Day's Gain Unrealized %,Available For Withdrawal,Cash Purchasing Power
+"Individual Brokerage -4321",4300.00,1100.00,34.38,20.00,0.47,300.00,300.00
+
+
+View Summary - All Positions
+Filters applied: 
+Symbol,Security type(s),Sort by,Sort order,
+,All,Symbol,Asc,
+
+Symbol,Last Price $,Change $,Change %,Quantity,Price Paid $,Day's Gain $,Total Gain $,Total Gain %,Value $
+NVDA,150.00,1.20,0.81,20.0000,100.00,24.00,1000.00,50.00,3000.0000
+QQQ Mar 19 '27 $500 Call,10.00,0.60,6.38,1.0000,9.00,60.00,100.00,11.11,1000.0000
+CASH,,,,,,,,,300.00,
+TOTAL,,,,,,,,,4300.00,
+
+
+
+Generated at Feb 03 2027 04:33 PM ET

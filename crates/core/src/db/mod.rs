@@ -57,11 +57,18 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../migrations/0023_category_index_plain.sql"),
     ),
     (24, include_str!("../../migrations/0024_once_and_ends.sql")),
+    (25, include_str!("../../migrations/0025_net_worth.sql")),
+    (26, include_str!("../../migrations/0026_holdings.sql")),
+    (
+        27,
+        include_str!("../../migrations/0027_crypto_holdings.sql"),
+    ),
 ];
 
 /// Migration 16 rewrites how every category is tracked, 17 and 18 change the recurrings table, and with 19 credits
-/// move to their charges' categories; 20, 21 and 24 add columns: the database is copied beside itself first.
-const BACKUP_BEFORE: i64 = 24;
+/// move to their charges' categories; 20, 21 and 24 add columns and 25 and 26 add net worth's tables: the database is copied
+/// beside itself first.
+const BACKUP_BEFORE: i64 = 27;
 
 /// Open (or create) the database at `path` and bring it up to the latest schema.
 pub fn open_db(path: &Path) -> Result<Connection> {
@@ -85,8 +92,14 @@ pub fn open_db(path: &Path) -> Result<Connection> {
             "counts-on"
         } else if current < 21 {
             "import-balance"
-        } else {
+        } else if current < 24 {
             "set-aside"
+        } else if current < 25 {
+            "net-worth"
+        } else if current < 26 {
+            "holdings"
+        } else {
+            "crypto"
         };
         backup_before(&conn, label, &stamp)?;
     }

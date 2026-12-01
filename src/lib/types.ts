@@ -421,6 +421,10 @@ export interface ImportReport {
   needsAccount?: NeedsAccount | null;
   /** Set when the import paused for review (a new account, or Review every import): nothing was saved yet. */
   needsReview?: ImportPreview | null;
+  /** A positions file was saved: each account's total, as of the file's date. */
+  positions?: PositionsReport | null;
+  /** A positions file paused for review (an account seen for the first time, or no date): nothing was saved. */
+  needsPositions?: PositionsPreview | null;
 }
 
 /** How an import is reviewed (mirrors `import::review`). */
@@ -433,6 +437,10 @@ export interface ImportOptions {
   categories?: { place: number; categoryId: number }[];
   /** The file you reviewed: the same file imports with these choices, a different one is reviewed again. */
   reviewedHash?: string | null;
+  /** A positions file: which SlayBudget account each of its accounts is (by its number as the file writes it). */
+  positions?: { number: string; choice: AccountChoice }[];
+  /** A positions file's date, when the file doesn't say. */
+  asOf?: string | null;
 }
 export type RowStatus = 'new' | 'alreadyImported' | 'possibleDuplicate';
 export interface PreviewRow {
@@ -588,6 +596,9 @@ export interface ImportRecord {
   skippedRows: number;
   /** Rows from this file still present. */
   remaining: number;
+  /** The statement's closing balance when the file said one (held positive, owed negative). */
+  balanceCents?: number | null;
+  balanceOn?: string | null;
 }
 
 /** Everything "Your money habits" needs from all of history (crates/core/src/habits.rs). */
@@ -648,4 +659,183 @@ export interface CategoryChange {
   waiting: number;
   /** The undo step this change made (for the note's Undo and Only this one); null when nothing changed. */
   step: number | null;
+}
+
+// ----- net worth (crates/core/src/net_worth) -----
+
+export type AssetKind = 'home' | 'vehicle' | 'cash' | 'metals' | 'investments' | 'other';
+export type DebtKind = 'mortgage' | 'car' | 'student' | 'personal' | 'other';
+
+/** An account's balance on a day: its newest statement or set balance, rolled with its own transactions. */
+export interface AccountBalance {
+  sourceId: number;
+  /** In the account's currency: held positive, owed negative. */
+  cents: number;
+  currency: string;
+  /** In your display currency, at the day's rate. */
+  displayCents: number;
+  origin: 'statement' | 'set';
+  anchorOn: string;
+  /** Transactions added since it (0 when rolled back). */
+  since: number;
+}
+
+export interface AccountLine {
+  sourceId: number;
+  name: string;
+  accountType: AccountType | null;
+  profileId: number;
+  balance: AccountBalance | null;
+  /** An investment account (it has holdings snapshots): its latest snapshot on or before the day. */
+  investment?: InvestmentValue | null;
+}
+
+export interface AssetLine {
+  id: number;
+  name: string;
+  kind: AssetKind;
+  profileId: number | null;
+  /** Its latest value on or before the day; null before its first. */
+  cents: number | null;
+  on: string | null;
+}
+
+export interface DebtDetails {
+  name: string;
+  kind: DebtKind;
+  profileId: number | null;
+  /** Yearly rate in basis points (6.10% = 610). */
+  aprBp: number | null;
+  paymentCents: number | null;
+  /** The bill that pays it. */
+  paidBy: number | null;
+}
+
+export interface DebtBalance {
+  /** Owed, positive. */
+  cents: number;
+  anchorOn: string;
+  /** Worked out from payments since, not set by you. */
+  estimate: boolean;
+  payments: number;
+}
+
+export interface DebtLine extends DebtDetails {
+  id: number;
+  balance: DebtBalance | null;
+  /** Months left, or null when the payment doesn't cover the interest (or there's no payment). */
+  payoffMonths: number | null;
+  monthInterestCents: number | null;
+}
+
+export interface NetWorth {
+  accounts: AccountLine[];
+  assets: AssetLine[];
+  debts: DebtLine[];
+  missingBalances: number;
+  assetsCents: number;
+  debtsCents: number;
+  /** What debts owed when this month began less what they owe now (negative: they grew). */
+  paidDownCents: number;
+}
+
+export interface NetWorthPoint {
+  on: string;
+  assetsCents: number;
+  debtsCents: number;
+}
+
+export interface NewAsset {
+  name: string;
+  kind: AssetKind;
+  profileId: number | null;
+  cents: number;
+  on: string;
+}
+
+export interface NewDebt extends DebtDetails {
+  /** Owed, positive. */
+  cents: number;
+  on: string;
+}
+
+export interface NewGoal {
+  name: string;
+  targetCents: number;
+  byDate: string | null;
+  /** Progress by hand, when not linked to an account. */
+  haveCents: number | null;
+  /** The account whose balance is the progress. */
+  sourceId: number | null;
+  profileId: number | null;
+}
+
+export interface Goal extends NewGoal {
+  id: number;
+}
+
+// ----- brokerage import (crates/core/src/import/positions.rs, net_worth/holdings.rs) -----
+
+export type HoldingKind = 'cash' | 'ticker' | 'fund' | 'crypto' | 'option';
+
+export interface Holding {
+  symbol: string;
+  description: string;
+  kind: HoldingKind;
+  /** Millionths of a share. */
+  quantityMicros: number | null;
+  /** Millionths of a dollar. */
+  priceMicros: number | null;
+  valueCents: number;
+  costCents: number | null;
+}
+
+export interface SavedSnapshot {
+  id: number;
+  sourceId: number;
+  asOf: string;
+  totalCents: number;
+  costCents: number | null;
+  /** Only a total (a statement's opening value), no holdings. */
+  opening: boolean;
+  /** From a statement (a PDF) rather than a positions file. */
+  fromStatement: boolean;
+  holdings: Holding[];
+}
+
+export interface InvestmentValue {
+  asOf: string;
+  totalCents: number;
+  costCents: number | null;
+  displayCents: number;
+  fromStatement: boolean;
+  opening: boolean;
+  snapshotId: number;
+}
+
+export interface PreviewAccount {
+  number: string;
+  /** Something the review should say (Coinbase's estimate). */
+  note?: string | null;
+  ending: string;
+  name: string;
+  suggestedName: string;
+  matchedSource: number | null;
+  totalCents: number;
+  holdings: number;
+}
+
+export interface PositionsPreview {
+  fileHash: string;
+  broker: string;
+  /** What the file is ("Schwab positions"). */
+  format?: string;
+  asOf: string | null;
+  accounts: PreviewAccount[];
+}
+
+export interface PositionsReport {
+  asOf: string;
+  format?: string;
+  accounts: { sourceId: number; name: string; totalCents: number }[];
 }

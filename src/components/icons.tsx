@@ -20,6 +20,7 @@ function make(name: string, body: ReactNode) {
 export const IconDashboard = make('Dashboard', <path d="M2.5 7.2 13.5 2.5 8.8 13.5 7.6 8.4z" />);
 export const IconTransactions = make('Transactions', <><path d="M8 2 14 5 8 8 2 5z" /><path d="M2 8l6 3 6-3" /><path d="M2 11l6 3 6-3" /></>);
 export const IconCashflow = make('Cashflow', <><rect x="3" y="2" width="10" height="12" rx="1.5" /><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" /></>);
+export const IconNetWorth = make('Net worth', <><path d="M2.5 13.5h11" /><path d="M4 11V8.5M7 11V6M10 11V7.5M13 11V3.5" /></>);
 export const IconCategories = make('Categories', <><path d="M8 2a6 6 0 1 0 6 6H8z" /><path d="M10 2.3A6 6 0 0 1 13.7 6H10z" /></>);
 export const IconRecurring = make('Recurring', <><path d="M13 8a5 5 0 1 1-1.5-3.6" /><path d="M13 2.5v3h-3" /></>);
 export const IconInsights = make('Insights', <><path d="M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M3.8 12.2l1.4-1.4M10.8 5.2l1.4-1.4" /></>);

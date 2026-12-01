@@ -1,0 +1,10 @@
+"Activity Date","Process Date","Settle Date","Instrument","Description","Trans Code","Quantity","Price","Amount"
+"1/12/2027","1/12/2027","1/13/2027","ABC","Example Co
+CUSIP: 000000AA0
+Dividend Reinvestment","Buy","0.001234","$100.00","($0.12)"
+"1/11/2027","1/11/2027","1/11/2027","ABC","Cash Div: R/D 2027-01-08 P/D 2027-01-11 - 1.5 shares at 0.08","CDIV","","","$0.12"
+"12/1/2026","12/1/2026","12/2/2026","XYZ","Example Fund ETF
+CUSIP: 000000BB0
+Buy","Buy","2","$50.00","($100.00)"
+""
+"","","","","","","","","","Made-up sample in the layout of a Robinhood account activity download. This data does not include Robinhood Crypto activity."

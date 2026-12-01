@@ -7,6 +7,7 @@ import { TransactionsPage } from '@/features/transactions/transactions-page';
 import { ImportPage } from '@/features/import/import-page';
 import { DashboardPage } from '@/features/analytics/dashboard-page';
 import { CashflowPage } from '@/features/analytics/cashflow-page';
+import { NetWorthPage } from '@/features/net-worth/net-worth-page';
 import { CategoriesPage } from '@/features/analytics/categories-page';
 import { RecurringPage } from '@/features/analytics/recurring-page';
 import { InsightsPage } from '@/features/analytics/insights-page';
@@ -30,6 +31,7 @@ const SCREENS: [SectionId, (activeProfile: number | null) => React.ReactNode][] 
   ['dashboard', () => <DashboardPage />],
   ['transactions', () => <TransactionsPage />],
   ['cashflow', () => <CashflowPage />],
+  ['networth', () => <NetWorthPage />],
   ['categories', () => <CategoriesPage />],
   ['recurring', () => <RecurringPage />],
   ['insights', () => <InsightsPage />],

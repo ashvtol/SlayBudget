@@ -1,0 +1,435 @@
+[
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "HELD IN MONEY MARKET",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "SPAXX",
+            "valueCents": 100000
+          },
+          {
+            "costCents": 120000,
+            "description": "MICROSOFT CORP",
+            "kind": "ticker",
+            "priceMicros": 400000000,
+            "quantityMicros": 4000000,
+            "symbol": "MSFT",
+            "valueCents": 160000
+          },
+          {
+            "costCents": 40000,
+            "description": "MSFT JAN 15 2027 $500 CALL",
+            "kind": "option",
+            "priceMicros": 1500000,
+            "quantityMicros": -2000000,
+            "symbol": "-MSFT270115C500",
+            "valueCents": -30000
+          },
+          {
+            "costCents": 695000,
+            "description": "UNITED STATES TREAS BILLS ZERO CPN 0.00000% 06/11/2027",
+            "kind": "fund",
+            "priceMicros": 99875000,
+            "quantityMicros": 7000000000,
+            "symbol": "912797AB1",
+            "valueCents": 699125
+          },
+          {
+            "costCents": null,
+            "description": "Pending activity",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": -29125
+          }
+        ],
+        "name": "Individual",
+        "note": null,
+        "number": "Y00000011"
+      },
+      {
+        "holdings": [
+          {
+            "costCents": 150000,
+            "description": "FIDELITY 500 INDEX FUND",
+            "kind": "ticker",
+            "priceMicros": 200000000,
+            "quantityMicros": 10000000,
+            "symbol": "FXAIX",
+            "valueCents": 200000
+          }
+        ],
+        "name": "ROTH IRA",
+        "note": null,
+        "number": "Y00000012"
+      }
+    ],
+    "asOf": "2027-02-03",
+    "file": "positions/fidelity_variant.csv",
+    "format": "Fidelity positions"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": 450000,
+            "description": "SCHWAB US BROAD MARKET ETF",
+            "kind": "ticker",
+            "priceMicros": 50250000,
+            "quantityMicros": 100000000,
+            "symbol": "SCHB",
+            "valueCents": 502500
+          },
+          {
+            "costCents": null,
+            "description": "Cash & Cash Investments",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 97500
+          }
+        ],
+        "name": "Individual",
+        "note": null,
+        "number": "321"
+      }
+    ],
+    "asOf": "2027-02-03",
+    "file": "positions/schwab_individual.csv",
+    "format": "Schwab positions"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": 88000,
+            "description": "ADVANCED MICRO DEVICES",
+            "kind": "ticker",
+            "priceMicros": 120000000,
+            "quantityMicros": 8000000,
+            "symbol": "AMD",
+            "valueCents": 96000
+          },
+          {
+            "costCents": -20000,
+            "description": "CALL MICROSOFT CORP $500 EXP 01/15/27",
+            "kind": "option",
+            "priceMicros": 1500000,
+            "quantityMicros": -1000000,
+            "symbol": "MSFT 01/15/2027 500.00 C",
+            "valueCents": -15000
+          },
+          {
+            "costCents": null,
+            "description": "Cash & Cash Investments",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 74000
+          }
+        ],
+        "name": "Individual",
+        "note": null,
+        "number": "111"
+      },
+      {
+        "holdings": [
+          {
+            "costCents": 70000,
+            "description": "KROGER CO",
+            "kind": "ticker",
+            "priceMicros": 61200000,
+            "quantityMicros": 15553600,
+            "symbol": "KR",
+            "valueCents": 95188
+          }
+        ],
+        "name": "Roth IRA",
+        "note": null,
+        "number": "222"
+      },
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "Cash & Cash Investments",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 200000
+          }
+        ],
+        "name": "Contributory IRA",
+        "note": null,
+        "number": "333"
+      }
+    ],
+    "asOf": "2027-01-15",
+    "file": "positions/schwab_all_accounts.csv",
+    "format": "Schwab positions"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "VANGUARD TOTAL STOCK MARKET ETF",
+            "kind": "ticker",
+            "priceMicros": 300000000,
+            "quantityMicros": 20000000,
+            "symbol": "VTI",
+            "valueCents": 600000
+          },
+          {
+            "costCents": null,
+            "description": "VANGUARD FEDERAL MONEY MARKET FUND",
+            "kind": "cash",
+            "priceMicros": 1000000,
+            "quantityMicros": 500250000,
+            "symbol": "VMFXX",
+            "valueCents": 50025
+          }
+        ],
+        "name": "Account ••0001",
+        "note": null,
+        "number": "88880001"
+      },
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "VANGUARD TOTAL INTL STOCK INDEX FUND ETF",
+            "kind": "ticker",
+            "priceMicros": 60500000,
+            "quantityMicros": 50000000,
+            "symbol": "VXUS",
+            "valueCents": 302500
+          },
+          {
+            "costCents": null,
+            "description": "VANGUARD 500 INDEX ADMIRAL",
+            "kind": "ticker",
+            "priceMicros": 500000000,
+            "quantityMicros": 2125000,
+            "symbol": "VFIAX",
+            "valueCents": 106250
+          }
+        ],
+        "name": "Account ••0002",
+        "note": null,
+        "number": "88880002"
+      }
+    ],
+    "asOf": null,
+    "file": "positions/vanguard.csv",
+    "format": "Vanguard holdings"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": 200000,
+            "description": "NVDA",
+            "kind": "ticker",
+            "priceMicros": 150000000,
+            "quantityMicros": 20000000,
+            "symbol": "NVDA",
+            "valueCents": 300000
+          },
+          {
+            "costCents": 90000,
+            "description": "QQQ Mar 19 '27 $500 Call",
+            "kind": "option",
+            "priceMicros": 10000000,
+            "quantityMicros": 1000000,
+            "symbol": "QQQ Mar 19 '27 $500 Call",
+            "valueCents": 100000
+          },
+          {
+            "costCents": null,
+            "description": "Cash",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 30000
+          }
+        ],
+        "name": "Individual Brokerage",
+        "note": null,
+        "number": "4321"
+      }
+    ],
+    "asOf": "2027-02-03",
+    "file": "positions/etrade.csv",
+    "format": "E*TRADE positions"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": 250000,
+            "description": "COCA-COLA CO",
+            "kind": "ticker",
+            "priceMicros": 60000000,
+            "quantityMicros": 50000000,
+            "symbol": "KO",
+            "valueCents": 300000
+          },
+          {
+            "costCents": 100000,
+            "description": "US TREASURY NOTE 1.500% 10/15/2027",
+            "kind": "fund",
+            "priceMicros": 97500000,
+            "quantityMicros": 1000000000,
+            "symbol": "912828ZZ0",
+            "valueCents": 97500
+          },
+          {
+            "costCents": null,
+            "description": "ML BANK DEPOSIT PROGRAM",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 125000
+          }
+        ],
+        "name": "CMA-Edge",
+        "note": null,
+        "number": "9XX-12345"
+      }
+    ],
+    "asOf": "2027-02-03",
+    "file": "positions/merrill.csv",
+    "format": "Merrill holdings"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "USD",
+            "kind": "cash",
+            "priceMicros": null,
+            "quantityMicros": null,
+            "symbol": "",
+            "valueCents": 25000
+          },
+          {
+            "costCents": null,
+            "description": "BTC (Spot, Earn)",
+            "kind": "crypto",
+            "priceMicros": 90000000000,
+            "quantityMicros": 17346,
+            "symbol": "BTC",
+            "valueCents": 156111
+          },
+          {
+            "costCents": null,
+            "description": "ETH (Spot)",
+            "kind": "crypto",
+            "priceMicros": 3000000000,
+            "quantityMicros": 1500000,
+            "symbol": "ETH",
+            "valueCents": 450000
+          }
+        ],
+        "name": "Balances",
+        "note": null,
+        "number": "KRAKEN"
+      }
+    ],
+    "asOf": "2027-02-02",
+    "file": "positions/kraken_balances.csv",
+    "format": "Kraken balances"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "BTC · price from Dec 1, 2026",
+            "kind": "crypto",
+            "priceMicros": 88000000000,
+            "quantityMicros": 14000,
+            "symbol": "BTC",
+            "valueCents": 123200
+          },
+          {
+            "costCents": null,
+            "description": "ETH · price from Dec 15, 2026",
+            "kind": "crypto",
+            "priceMicros": 3100000000,
+            "quantityMicros": 1010000,
+            "symbol": "ETH",
+            "valueCents": 313100
+          },
+          {
+            "costCents": null,
+            "description": "USDC · price from Nov 20, 2026",
+            "kind": "crypto",
+            "priceMicros": 1000000,
+            "quantityMicros": 3000000000,
+            "symbol": "USDC",
+            "valueCents": 300000
+          }
+        ],
+        "name": "Crypto",
+        "note": "Coinbase files list transactions: quantities assume this file starts when the account opened, and values use each asset's last transaction price until daily prices are on.",
+        "number": "COINBASE"
+      }
+    ],
+    "asOf": "2027-01-06",
+    "file": "positions/coinbase_new.csv",
+    "format": "Coinbase history"
+  },
+  {
+    "accounts": [
+      {
+        "holdings": [
+          {
+            "costCents": null,
+            "description": "BTC · price from Nov 2, 2026",
+            "kind": "crypto",
+            "priceMicros": 85000000000,
+            "quantityMicros": 15000,
+            "symbol": "BTC",
+            "valueCents": 127500
+          },
+          {
+            "costCents": null,
+            "description": "XLM · price from Dec 15, 2026",
+            "kind": "crypto",
+            "priceMicros": 400000,
+            "quantityMicros": 10000000,
+            "symbol": "XLM",
+            "valueCents": 400
+          }
+        ],
+        "name": "Crypto",
+        "note": "Coinbase files list transactions: quantities assume this file starts when the account opened, and values use each asset's last transaction price until daily prices are on.",
+        "number": "COINBASE"
+      }
+    ],
+    "asOf": "2026-12-15",
+    "file": "positions/coinbase_old.csv",
+    "format": "Coinbase history"
+  }
+]

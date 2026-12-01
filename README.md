@@ -55,6 +55,7 @@ on your own computer, this is it.
 | 📊 **Dashboard** | Free to spend this month (with bills set aside, and bills that aren't monthly spread over the year, so a yearly bill sets aside a share each month instead of sinking the month it lands), net income, transactions to review, top categories, upcoming bills, and **Insights**: your savings rate against your goal and the three things most worth your attention, like a budget gone over, a category higher than usual or two services doing the same job, each with **Why am I seeing this?** and one next step. The spending line turns from green to yellow to orange as you get ahead of your budget's pace; point at any day to see what you'd spent and what the budget allowed by then. |
 | 🗂️ **Categories** | A summary of this month against your budget and last month, and this year against last. **Plan** the month from your pay: your take-home (suggested from your paychecks) minus budgets, bills no budget covers and what you save is **Left to plan**, "All planned" in green at $0 and "Over-planned" in orange when the plan spends more than you earn. 24 months of spending against budget, green within it and orange over. Point at a month to see it, click to open it, then open and edit any transaction in place. Months can start on payday (**Month starts on** the 15th: November runs Nov 15 to Dec 14) for budgets, Cash flow and Free to spend. |
 | 💵 **Cash flow** | Income, spending and net for this month, the last 4 weeks, 3 or 12 months, or year to date, compared with the previous period or year. Move across a chart and the card shows that month against the same month last year; Spend lists that month's categories. In the details, click any month of the last two years to see each category with its top merchants, or each income source with who paid it, and choose which categories count. |
+| 🏦 **Net worth** | Where you stand: every account's balance (from your statement when it says one, or set by you once) moving with your transactions since ("From your Nov 28 statement · + 6 transactions since"), your **investments and crypto** from your brokerage's and exchange's files (Fidelity, Schwab, Vanguard, E*TRADE and Merrill holdings CSVs, Robinhood's monthly statements, Kraken balances, Coinbase history, or any OFX/QFX download: each holding with its value and gain, as of the file's date), your home, car and other assets, and your loans with their payoff date. A loan paid by one of your bills goes down with each payment, less its interest (an estimate until you set it again). A chart over 1 month to all time, debts as a share of assets, what you paid down this month, and **savings goals** ("$6,300 of $15,000 · 42% · $670 a month to reach it by Dec 2027", with an emergency fund suggested at 6 months of spending). Every change can be undone. |
 | 🔁 **Recurring bills and subscriptions** | Detected automatically, with due dates, reminders, amount ranges and pause or archive. The summary shows this month against last, a 12-month trend, and this year against last. **Next 30 days** shows which days bills are due and what they add up to (green to red by how heavy the day is; bills due the same day stack), with what all your bills cost a month and a year, and each bill shows its own yearly cost (after any credit). Bills can repeat weekly up to every 4 years, for subscriptions bought 2, 3 or 4 years at a time, or **once** (a tax payment, a deposit), and a bill can **end** (a laptop in 12 payments: "· 9 left", then Ended). A payment plan that says where it is on your statement ("MONTHLY INSTALLMENTS (8 OF 12)") becomes a bill on its own, ending with its last payment, and each plan is its own bill even when the card writes every plan the same way (told apart by price and by the count). A bill that isn't monthly shows what it sets aside each month ("Set aside $50/mo") and about what should be saved toward it by now, and Next 30 days adds what they all set aside each month. When a subscription changes price (up or down), SlayBudget asks once, "Is this Equinox at a new price?", and the bill follows the new price with a price history. Two bills that look like the same subscription are suggested for merging, including one whose statement name changed (HBO Max, then Max), with an ⓘ to compare them side by side. A bill that's paid back by a card's statement credit (Walmart+ refunded by Amex, say) shows each charge with its credit, "Fully credited" or "Partly credited", and what it actually cost you (this month's row reads "$0.00, $14.28 back"; the price arrow still follows the charge). Each credit, and each refund matched to its purchase, is filed in the charge's category, so Categories, Cash flow and budgets count what you really spent. SlayBudget finds those credits and asks "Do they pay it back?", even when one credit is shared by several bills. Make recurring lists the charges it would claim behind an ⓘ; untick any to leave them out. A bill renamed on your statement for a few months and back (Hulu as "HLU*HULUPLUS") is suggested for merging, and a bill your statements show should have been charged by now says "Not seen yet". A bill paid a few days before or after the month it's for (rent on the 31st) counts in that month everywhere. Charges join their bill even off the usual day, a price drop or rise shows an arrow, payment apps (Venmo, Zelle) match the person paid, and a bill follows its charges' category. |
 | 🗺️ **Insights** | An interactive spending map for any time range: drill from category to merchant and see what grew. Below it, Your money habits looks at all your history (see the next row). |
 | 🔥 **Your money habits** | Pick a money style, **FIRE** (Financial Independence, Retire Early) or **Soft saving**, and see your savings rate, your FI number (25 times a year of spending) and roughly how many years to independence, worked out from all your history. A suggested budget, next to the budgets you have now (↓ lower, ↑ raise), trims flexible spending toward a savings target you choose (needs and bills stay as they are, and you can leave any category out, or all of them, with the header checkbox); apply it in one click and ⌘Z takes it back. **Insight cards** come first: a budget gone over (by at least $5, or 10% of a small budget) or on pace to (bills count as paid, only everyday spending is projected), a category already above what it usually costs in a whole month (the middle of your last 6 months), and two or more video, music or cloud storage services. Each says why, with the numbers, and offers one next step. **What to watch** picks the categories it watches and the tags it ignores; Trip, One-off, Gift and Reimbursable come ready, ignored, so a vacation doesn't look like overspending. Tips cover the 50/30/20 split, an emergency fund target, spending that grew faster than income, what subscriptions cost a year, small purchases that add up, no-spend days and paying yourself first. Hide any tip; it comes back if its numbers change a lot. Mark categories as Essential to tell needs from wants. Rules of thumb, not financial advice. |
@@ -447,6 +448,64 @@ day your pay usually arrives. With the 15th, "November" runs Nov 15 to Dec 14 fo
 Cash flow, budget alerts and the monthly recap, and the screens show the dates ("November · Nov 15 – Dec 14").
 Transactions, Recurrings and Money habits keep calendar months. Changing the day recalculates every month; nothing you
 saved changes.
+</details>
+
+<details>
+<summary><b>How does SlayBudget know my account balances?</b></summary>
+
+From your statements when they say one (an OFX or QFX file, a CSV with a Balance column, a PDF's "New balance"), or
+from a balance you set once on **Net worth** ("Balance today", or for a card "I owe"). Whichever is newer counts, and
+from its date the balance moves with every transaction you import for that account, so it stays current without
+setting it again. Each line says where its number comes from: "From your Nov 28 statement · + 6 transactions since" or
+"Set by you on Nov 3". An account with neither says "Add a balance" and isn't counted. Nothing is guessed: only your
+own transactions move a balance.
+
+![The Net worth page: net worth with a 1-year chart, accounts, a home, a car and a loan paid by a bill, each with where its number comes from](docs/screenshots/net-worth.png)
+</details>
+
+<details>
+<summary><b>What can I import?</b></summary>
+
+- **Banks and cards**: statements as CSV, PDF, OFX, QFX, QuickBooks Web Connect (.qbo) or Quicken (.qif).
+- **Brokerages**: holdings CSVs from Fidelity, Schwab, Vanguard, E*TRADE and Merrill; Robinhood's monthly statements
+  (PDF); any brokerage's OFX or QFX download.
+- **Crypto**: Kraken's balance export and Coinbase's transaction history (CSV).
+
+Drop several kinds at once: each file's line says what it was, and reviews come one at a time. Excel files: save them as
+CSV first. A CSV that isn't any of these is refused with this list rather than guessed at. The Import page has the same
+list, with where to download each.
+</details>
+
+<details>
+<summary><b>Can SlayBudget show my investments?</b></summary>
+
+Yes, from the files your brokerage or exchange gives you: holdings CSVs from **Fidelity**, **Schwab** (one account or
+All accounts), **Vanguard**, **E*TRADE** and **Merrill**, **Robinhood**'s monthly statements (PDF), **Kraken**'s
+balance export and **Coinbase**'s transaction history (crypto), or an **OFX/QFX** download, which most other brokerages
+offer. Drop the file in like any statement; Import says what it recognized ("Schwab positions · 3 accounts"). The first
+time, SlayBudget lists the accounts in it (one Fidelity file can hold your brokerage account and a workplace plan) and
+asks which accounts they are, or makes them; after that, files for those accounts go straight in. Each file saves what
+each account held on its date: every holding with its quantity, price, value and gain over cost where the file lists
+cost, options and crypto included, and cash (money-market funds count as cash). Net worth shows them under
+**Investments**, "From your Nov 30 positions file", and a newer file adds to their history, so the chart follows them
+over time; a Robinhood statement also adds its opening value, the day before its month. Vanguard's file has no date, so
+the review asks. Coinbase only exports transactions, so quantities are worked out from the whole history and valued at
+each asset's last transaction price, marked as estimates. Robinhood's activity CSV lists trades, not holdings, so it's
+refused with where to get a statement. Nothing is fetched from the internet, and a holdings file creates no
+transactions.
+
+![Net worth with a Fidelity account under Investments and its holdings: each with its quantity, price, value, gain and share](docs/screenshots/investments.png)
+</details>
+
+<details>
+<summary><b>How do loans and goals work?</b></summary>
+
+Add a loan on **Net worth** with what it owes, and if you like its rate and monthly payment: SlayBudget says when it's
+paid off ("Paid off in Mar 2041"), or that the payment doesn't cover the interest. Choose the bill that pays it
+(**Paid by**) and each payment lowers the balance by the payment less a month's interest, shown as an estimate
+("about $309,370, after 2 payments") until you set the balance again. A goal has a target, a date if you like, and its
+progress by hand or from an account's balance: "$6,300 of $15,000 · 42% · $670 a month to reach it by Dec 2027".
+SlayBudget suggests an emergency fund of 6 months of your spending; it's added only when you click.
 </details>
 
 <details>

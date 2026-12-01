@@ -1,0 +1,13 @@
+Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,
+88880001,VANGUARD TOTAL STOCK MARKET ETF,VTI,20.000,300.00,6000.00,
+88880001,VANGUARD FEDERAL MONEY MARKET FUND,VMFXX,500.250,1.00,500.25,
+
+88880002,VANGUARD TOTAL INTL STOCK INDEX FUND ETF,VXUS,50.000,60.50,3025.00,
+88880002,VANGUARD 500 INDEX ADMIRAL,VFIAX,2.125,500.00,1062.50,
+
+
+
+Account Number,Trade Date,Settlement Date,Transaction Type,Transaction Description,Investment Name,Symbol,Shares,Share Price,Principal Amount,Commission Fees,Net Amount,Accrued Interest,Account Type,
+88880001,01/10/2027,01/13/2027,Buy,Buy,VANGUARD TOTAL STOCK MARKET ETF,VTI,5.0,290.00,-1450.00,0.0,-1450.00,0.0,CASH,
+
+

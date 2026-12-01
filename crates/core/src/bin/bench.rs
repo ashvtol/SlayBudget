@@ -14,8 +14,9 @@ use slaybudget_core::bench_stats::{line, time_runs_limited, Outcome};
 use slaybudget_core::categorize::recategorize;
 use slaybudget_core::import::pipeline::{import_file, StatementFile};
 use slaybudget_core::import::review::{import_with, ImportOptions, ReviewMode};
+use slaybudget_core::net_worth;
 use slaybudget_core::transactions::{self, TransactionFilter};
-use slaybudget_core::{db, habits, notifications, price_changes, recurrings, search};
+use slaybudget_core::{db, habits, import, notifications, price_changes, recurrings, search};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -210,6 +211,23 @@ fn main() {
                 }),
             ),
             (
+                "core.net_worth",
+                Box::new(|| {
+                    read(&base, |c| {
+                        // The page: where you stand today and a year of history, a point a week.
+                        net_worth::summary(c, None, today())?;
+                        net_worth::history(
+                            c,
+                            None,
+                            today() - chrono::Duration::days(365),
+                            today(),
+                            7,
+                        )?;
+                        Ok(())
+                    })
+                }),
+            ),
+            (
                 "core.habits",
                 Box::new(|| {
                     read(&base, |c| {
@@ -276,6 +294,84 @@ fn main() {
                 }),
             ),
             (
+                // A positions file: 3 accounts of 200 holdings each, read and saved into accounts it knows.
+                "core.import_positions",
+                Box::new(|| {
+                    write(&base, &scratch, |c| {
+                        let csv = positions_csv(3, 200);
+                        let profile: i64 =
+                            c.query_row("SELECT id FROM profiles LIMIT 1", [], |r| r.get(0))?;
+                        let opts = import::review::ImportOptions {
+                            review: import::review::ReviewMode::Never,
+                            ..Default::default()
+                        };
+                        let first = import::review::import_with(
+                            c,
+                            profile,
+                            "positions.csv",
+                            import::pipeline::StatementFile::Csv(&csv),
+                            None,
+                            &opts,
+                        )?;
+                        let Some(preview) = first.needs_positions else {
+                            return Ok(());
+                        };
+                        let answered = import::review::ImportOptions {
+                            reviewed_hash: Some(preview.file_hash),
+                            positions: preview
+                                .accounts
+                                .iter()
+                                .map(|a| import::review::PositionsChoice {
+                                    number: a.number.clone(),
+                                    choice: slaybudget_core::accounts::Choice::New {
+                                        account: slaybudget_core::accounts::NewAccount {
+                                            name: a.suggested_name.clone(),
+                                            institution: None,
+                                            account_type: None,
+                                            color: None,
+                                            default_tag_id: None,
+                                        },
+                                        remember: true,
+                                    },
+                                })
+                                .collect(),
+                            ..Default::default()
+                        };
+                        import::review::import_with(
+                            c,
+                            profile,
+                            "positions.csv",
+                            import::pipeline::StatementFile::Csv(&csv),
+                            None,
+                            &answered,
+                        )
+                        .map(|_| ())
+                    })
+                }),
+            ),
+            (
+                // Every statement CSV is checked against the holdings formats first: a 50,000-row bank file.
+                "core.detect_positions",
+                Box::new(|| {
+                    let csv = bank_csv(50_000);
+                    read(&base, |_| {
+                        let found = import::positions::detect(&StatementFile::Csv(&csv));
+                        assert!(found.is_none());
+                        Ok(())
+                    })
+                }),
+            ),
+            (
+                // A Coinbase history of 20,000 transactions read into holdings.
+                "core.read_coinbase",
+                Box::new(|| {
+                    let csv = coinbase_csv(20_000);
+                    read(&base, |_| {
+                        import::positions::read(&StatementFile::Csv(&csv)).map(|_| ())
+                    })
+                }),
+            ),
+            (
                 "core.notifications",
                 Box::new(|| {
                     write(&base, &scratch, |c| {
@@ -294,4 +390,55 @@ fn main() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A made-up Fidelity positions CSV: `accounts` accounts of `holdings` holdings each.
+/// A bank statement of `rows` rows, quoted descriptions with commas.
+fn bank_csv(rows: usize) -> String {
+    let mut s = String::from("Date,Description,Amount\n");
+    for i in 0..rows {
+        s.push_str(&format!(
+            "2026-11-{:02},\"SHOP #{i}, SEATTLE WA\",-{}.{:02}\n",
+            1 + i % 28,
+            1 + i % 90,
+            i % 100
+        ));
+    }
+    s
+}
+
+/// A Coinbase transaction history: buys, sends and rewards over four assets.
+fn coinbase_csv(rows: usize) -> String {
+    let mut s = String::from("ID,Timestamp,Transaction Type,Asset,Quantity Transacted,Price Currency,Price at Transaction,Subtotal,Total (inclusive of fees and/or spread),Fees and/or Spread,Notes\n");
+    let assets = ["BTC", "ETH", "SOL", "USDC"];
+    let kinds = ["Buy", "Buy", "Staking Income", "Send"];
+    for i in 0..rows {
+        let a = assets[i % 4];
+        let k = kinds[(i / 4) % 4];
+        s.push_str(&format!(
+            "id{i},2026-{:02}-{:02} 10:00:00 UTC,{k},{a},0.00{},USD,${}.50,$1.00,$1.01,$0.01,\n",
+            1 + (i / 28) % 11,
+            1 + i % 28,
+            1 + i % 9,
+            100 + i % 50
+        ));
+    }
+    s
+}
+
+fn positions_csv(accounts: usize, holdings: usize) -> String {
+    let mut out = String::from("Account number,Account name,Symbol,Description,Quantity,Last price,Last price change,Current value,Today's gain/loss dollar,Today's gain/loss percent,Total gain/loss dollar,Total gain/loss percent,Percent of account,Cost basis total,Average cost basis,Type\n");
+    for a in 0..accounts {
+        for h in 0..holdings {
+            let qty = 1 + h % 50;
+            let price = 10 + h % 300;
+            out.push_str(&format!(
+                "Z9999{a:04},Individual - TOD,SYM{h},HOLDING {h},{qty}.125,${price}.00,+$0.10,${}.12,+$1.00,+0.10%,+$10.00,+1.00%,0.50%,${}.00,${price}.00,Cash,\n",
+                qty * price,
+                qty * price
+            ));
+        }
+    }
+    out.push_str("\n\"Date downloaded Nov-28-2026 9:05 a.m ET\"\n");
+    out
 }

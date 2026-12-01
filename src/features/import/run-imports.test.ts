@@ -126,3 +126,11 @@ describe('answerGroup', () => {
     expect((importCsvText.mock.calls as unknown[][])[0][1]).toBe('/Users/me/Statements/x.csv');
   });
 });
+
+describe('summarize: a positions file waiting for its accounts', () => {
+  it('counts as waiting for review', () => {
+    const preview = { fileHash: 'h', broker: 'Fidelity', asOf: '2026-11-30', accounts: [] };
+    const s = summarize([{ name: 'p.csv', report: { sourceName: '', inserted: 0, duplicates: 0, skipped: 0, alreadyImported: false, needsPositions: preview } }]);
+    expect(s.reviewing).toBe(1);
+  });
+});

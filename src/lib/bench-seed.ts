@@ -49,7 +49,7 @@ export function benchSeed(size: BenchSize, seed = 42): MemoryIpcSeed {
   const categories = base.categories ?? [];
   const byName = (name: string) => categories.find((c) => c.name === name)?.id ?? categories.find((c) => c.kind === 'expense' && !c.excluded)?.id ?? null;
   const income = categories.find((c) => c.kind === 'income')?.id ?? null;
-  const [card, , checking] = (base.sources ?? []).map((s) => s.id);
+  const [card, card2, checking, brokerage] = (base.sources ?? []).map((s) => s.id);
   const random = rng(seed);
   const merchants = Array.from({ length: FIRST.length * KIND.length }, (_, i) => {
     const [kind, category, typical] = KIND[i % KIND.length];
@@ -109,5 +109,27 @@ export function benchSeed(size: BenchSize, seed = 42): MemoryIpcSeed {
     bill('Laptop', 'affirm inc payment', 10_000, 'monthly', 6, { firstDue: firstLaptop, endsOn: '2027-08-06' }),
     bill('IRS', 'irs usataxpymt', 120_000, 'once', null, { dueOn: '2027-04-15', saveFrom: '2026-11-01' }),
   ];
-  return { ...base, bills, transactions: out, imports: [], duplicateFlags: [] };
+  // Net worth, as bench_data.rs: balances a year back (history rolls through a year of rows), a home, and the laptop
+  // as a loan its bill pays.
+  const yearAgo = '2025-11-28';
+  const netWorth = {
+    setBalances: [
+      { id: 1, sourceId: checking, cents: 850_000, on: yearAgo },
+      { id: 2, sourceId: card2, cents: -60_000, on: yearAgo },
+      { id: 3, sourceId: card, cents: -140_000, on: yearAgo },
+    ],
+    assets: [{ id: 4, name: 'Home', kind: 'home' as const, profileId: null, values: [{ cents: 42_000_000, on: yearAgo }] }],
+    debts: [{ id: 5, name: 'Laptop', kind: 'personal' as const, profileId: null, aprBp: 1_200, paymentCents: 10_000, paidBy: null, paidByBill: 'Laptop', balances: [{ cents: 120_000, on: yearAgo }] }],
+    goals: [],
+    // A brokerage account: a positions file at each month's end for a year, 200 holdings each.
+    snapshots: Array.from({ length: 12 }, (_, m) => {
+      const asOf = new Date(Date.UTC(2025, 11 + m, 0)).toISOString().slice(0, 10);
+      const holdings = Array.from({ length: 200 }, (_, h) => ({
+        symbol: `SYM${h}`, description: `HOLDING ${h}`, kind: 'ticker' as const, quantityMicros: (1 + (h % 50)) * 1_000_000,
+        priceMicros: (10 + (h % 300) + m) * 1_000_000, valueCents: (1 + (h % 50)) * (10 + (h % 300) + m) * 100, costCents: (1 + (h % 50)) * (10 + (h % 300)) * 100,
+      }));
+      return { id: 100 + m, sourceId: brokerage, asOf, importId: null, totalCents: holdings.reduce((t, x) => t + x.valueCents, 0), costCents: null, opening: false, fromStatement: false, holdings };
+    }),
+  };
+  return { ...base, bills, transactions: out, imports: [], duplicateFlags: [], netWorth };
 }

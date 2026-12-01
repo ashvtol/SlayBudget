@@ -14,6 +14,10 @@ import { answerGroup, importOne, runImports, summarize, type FileResult, type Im
 import type { ImportOptions } from '@/lib/types';
 import { groupChoice, groupWaiting, type WaitingGroup } from './group-waiting';
 import { Button } from '@/components/button';
+import { PositionsReview, type PositionsAnswer } from './positions-review';
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDay = (d: string) => `${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
 
 /** "Amex Gold · 17 added · 298 already imported · 3 to check" */
 function fileLine(r: FileResult): string {
@@ -22,7 +26,13 @@ function fileLine(r: FileResult): string {
   if (r.skipped) return 'skipped';
   const report = r.report as ImportReport;
   if (report.needsAccount) return 'needs an account';
-  if (report.needsReview) return 'waiting for review';
+  if (report.needsPositions?.format) return `${report.needsPositions.format} · waiting for review`;
+  if (report.needsReview || report.needsPositions) return 'waiting for review';
+  if (report.positions) {
+    const { accounts, asOf, format } = report.positions;
+    const which = accounts.length === 1 ? accounts[0].name : `${accounts.length} accounts`;
+    return [format, which, `as of ${shortDay(asOf)}`].filter(Boolean).join(' · ');
+  }
   if (report.alreadyImported) return `${report.inserted} added (already imported)`;
   return reportLine(report);
 }
@@ -72,6 +82,37 @@ function PossibleDuplicates({ results }: { results: FileResult[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+const SOURCES: [string, string][] = [
+  ['Banks and cards', 'Statements as CSV, PDF, OFX, QFX, QBO or QIF, from your bank\'s statements or activity download.'],
+  ['Fidelity', 'Positions CSV: Accounts → Positions → Download.'],
+  ['Schwab', 'Positions CSV: Accounts → Positions → Export (one account or All accounts).'],
+  ['Vanguard', 'Holdings CSV: My Accounts → Download center. It has no date, so the review asks.'],
+  ['E*TRADE', 'Portfolio CSV: Portfolios → Download.'],
+  ['Merrill', 'Holdings CSV: Portfolio → Holdings → Download.'],
+  ['Robinhood', 'A monthly statement PDF: Account → Statements. The activity CSV lists trades, not holdings.'],
+  ['Kraken', 'Balance export CSV: Documents → Exports → Balances.'],
+  ['Coinbase', 'Transaction history CSV: Taxes → Documents. Values are estimates from each asset\'s last price.'],
+  ['Any other brokerage', 'Its OFX or QFX download (often called Quicken or Money).'],
+];
+
+/** What files work, and where each one comes from. */
+function WhatCanIImport() {
+  return (
+    <details role="group" aria-label="What can I import?" className="rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+      <summary className="cursor-pointer font-semibold">What can I import?</summary>
+      <dl className="m-0 mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+        {SOURCES.map(([name, how]) => (
+          <div key={name} className="contents">
+            <dt className="font-medium">{name}</dt>
+            <dd className="m-0" style={{ color: 'var(--muted)' }}>{how}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 mt-3" style={{ color: 'var(--muted)' }}>Excel files: save as CSV first. Other CSVs aren't guessed at, so nothing lands in the wrong place.</p>
+    </details>
   );
 }
 
@@ -188,6 +229,35 @@ export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onI
   }
   const importOneReviewed = (i: number, c: ReviewChoices) =>
     importReviewed([i], (r) => ({ reviewedHash: r.report!.needsReview!.fileHash, leaveOut: c.leaveOut, categories: c.categories }));
+  // Positions files waiting for their accounts (brokerage import).
+  const isPositionsReview = (r: FileResult) => !!r.report?.needsPositions && !r.skipped && !r.error;
+  const positionsReviewing = results.flatMap((r, i) => (isPositionsReview(r) ? [i] : []));
+  const [positionSources, setPositionSources] = useState<Source[]>([]);
+  useEffect(() => {
+    if (!positionsReviewing.length) return;
+    void Promise.resolve()
+      .then(() => deps.ipc.listSources())
+      .then(setPositionSources)
+      .catch(() => setPositionSources([]));
+  }, [positionsReviewing.length, deps]);
+  async function importPositions(i: number, a: PositionsAnswer) {
+    const r = results[i];
+    if (targetProfileId == null || !r?.file) return;
+    const done = await importOne(r.file, targetProfileId, deps, undefined, undefined, { reviewedHash: r.report!.needsPositions!.fileHash, positions: a.positions, asOf: a.asOf });
+    const changes = new Map([[i, done]]);
+    // The accounts this review made or matched are known now: holdings files still waiting look again, so one that is
+    // for them goes straight in (or asks with them picked) instead of making them twice.
+    if (!done.error) {
+      for (const j of positionsReviewing) {
+        if (j === i || !results[j]?.file) continue;
+        const again = await importOne(results[j].file!, targetProfileId, deps);
+        if (!again.error) changes.set(j, again);
+      }
+    }
+    update(changes);
+    setImportsVersion((v) => v + 1);
+    onImported?.();
+  }
   const importRestWithoutReview = () => importReviewed(reviewing, () => ({ review: 'never' }));
   const cancelReview = (i: number) => update(new Map([[i, { ...results[i], skipped: true, cancelled: true }]]));
 
@@ -258,7 +328,7 @@ export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onI
         style={{ borderColor: dragging ? 'var(--accent)' : 'var(--line)', background: dragging ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'transparent' }}
       >
         <p className="m-0 text-sm" style={{ color: 'var(--muted)' }}>
-          Drop CSV, PDF, OFX, QFX, QBO or QIF statements here, or
+          Drop statements and holdings files (CSV, PDF, OFX, QFX, QBO or QIF) here, or
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={() => fileInput.current?.click()} className="min-h-11 rounded-lg border px-4 text-sm font-medium" style={{ borderColor: 'var(--line)', color: 'var(--text)' }}>
@@ -268,7 +338,7 @@ export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onI
             Choose folder
           </button>
         </div>
-        <input ref={fileInput} type="file" multiple accept=".csv,.tsv,.pdf,.ofx,.qfx,.qbo,.qif" aria-label="Choose files" className="hidden" onChange={(e) => void handleFiles([...(e.target.files ?? [])])} />
+        <input ref={fileInput} type="file" multiple accept=".csv,.tsv,.pdf,.ofx,.qfx,.qbo,.qif,.xlsx,.xls" aria-label="Choose files" className="hidden" onChange={(e) => void handleFiles([...(e.target.files ?? [])])} />
         <input
           ref={folderInput}
           type="file"
@@ -291,6 +361,7 @@ export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onI
         </div>
       )}
 
+      <WhatCanIImport />
       <FolderGuide />
       {waitingFiles > 1 && (
         <section aria-label={`${waitingFiles} statements need an account`} className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
@@ -326,7 +397,22 @@ export function ImportPage({ deps: given, onImported }: { deps?: ImportDeps; onI
           )}
         </section>
       )}
-      {reviewing.length > 0 && (() => {
+      {positionsReviewing.length > 0 && positionsReviewing[0] < (reviewing[0] ?? Infinity) && (() => {
+        const i = positionsReviewing[0];
+        const r = results[i];
+        return (
+          <PositionsReview
+            key={`${i}:${r.report!.needsPositions!.fileHash}`}
+            fileName={r.name}
+            preview={r.report!.needsPositions!}
+            sources={positionSources}
+            today={new Date().toISOString().slice(0, 10)}
+            onImport={(a) => void importPositions(i, a)}
+            onCancel={() => cancelReview(i)}
+          />
+        );
+      })()}
+      {reviewing.length > 0 && reviewing[0] < (positionsReviewing[0] ?? Infinity) && (() => {
         const i = reviewing[0];
         const r = results[i];
         return (

@@ -15,7 +15,7 @@ pub const DEPTH: usize = 15;
 
 /// Tables that hold your edits. Left out: the search index (its triggers follow the transactions table on apply),
 /// settings, notifications and exchange rates.
-const TRACKED: [&str; 20] = [
+const TRACKED: [&str; 28] = [
     "profiles",
     "sources",
     "category_groups",
@@ -36,6 +36,14 @@ const TRACKED: [&str; 20] = [
     "recurring_apart",
     "model_counts",
     "model_totals",
+    "account_balances",
+    "assets",
+    "asset_values",
+    "debts",
+    "debt_balances",
+    "goals",
+    "holdings_snapshots",
+    "holdings",
 ];
 
 struct Step {

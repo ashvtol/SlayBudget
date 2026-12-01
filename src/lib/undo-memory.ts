@@ -30,6 +30,19 @@ export const fileName = (path: string) => path.split(/[/\\]/).pop() ?? path;
 type Args = unknown[];
 /** The label for each recorded method, from its arguments. */
 export const UNDO_LABELS: Record<string, (args: Args) => string> = {
+  // Net worth (labels as in src-tauri/src/commands.rs).
+  setAccountBalance: () => 'Set Balance',
+  addAsset: () => 'Add Asset',
+  setAssetValue: () => 'Update Value',
+  updateAsset: () => 'Edit Asset',
+  deleteAsset: () => 'Delete Asset',
+  addDebt: () => 'Add Loan',
+  updateDebt: () => 'Edit Loan',
+  setDebtBalance: () => 'Update Balance',
+  deleteDebt: () => 'Delete Loan',
+  addGoal: () => 'Add Goal',
+  updateGoal: () => 'Edit Goal',
+  deleteGoal: () => 'Delete Goal',
   updateTransaction: (a) => patchLabel(a[1] as TransactionPatch, 1),
   bulkUpdateTransactions: (a) => patchLabel(a[1] as TransactionPatch, (a[0] as number[]).length),
   splitTransaction: () => 'Split Transaction',

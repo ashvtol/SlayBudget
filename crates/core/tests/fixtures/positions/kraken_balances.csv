@@ -1,0 +1,8 @@
+Balance Export
+Statement Date,2027-02-02
+Currency/Symbol,Wallet,Quantity,Price (USD),Total Value (USD)
+USD,Spot,250.00,1.00,250.00
+BTC,Spot,0.01234567,90000.00,1111.11
+BTC,Earn,0.005,90000.00,450.00
+ETH,Spot,1.5,3000.00,4500.00
+Total,,,,6311.11

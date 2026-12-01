@@ -37,3 +37,15 @@ describe('benchSeed: generated data for screen benchmarks', () => {
     expect(by('Laptop')!.occurrences).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('benchSeed: net worth, as bench_data.rs', () => {
+  it('has balances a year back, a home and a loan its Laptop bill pays', async () => {
+    const { createMemoryIpc } = await import('./ipc');
+    const ipc = createMemoryIpc(benchSeed('S'));
+    const nw = await ipc.netWorth(null, '2026-11-28');
+    expect(nw.accounts.filter((a) => a.balance).length).toBe(3);
+    expect(nw.assets.map((a) => a.name)).toEqual(['Home']);
+    expect(nw.debts[0]).toMatchObject({ name: 'Laptop', aprBp: 1200 });
+    expect(nw.debts[0].paidBy).not.toBeNull();
+  });
+});

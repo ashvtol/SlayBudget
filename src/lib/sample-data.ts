@@ -7,7 +7,7 @@ import { money } from './notification-producers';
 import { NEW_TAG_ORDER, TAG_PALETTE, type MemoryIpcSeed } from './ipc';
 import { IGNORED_TAGS_SETTING } from './habits-memory';
 import { STARTER_TAGS } from './starter-tags';
-import type { Category, CategoryGroup, NewRecurring, Source, Transaction } from './types';
+import type { Holding, Category, CategoryGroup, NewRecurring, Source, Transaction } from './types';
 
 const GROUPS: CategoryGroup[] = [
   { id: 1, name: 'Home', emoji: '🏠', color: '#4c85ee', sortOrder: 0 },
@@ -54,6 +54,7 @@ const SOURCES: Source[] = [
   { id: 1, profileId: 1, name: 'Amex Gold', kind: 'csv', institution: 'American Express', currency: 'USD' },
   { id: 2, profileId: 1, name: 'Citi Costco', kind: 'csv', institution: 'Citi', currency: 'USD' },
   { id: 3, profileId: 1, name: 'Citi Checking', kind: 'pdf', institution: 'Citi', currency: 'USD' },
+  { id: 4, profileId: 1, name: 'Fidelity Individual', kind: 'csv', institution: 'Fidelity', currency: 'USD' },
 ];
 
 // [merchant, categoryId, min cents, max cents, source, relative weight]
@@ -289,9 +290,45 @@ export function sampleSeed(today: Date = new Date()): MemoryIpcSeed {
   // Each flagged copy came in with its month's statement.
   for (const f of duplicateFlags) f.importId = imports.find((im) => im.transactionIds.includes(f.txId!))?.id ?? null;
 
+  // Net worth: Citi Checking's latest statement says its closing balance; Amex Gold's was set by hand 10 days ago (and
+  // has rolled since); Citi Costco has none yet. A home and a car, the laptop as a loan its Affirm bill pays down, and
+  // an emergency fund goal.
+  const checkingStatement = [...imports].reverse().find((im) => im.sourceId === 3);
+  if (checkingStatement) {
+    const last = txs.filter((t) => checkingStatement.transactionIds.includes(t.id)).map((t) => t.postedOn).sort().pop()!;
+    Object.assign(checkingStatement, { balanceCents: 641255, balanceOn: last });
+  }
+  const netWorth: MemoryIpcSeed['netWorth'] = {
+    setBalances: [{ id: 1, sourceId: 1, cents: -124000, on: iso(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 10)) }],
+    assets: [
+      { id: 2, name: 'Home', kind: 'home', profileId: null, values: [{ cents: 42000000, on: iso(monthsFrom(-12, 1)) }, { cents: 43500000, on: iso(monthsFrom(-2, 1)) }] },
+      { id: 3, name: 'Car', kind: 'vehicle', profileId: null, values: [{ cents: 1800000, on: iso(monthsFrom(-6, 1)) }] },
+    ],
+    debts: [
+      {
+        id: 4, name: 'Laptop', kind: 'personal', profileId: null, aprBp: null, paymentCents: 10000, paidBy: null, paidByBill: 'Laptop',
+        balances: [{ cents: 120000, on: iso(new Date(laptopFrom.getFullYear(), laptopFrom.getMonth(), laptopFrom.getDate() - 1)) }],
+      },
+    ],
+    // A brokerage account from two positions files: last month's end, and two days ago.
+    snapshots: [
+      { at: new Date(end.getFullYear(), end.getMonth(), 0), voo: 66500, cash: 18210 },
+      { at: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 2), voo: 69000, cash: 25000 },
+    ].map(({ at, voo, cash }, i) => {
+      const holdings: Holding[] = [
+        { symbol: 'FZFXX', description: 'HELD IN MONEY MARKET', kind: 'cash', quantityMicros: null, priceMicros: null, valueCents: cash, costCents: null },
+        { symbol: 'AAPL', description: 'APPLE INC', kind: 'ticker', quantityMicros: 10_500_000, priceMicros: Math.round(voo / 3.3) * 10_000, valueCents: Math.round(Math.round(voo / 3.3) * 10.5), costCents: 150_000 },
+        { symbol: 'VOO', description: 'VANGUARD S&P 500 ETF', kind: 'ticker', quantityMicros: 30_000_000, priceMicros: voo * 10_000, valueCents: voo * 30, costCents: 1_800_000 },
+      ];
+      return { id: 10 + i, sourceId: 4, asOf: iso(at), importId: null, totalCents: holdings.reduce((t, h) => t + h.valueCents, 0), costCents: 1_950_000, opening: false, fromStatement: false, holdings };
+    }),
+    goals: [{ id: 5, name: 'Emergency fund', targetCents: 1500000, byDate: `${end.getFullYear() + 1}-12-31`, haveCents: 630000, sourceId: null, profileId: null }],
+  };
+
   return {
     bills,
     imports,
+    netWorth,
     // The starter tags, as the app adds them on first open, each ignored by "higher than usual".
     tags: [tag, ...starters],
     settings: { [IGNORED_TAGS_SETTING]: JSON.stringify(starters.map((t) => t.id)) },

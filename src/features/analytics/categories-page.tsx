@@ -14,6 +14,7 @@ import { TransactionDrawer } from '@/features/transactions/transaction-drawer';
 import { BudgetEditor, GroupBudgetEditor, RebalanceDialog } from './budget-editors';
 import { useAnalyticsStore } from './analytics-store';
 import { BudgetSummary } from './budget-summary';
+import { useDashboardData } from './use-dashboard-data';
 import { PlanSection } from './plan-section';
 import { buildCategories, type Row, type Selection } from './categories-model';
 import { CategoryLine } from './category-line';
@@ -60,11 +61,13 @@ function useCategoriesSource() {
     };
   }, [profileId, today, version, activation]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return { src, today, reload };
+  return { src, today, reload, version };
 }
 
 export function CategoriesPage() {
-  const { src, today, reload } = useCategoriesSource();
+  const { src, today, reload, version } = useCategoriesSource();
+  // This month's "left", as the Dashboard works it out (bills, set-aside shares and spending outside them).
+  const dash = useDashboardData(version);
   const profileId = useProfileStore((s) => s.activeProfileId);
   const [selection, setSelection] = useState<Selection>({ kind: 'all' });
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
@@ -171,7 +174,7 @@ export function CategoriesPage() {
       list={
         model && (
           <div className="flex flex-col gap-6 px-8 py-8">
-            <BudgetSummary model={model} today={today} label={cycleLabel(cycleOf(today, src?.startDay ?? 1), src?.startDay ?? 1)} />
+            <BudgetSummary model={model} month={dash?.model.month} today={today} label={cycleLabel(cycleOf(today, src?.startDay ?? 1), src?.startDay ?? 1)} />
             {src && (
               <PlanSection
                 transactions={src.transactions}
@@ -191,8 +194,9 @@ export function CategoriesPage() {
                   Regular categories
                 </button>
                 <span className="w-[64px] text-right">Spent</span>
-                <span className="mx-3 w-[150px]" />
+                <span className="mx-3 w-[110px]" />
                 <span className="w-[56px] text-right">Budget</span>
+                <span className="w-[60px] text-right">Left</span>
               </div>
               <div role="grid" aria-label="Categories">
                 {model.tree.map((g) => {
@@ -213,7 +217,8 @@ export function CategoriesPage() {
                           budgetCents={c.budgetCents}
                           selected={same(selection, { kind: 'category', id: c.category.id })}
                           onSelect={() => setSelection({ kind: 'category', id: c.category.id })}
-                          barWidth={150}
+                          barWidth={110}
+                          leftCents={leftOf(c)}
                         />
                       </div>
                     );
@@ -233,7 +238,8 @@ export function CategoriesPage() {
                         open={open}
                         selected={same(selection, { kind: 'group', id: g.group.id })}
                         onSelect={() => setSelection({ kind: 'group', id: g.group.id })}
-                        barWidth={150}
+                        barWidth={110}
+                          leftCents={leftOf(g)}
                       />
                       {open &&
                         g.children.map((c) => (
@@ -248,7 +254,8 @@ export function CategoriesPage() {
                             budgetCents={c.budgetCents}
                             selected={same(selection, { kind: 'category', id: c.category.id })}
                             onSelect={() => setSelection({ kind: 'category', id: c.category.id })}
-                            barWidth={132}
+                            barWidth={92}
+                            leftCents={leftOf(c)}
                           />
                         ))}
                     </div>
@@ -272,7 +279,7 @@ export function CategoriesPage() {
                       budgetCents={null}
                       selected={same(selection, { kind: 'category', id: c.category.id })}
                       onSelect={() => setSelection({ kind: 'category', id: c.category.id })}
-                      barWidth={150}
+                      barWidth={110}
                     />
                   ))}
                 </div>
@@ -294,7 +301,7 @@ export function CategoriesPage() {
                       budgetCents={null}
                       selected={same(selection, { kind: 'category', id: c.category.id })}
                       onSelect={() => setSelection({ kind: 'category', id: c.category.id })}
-                      barWidth={150}
+                      barWidth={110}
                     />
                   ))}
                 </div>
@@ -345,6 +352,7 @@ export function CategoriesPage() {
             onPickMonth={setPickedMonth}
             sources={src?.sources ?? []}
             onOpenTransaction={setOpenTx}
+            freeLeftCents={selection.kind === 'all' ? dash?.model.month.freeLeftCents : undefined}
           />
         )
       }
@@ -368,6 +376,10 @@ export function CategoriesPage() {
   );
 }
 
+/** What's left of a line's budget after spending and bills still due (with any rollover); null without a budget. */
+const leftOf = (l: { budgetCents: number | null; spentCents: number; expectedCents: number; rolloverCents: number }) =>
+  l.budgetCents == null ? null : l.budgetCents + l.rolloverCents - l.spentCents - l.expectedCents;
+
 function CategoryDetail({
   model,
   monthName,
@@ -382,6 +394,7 @@ function CategoryDetail({
   onPickMonth,
   sources,
   onOpenTransaction,
+  freeLeftCents,
 }: {
   model: NonNullable<ReturnType<typeof buildCategories>>;
   monthName: string;
@@ -399,6 +412,8 @@ function CategoryDetail({
   onPickMonth: (month: string | null) => void;
   sources: Source[];
   onOpenTransaction: (id: number) => void;
+  /** All categories, this month: the Dashboard's "left" (bills and set-aside shares out), so both pages agree. */
+  freeLeftCents?: number;
 }) {
   const d = model.detail;
   const picked = d.month !== thisMonth ? d.month : undefined;
@@ -420,7 +435,7 @@ function CategoryDetail({
   const hoveredMonth = hovered != null ? d.history[hovered] : undefined;
   const headerMonth = hoveredMonth?.month ?? picked;
   const headerSpent = hoveredMonth ? hoveredMonth.spentCents : d.spentCents;
-  const headerLeft = hoveredMonth ? (hoveredMonth.budgetCents != null ? hoveredMonth.budgetCents - hoveredMonth.spentCents : null) : d.leftCents;
+  const headerLeft = hoveredMonth ? (hoveredMonth.budgetCents != null ? hoveredMonth.budgetCents - hoveredMonth.spentCents : null) : !picked && freeLeftCents != null ? freeLeftCents : d.leftCents;
   const shown = d.members.slice(0, 4);
   return (
     <article className="flex flex-col gap-7 px-8 py-8">
@@ -506,9 +521,14 @@ function CategoryDetail({
         <tbody>
           {d.years.map((y) => (
             <tr key={y.year}>
-              <td className="py-1.5" style={{ color: 'var(--accent)' }}>{y.year}</td>
+              <td className="py-1.5" style={{ color: 'var(--accent)' }}>
+                {y.year}
+                {y.from && <span style={{ color: 'var(--muted)' }}>{` · from ${FULL_MONTHS[Number(y.from.slice(5, 7)) - 1].slice(0, 3)} ${Number(y.from.slice(8, 10))}`}</span>}
+              </td>
               <td className="py-1.5 text-right font-semibold"><Money cents={y.spendCents} /></td>
-              <td className="py-1.5 text-right font-semibold"><Money cents={y.avgMonthlySpendCents} /></td>
+              <td className="py-1.5 text-right font-semibold">
+                {y.months > 0 ? <Money cents={y.avgMonthlySpendCents} /> : <span style={{ color: 'var(--muted)' }}>No history</span>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -516,6 +536,8 @@ function CategoryDetail({
 
       {category ? (
         <CategoryTransactions name={category.name} category={category} months={d.transactionsByMonth} sources={sources} onOpen={onOpenTransaction} />
+      ) : !picked && !editing ? (
+        <Biggest rows={d.rows} monthName={FULL_MONTHS[Number(thisMonth.slice(5, 7)) - 1]} onSelect={onSelect} />
       ) : (
       <table aria-label="Category budgets" className="w-full border-t text-[13px]" style={{ borderColor: 'var(--line)' }}>
         <thead>
@@ -534,6 +556,37 @@ function CategoryDetail({
       </table>
       )}
     </article>
+  );
+}
+
+/** This month's biggest categories (spent, and what's left), the five largest; the list on the left has them all. */
+function Biggest({ rows, monthName, onSelect }: { rows: Row[]; monthName: string; onSelect: (s: Selection) => void }) {
+  const leaves = rows.filter((r) => r.selection.kind === 'category' && r.spentCents > 0).sort((a, b) => b.spentCents - a.spentCents).slice(0, 5);
+  return (
+    <section className="flex flex-col gap-1 border-t pt-5" style={{ borderColor: 'var(--line)' }}>
+      <h3 className="m-0 mb-1 text-[14px] font-semibold">Biggest in {monthName}</h3>
+      {leaves.length === 0 ? (
+        <p className="m-0 text-[12px]" style={{ color: 'var(--muted)' }}>Nothing spent yet.</p>
+      ) : (
+        <ul aria-label={`Biggest in ${monthName}`} className="m-0 flex list-none flex-col p-0">
+          {leaves.map((r) => (
+            <li key={r.name}>
+              <button type="button" onClick={() => onSelect(r.selection)} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-[var(--hover)]">
+                <span className="truncate">{r.emoji ? `${r.emoji} ` : ''}{r.name}</span>
+                <span className="flex shrink-0 items-baseline gap-3">
+                  <Money cents={r.spentCents} decimals={false} />
+                  {r.leftCents != null && (
+                    <span className="w-[88px] text-right text-[12px]" style={{ color: r.leftCents < 0 ? 'var(--warn)' : 'var(--muted)' }}>
+                      <Money cents={Math.abs(r.leftCents)} decimals={false} tone={r.leftCents < 0 ? 'neg' : 'muted'} /> {r.leftCents < 0 ? 'over' : 'left'}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

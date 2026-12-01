@@ -50,6 +50,7 @@ export function ChartFrame({
   labels,
   hovered,
   nowIndex = null,
+  nowLabel = 'Now',
   previous,
   table,
   bind,
@@ -66,6 +67,8 @@ export function ChartFrame({
   labels: string[];
   hovered: number | null;
   nowIndex?: number | null;
+  /** The pill over the current slot: "Now", or "So far" for a month in progress. */
+  nowLabel?: string;
   /** The comparison period, per slot (null where there is none). */
   previous?: (number | null)[];
   /** The values as a table, for screen readers. */
@@ -140,9 +143,9 @@ export function ChartFrame({
           {children}
           {nowIndex != null && layout[nowIndex] && (
             <g data-part="now" transform={`translate(${layout[nowIndex].center},-14)`}>
-              <rect x={-15} y={-8} width={30} height={16} rx={4} style={{ fill: 'var(--panel)', stroke: 'var(--subtle)' }} />
+              <rect x={-(nowLabel.length * 3 + 6)} y={-8} width={nowLabel.length * 6 + 12} height={16} rx={4} style={{ fill: 'var(--panel)', stroke: 'var(--subtle)' }} />
               <text textAnchor="middle" dy="0.35em" fontSize={10} fontWeight={500} style={{ fill: 'var(--text)' }}>
-                Now
+                {nowLabel}
               </text>
             </g>
           )}

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
@@ -38,9 +38,26 @@ beforeEach(() => {
 });
 
 const tips = () => screen.findByRole('region', { name: 'Tips for you' });
-const watch = () => screen.findByRole('region', { name: 'What to watch' });
+/** What to watch, opened (it starts folded: one line and a Choose button). */
+async function watch() {
+  const w = await screen.findByRole('region', { name: 'What to watch' });
+  const choose = within(w).getByRole('button', { name: /^(Choose|Done)/ });
+  if (choose.getAttribute('aria-expanded') === 'false') fireEvent.click(choose);
+  return w;
+}
 
 describe('What to watch', () => {
+  it('starts folded: a summary line and Choose, no switches until opened', async () => {
+    render(<MoneyHabits />);
+    const w = await screen.findByRole('region', { name: 'What to watch' });
+    await waitFor(() => expect(w).toHaveTextContent(/Watching all \d+ categories/));
+    expect(within(w).queryByRole('switch')).toBeNull();
+    const choose = within(w).getByRole('button', { name: /^Choose/ });
+    expect(choose).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(choose);
+    expect(await within(w).findByRole('switch', { name: 'Watch Restaurants' })).toBeChecked();
+  });
+
   it('lists every spending category, all watched, and every tag, none ignored', async () => {
     render(<MoneyHabits />);
     const w = await watch();

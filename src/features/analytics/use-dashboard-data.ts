@@ -22,8 +22,9 @@ export interface DashboardData {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Loads last month and this month for the active profile and builds the dashboard model. */
-export function useDashboardData(): DashboardData | null {
+/** Loads last month and this month for the active profile and builds the dashboard model. `version` reloads it (a page
+ *  that changes budgets or bills passes its own). */
+export function useDashboardData(version = 0): DashboardData | null {
   const profileId = useProfileStore((s) => s.activeProfileId);
   const today = useAnalyticsStore((s) => s.today);
   const { activation } = useScreen();
@@ -63,7 +64,7 @@ export function useDashboardData(): DashboardData | null {
     return () => {
       live = false;
     };
-  }, [profileId, today, activation]);
+  }, [profileId, today, activation, version]);
 
   return data;
 }

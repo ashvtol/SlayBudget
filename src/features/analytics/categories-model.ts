@@ -55,7 +55,8 @@ export interface Detail {
   /** A single category's transactions by month, newest first (only the picked month when one is picked). */
   transactionsByMonth: { month: string; transactions: Transaction[] }[];
   history: { month: string; spentCents: number; budgetCents: number | null }[];
-  years: { year: number; spendCents: number; avgMonthlySpendCents: number }[];
+  /** Each year averaged over the part your history covers: `months` of it (0: none), `from` when it starts inside it. */
+  years: { year: number; spendCents: number; avgMonthlySpendCents: number; months: number; from: string | null }[];
   rows: Row[];
 }
 export interface CategoriesModel {
@@ -195,11 +196,14 @@ export function buildCategories(input: {
 
   // Spending in regular categories by day, the same rows the summary counts.
   const regularIds = new Set(regular.map((c) => c.id));
+  // Your first transaction (shifted like every date here): comparisons and averages before it aren't real.
+  const historyStart = transactions.reduce<string | null>((first, t) => (first == null || shift(t.postedOn) < first ? shift(t.postedOn) : first), null);
   const trend = trendFrom(
     transactions
       .filter((t) => t.categoryId != null && regularIds.has(t.categoryId) && isRegular(t) && t.postedOn <= today)
       .map((t) => ({ day: shift(t.postedOn), cents: spendOf(t) })),
     shift(today),
+    historyStart,
   );
 
   // The detail shows the picked month (never a future one), else this month.
@@ -289,9 +293,14 @@ export function buildCategories(input: {
     return { month, spentCents: spentIn(ids, month), budgetCents: month === focus ? budgetCents : budgetIn(month) };
   });
   const elapsed = m - 1 + day / new Date(y, m, 0).getDate();
+  const startPos = (d: string) => Number(d.slice(5, 7)) - 1 + (Number(d.slice(8, 10)) - 1) / new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0).getDate();
   const years = [y, y - 1].map((year) => {
     const spendCents = Array.from({ length: 12 }, (_, i) => spentIn(ids, `${year}-${pad(i + 1)}`)).reduce((s, v) => s + v, 0);
-    return { year, spendCents, avgMonthlySpendCents: Math.round(spendCents / (year === y ? elapsed : 12)) };
+    const end = year === y ? elapsed : 12;
+    const last = year === y ? shift(today) : `${year}-12-31`;
+    const starts = historyStart != null && historyStart > `${year}-01-01` && historyStart <= last;
+    const months = historyStart == null ? end : historyStart > last ? 0 : Math.max(0, end - (starts ? startPos(historyStart) : 0));
+    return { year, spendCents, avgMonthlySpendCents: months > 0 ? Math.round(spendCents / months) : 0, months, from: starts ? historyStart : null };
   });
 
   // Rebalance: budgeted categories outside shared group budgets, with a typical month

@@ -6,7 +6,6 @@ import { Card } from '@/components/card';
 import { Drawer } from '@/components/drawer';
 import { Money } from '@/components/money';
 import { DeltaBadge, percentChange } from '@/components/delta-badge';
-import { monthInitial } from '@/features/charts/budget-history';
 import { BarChart } from '@/features/charts/svg/bar-chart';
 import { StackedBars } from '@/features/charts/svg/stacked-bars';
 import { ipc } from '@/lib/ipc';
@@ -145,6 +144,10 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 const monthTitle = (month: string) => `${SHORT_MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 /** "2025-09" from "2026-09". */
 const yearBefore = (month: string) => `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
+/** "Dec 10, 2025". */
+const longDay = (d: string) => `${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
+/** Whether your history covers a comparison starting on `from` (it doesn't when it starts later). */
+const covers = (cf: Cashflow, from: string) => cf.historyStart != null && cf.historyStart <= from;
 
 function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onMore: () => void; compare: boolean }) {
   const [hovered, setHovered] = useState<number | null>(null);
@@ -158,9 +161,10 @@ function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onM
   }
   const month = hovered != null ? cf.months[hovered] : undefined;
   const header = month
-    ? { label: monthTitle(month.month), current: valueOf(kind, month), previous: valueOf(kind, month.previous), previousLabel: monthTitle(yearBefore(month.month)) }
-    : { label: cf.range.label, current: valueOf(kind, cf.current), previous: valueOf(kind, cf.previous), previousLabel: cf.previousRange.label };
-  const prev = compare ? cf.months.map((m) => valueOf(kind, m.previous)) : undefined;
+    ? { label: monthTitle(month.month), current: valueOf(kind, month), previous: valueOf(kind, month.previous), previousLabel: monthTitle(yearBefore(month.month)), covered: covers(cf, `${yearBefore(month.month)}-01`) }
+    : { label: cf.range.label, current: valueOf(kind, cf.current), previous: valueOf(kind, cf.previous), previousLabel: cf.previousRange.label, covered: covers(cf, cf.previousRange.from) };
+  // Last year's dashed line only where your history reaches.
+  const prev = compare ? cf.months.map((m) => (covers(cf, `${yearBefore(m.month)}-01`) ? valueOf(kind, m.previous) : null)) : undefined;
   const onHover = (i: number | null) => {
     setHovered(i);
     if (i != null) setScrubbed(true);
@@ -174,24 +178,41 @@ function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onM
       </div>
       {compare && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]" style={{ color: 'var(--muted)' }}>
-          <DeltaBadge pct={percentChange(header.current, header.previous)} upIsGood={kind !== 'spend'} />
-          <span>
-            vs <Money cents={header.previous} sign="negative" className="font-semibold" still={scrubbed} /> in {header.previousLabel}
-          </span>
+          {header.covered || !cf.historyStart ? (
+            <>
+              <DeltaBadge pct={percentChange(header.current, header.previous)} upIsGood={kind !== 'spend'} />
+              <span>
+                vs <Money cents={header.previous} sign="negative" className="font-semibold" still={scrubbed} /> in {header.previousLabel}
+              </span>
+            </>
+          ) : (
+            <span>{`Not enough history to compare: it starts ${longDay(cf.historyStart)}`}</span>
+          )}
         </div>
       )}
       <div className="mt-4">
         {kind === 'spend' ? (
-          <StackedBars
-            label="Spend by month"
-            labels={cf.months.map((m) => m.label)}
-            titles={cf.months.map((m) => monthTitle(m.month))}
-            series={cf.spendSeries}
-            previous={prev}
-            nowIndex={cf.nowIndex}
-            height={150}
-            onHover={onHover}
-          />
+          <>
+            <StackedBars
+              label="Spend by month"
+              labels={cf.months.map((m) => m.label)}
+              titles={cf.months.map((m) => monthTitle(m.month))}
+              series={cf.spendSeries}
+              previous={prev}
+              nowIndex={cf.nowIndex}
+              partialNow={cf.partialNow}
+              height={150}
+              onHover={onHover}
+            />
+            <ul aria-label="Spend by category" className="m-0 mt-3 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[11px]" style={{ color: 'var(--muted)' }}>
+              {cf.spendSeries.map((s) => (
+                <li key={s.name} className="flex items-center gap-1.5">
+                  <span className="h-[8px] w-[8px] rounded-[2px]" style={{ background: s.color }} aria-hidden="true" />
+                  {s.name}
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <BarChart
             label={`${KIND_TITLE[kind]} by month`}
@@ -201,6 +222,7 @@ function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onM
             color={kind === 'net' ? 'sign' : 'var(--income)'}
             previous={prev}
             nowIndex={cf.nowIndex}
+            partialNow={cf.partialNow}
             height={kind === 'net' ? 150 : 130}
             onHover={onHover}
           />
@@ -237,10 +259,11 @@ function FlowDetails({ kind, cf, hidden, onToggle }: { kind: Kind; cf: Cashflow;
         <BarChart
           label={`${KIND_TITLE[kind]} over two years`}
           valueLabel={KIND_TITLE[kind]}
-          labels={cf.history.map((m) => monthInitial(m.month))}
+          labels={cf.history.map((m) => m.label)}
           values={cf.history.map((m) => valueOf(kind, m))}
           color={kind === 'net' ? 'sign' : kind === 'spend' ? 'var(--spend)' : 'var(--income)'}
           nowIndex={cf.history.length - 1}
+          partialNow={cf.partialNow}
           selectedIndex={pinned}
           height={130}
           onHover={setHovered}
@@ -258,9 +281,16 @@ function FlowDetails({ kind, cf, hidden, onToggle }: { kind: Kind; cf: Cashflow;
         <tbody>
           {cf.years.map((y) => (
             <tr key={y.year}>
-              <td className="py-1.5" style={{ color: 'var(--accent)' }}>{y.year}</td>
+              <td className="py-1.5" style={{ color: 'var(--accent)' }}>
+                {y.year}
+                {cf.historyStart && cf.historyStart > `${y.year}-01-01` && cf.historyStart.startsWith(String(y.year)) && (
+                  <span style={{ color: 'var(--muted)' }}>{` · from ${longDay(cf.historyStart).replace(/, \d{4}$/, '')}`}</span>
+                )}
+              </td>
               <td className="py-1.5 text-right font-semibold"><Money cents={kind === 'income' ? y.incomeCents : y.spendCents} /></td>
-              <td className="py-1.5 text-right font-semibold"><Money cents={kind === 'income' ? y.avgMonthlyIncomeCents : y.avgMonthlySpendCents} /></td>
+              <td className="py-1.5 text-right font-semibold">
+                {y.months > 0 ? <Money cents={kind === 'income' ? y.avgMonthlyIncomeCents : y.avgMonthlySpendCents} /> : <span style={{ color: 'var(--muted)' }}>No history</span>}
+              </td>
             </tr>
           ))}
         </tbody>

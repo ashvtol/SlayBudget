@@ -51,11 +51,12 @@ function dayDiff(a: string, b: string): number {
 export function resolveRange(range: TimeRange, today: string): DateRange {
   switch (range) {
     case 'week': return { from: addDays(today, -6), to: today };
-    case 'month': return { from: shiftMonths(today, -1), to: today };
-    case 'threeMonths': return { from: shiftMonths(today, -3), to: today };
-    case 'sixMonths': return { from: shiftMonths(today, -6), to: today };
+    // N months ending today: from the day after the same date N months back, so a monthly bill lands in it N times.
+    case 'month': return { from: addDays(shiftMonths(today, -1), 1), to: today };
+    case 'threeMonths': return { from: addDays(shiftMonths(today, -3), 1), to: today };
+    case 'sixMonths': return { from: addDays(shiftMonths(today, -6), 1), to: today };
     case 'ytd': return { from: `${today.slice(0, 4)}-01-01`, to: today };
-    case 'year': return { from: shiftMonths(today, -12), to: today };
+    case 'year': return { from: addDays(shiftMonths(today, -12), 1), to: today };
     case 'all': return { from: null, to: null };
   }
 }
@@ -196,7 +197,8 @@ function classifyCadence(gap: number): Recurring['cadence'] | null {
 export function detectRecurring(txs: Transaction[]): Recurring[] {
   const byMerchant = new Map<string, Transaction[]>();
   for (const t of txs) {
-    if (t.amountCents >= 0 || !t.merchant) continue;
+    // Only spending, as the Rust core: paying a card or moving money is never a bill.
+    if (t.amountCents >= 0 || !t.merchant || !isRegular(t)) continue;
     const list = byMerchant.get(t.merchant) ?? [];
     list.push(t);
     byMerchant.set(t.merchant, list);

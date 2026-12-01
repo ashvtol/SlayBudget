@@ -28,6 +28,8 @@ async function setup() {
       tx('2026-11-03', -12000, 10),
       tx('2026-11-04', -100000, 99),
       tx('2025-05-01', -5000, 10),
+      // History from before the comparison period, so comparisons cover it.
+      tx('2024-12-01', -100, 10),
     ],
   }));
   useProfileStore.setState({ activeProfileId: null });
@@ -235,5 +237,52 @@ describe('CashflowPage on a pay cycle', () => {
     await screen.findByRole('region', { name: 'Net income' });
     await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'month');
     await waitFor(() => expect(screen.getByRole('region', { name: 'Income' })).toHaveTextContent('Nov 15, 2026 - Nov 21, 2026'));
+  });
+});
+
+describe('CashflowPage: clearer when history is short and the month is young', () => {
+  async function lateSetup() {
+    setIpc(createMemoryIpc({ categories, transactions: [tx('2025-12-10', -60000, 10), tx('2026-02-01', 400000), tx('2026-11-03', -12000, 10)] }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<CashflowPage />);
+    await screen.findByRole('region', { name: 'Net income' });
+    await waitFor(() => expect(card('Income')).toHaveTextContent('$4,000.00'));
+  }
+
+  it('a comparison your history does not cover says so instead of a percent', async () => {
+    await lateSetup();
+    for (const name of ['Net income', 'Spend', 'Income']) {
+      expect(card(name)).toHaveTextContent('Not enough history to compare: it starts Dec 10, 2025');
+      expect(within(card(name)).queryByLabelText(/^(Up|Down|Unchanged)/)).toBeNull();
+    }
+  });
+
+  it('the month in progress is marked "So far", and months read in one style', async () => {
+    await lateSetup();
+    const net = card('Net income');
+    expect(within(net).getByText('So far')).toBeInTheDocument();
+    expect(within(net).queryByText('Now')).toBeNull();
+    const rows = within(net).getAllByRole('row').slice(1).map((r) => r.firstChild?.textContent);
+    expect(rows[0]).toBe("Jan '26");
+    expect(rows[1]).toBe('Feb');
+    expect(rows[11]).toBe("Dec '26");
+  });
+
+  it('the spend chart has a key', async () => {
+    await lateSetup();
+    expect(within(card('Spend')).getByRole('list', { name: 'Spend by category' })).toHaveTextContent('Groceries');
+  });
+
+  it('the details chart names its months, and last year is averaged over the months with history', async () => {
+    await lateSetup();
+    await userEvent.setup().click(within(card('Spend')).getByRole('button', { name: /View more/i }));
+    const drawer = await screen.findByRole('dialog');
+    const values = within(drawer).getByRole('table', { name: 'Spend over two years: values' });
+    const months = within(values).getAllByRole('row').slice(1).map((r) => r.firstChild?.textContent);
+    expect(months[0]).toBe("Dec '24");
+    expect(months[23]).toBe("Nov '26");
+    const metrics = within(drawer).getByRole('table', { name: 'Key metrics' });
+    expect(metrics).toHaveTextContent('2025 · from Dec 10');
   });
 });

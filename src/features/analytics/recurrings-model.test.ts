@@ -404,6 +404,11 @@ describe('buildRecurrings with rent paid around the month’s end', () => {
     expect([byMonth['2026-09'], byMonth['2026-10'], byMonth['2026-11']]).toEqual([167500, 167500, 167500]);
     expect(m.summary.paidCents).toBe(167500);
   });
+
+  it('knows where your history starts, so last year is not compared when it is not all there', () => {
+    const first = charges.map((t) => t.postedOn).sort()[0];
+    expect(m.trend.historyStart).toBe(first);
+  });
 });
 
 describe('buildRecurrings outlook', () => {

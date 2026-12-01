@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, CategoryGroup, Transaction } from '@/lib/types';
-import { buildSpendMap, labelPlan, previousWindow, tileColor } from './spend-map';
+import { buildSpendMap, groupLabelFits, labelPlan, previousWindow, tileColor } from './spend-map';
 
 const groups: CategoryGroup[] = [
   { id: 1, name: 'Food & Drink', emoji: '🍔', color: '#e8743b', sortOrder: 0 },
@@ -131,13 +131,15 @@ describe('spend map labels', () => {
     // Wide but short: name and amount on one line, or just the name.
     expect(labelPlan(220, 26, '🛒 Groceries')).toBe('inline');
     expect(labelPlan(110, 26, '🛒 Groceries')).toBe('name');
-    // Tall and narrow: turn it on its side.
-    expect(labelPlan(60, 180, '💅 Personal Care')).toBe('vertical');
-    expect(labelPlan(26, 180, '💅 Personal Care')).toBe('verticalName');
-    // Too small either way: ECharts truncates as before.
-    expect(labelPlan(30, 30, '💅 Personal Care')).toBe('squeezed');
+    // Too narrow for the name on its line: just its emoji (never sideways, never cut off); pointing shows the card.
+    expect(labelPlan(60, 180, '💅 Personal Care')).toBe('emoji');
+    expect(labelPlan(26, 180, '💅 Personal Care')).toBe('emoji');
+    expect(labelPlan(30, 30, '💅 Personal Care')).toBe('emoji');
     // A short name still needs room for the drill-in arrow and a wide emoji: Phone in a 74px tile.
-    expect(labelPlan(74, 264, '📱 Phone')).toBe('vertical');
+    expect(labelPlan(74, 264, '📱 Phone')).toBe('emoji');
+    // No emoji, or a tile too small even for one: nothing.
+    expect(labelPlan(60, 180, 'Personal Care')).toBe('none');
+    expect(labelPlan(14, 14, '💅 Personal Care')).toBe('none');
   });
 });
 
@@ -150,5 +152,12 @@ describe('tileColor', () => {
     expect(tileColor({ changePct: 3, color: '#000000' }, tokens, true)).toBe('color-mix(in oklab, #8b8d98 55%, #141416)');
     expect(tileColor({ changePct: null, color: '#000000' }, tokens, true)).toBe('color-mix(in oklab, #3e63dd 80%, #141416)');
     expect(tileColor({ changePct: null, color: '#ff8800' }, tokens, false)).toBe('color-mix(in oklab, #ff8800 85%, #141416)');
+  });
+});
+
+describe('groupLabelFits', () => {
+  it('a group name shows only when it fits whole above its tiles', () => {
+    expect(groupLabelFits(160, 'Transportation')).toBe(true);
+    expect(groupLabelFits(60, 'Transportation')).toBe(false);
   });
 });

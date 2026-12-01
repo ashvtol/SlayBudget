@@ -97,7 +97,10 @@ describe('buildCategories detail for a selection', () => {
   it('reports spend per year and average per month', () => {
     const years = build({ kind: 'category', id: 20 }).detail.years;
     expect(years.map((y) => [y.year, y.spendCents])).toEqual([[2026, 47000], [2025, 24000]]);
-    expect(years[1].avgMonthlySpendCents).toBe(2000);
+    // History starts Jun 10, 2025: last year is averaged over the part it covers (Jun 10 - Dec 31), not 12 months.
+    expect(years[1].from).toBe('2025-06-10');
+    expect(years[1].months).toBeCloseTo(12 - (5 + 9 / 30), 5);
+    expect(years[1].avgMonthlySpendCents).toBe(Math.round(24000 / (12 - (5 + 9 / 30))));
   });
 
   it('table rows show spent, budget and left, with groups then their categories for all', () => {

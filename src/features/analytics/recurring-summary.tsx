@@ -16,9 +16,9 @@ export function RecurringSummary({ model, today }: { model: RecurringsModel; tod
   const [hovered, setHovered] = useState<number | null>(null);
   const [legend, setLegend] = useState(false);
   const thisMonthPaid = trend.months[trend.months.length - 1]?.paidCents ?? 0;
-  // The average of the months with bills is the chart's line, as a budget is on Categories.
-  const withBills = trend.months.filter((m) => m.paidCents > 0);
-  const avg = withBills.length ? Math.round(withBills.reduce((s, m) => s + m.paidCents, 0) / withBills.length) : 0;
+  // The chart's line is the year table's "Monthly average" (the months before this one your history covers), so the
+  // page has one average, not two.
+  const avg = trend.monthlyAvgCents;
   const chartMonths = trend.months.map((m) => ({ month: m.month, spentCents: m.paidCents, budgetCents: avg > 0 ? avg : null }));
   const shown = hovered ?? (picked ? trend.months.findIndex((m) => m.month === picked) : -1);
   return (
@@ -53,8 +53,8 @@ export function RecurringSummary({ model, today }: { model: RecurringsModel; tod
           <p className="m-0 rounded-md border px-3 py-2 text-[12px]" style={{ borderColor: 'var(--line)', background: 'var(--bg)', color: 'var(--muted)' }}>
             <span style={{ color: 'var(--pos)' }}>Green</span>: at or under the average.{' '}
             <span style={{ color: 'var(--warn)' }}>Orange</span>: above the average.{' '}
-            <span style={{ color: 'var(--current)' }}>Yellow</span>: this month so far. The line and its tag are the average of the
-            months with bills. Click a month to see its total.
+            <span style={{ color: 'var(--current)' }}>Yellow</span>: this month so far. The line and its tag are the monthly average
+            below: the months before this one that your history covers. Click a month to see its total.
           </p>
         )}
         <BudgetHistoryChart

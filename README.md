@@ -80,7 +80,7 @@ on your own computer, this is it.
 ![SlayBudget transactions list with category pills, review dots and a transaction detail pane showing category, account, type, notes, tags and statement details](docs/screenshots/transactions.png)
 
 ### Categories: budgets against 24 months of history
-![SlayBudget Categories with a summary of November's spending against the budget (88% spent, up 24% on October so far, this year against last), spend against budget per category, and a 24-month budget history chart](docs/screenshots/categories.png)
+![SlayBudget Categories: what's left to spend (the same as the Dashboard) and how it adds up, this year against last when your history covers it, each category's spent, budget and left, and the biggest categories this month beside a 24-month budget history](docs/screenshots/categories.png)
 
 ### Edit any transaction without leaving the page
 ![SlayBudget category detail with a side pane for editing a restaurant transaction](docs/screenshots/transaction-pane.png)
@@ -104,7 +104,7 @@ on your own computer, this is it.
 <td width="50%">
 
 **Cash flow**
-![SlayBudget cash flow with net income, spending and income charts by month](docs/screenshots/cash-flow.png)
+![SlayBudget cash flow with net income, spending (with its key) and income charts by month, this month marked So far](docs/screenshots/cash-flow.png)
 
 </td>
 <td width="50%">

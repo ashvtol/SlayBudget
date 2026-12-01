@@ -960,3 +960,39 @@ fn leaving_out_nothing_is_the_same_as_creating() {
     let id = recurrings::create_except(&db.conn, &netflix(), &[]).unwrap();
     assert!(charges.iter().all(|c| db.link(*c) == Some(id)));
 }
+
+#[test]
+fn paying_a_card_or_moving_money_is_never_suggested_as_a_bill() {
+    let db = setup();
+    // A monthly card payment marked as a transfer, and one in an excluded category: neither is a bill.
+    let paid: Vec<i64> = ["2026-02-20", "2026-03-20", "2026-04-20", "2026-05-20"]
+        .iter()
+        .map(|day| db.add(day, "AMEX PAYMENT", -185000))
+        .collect();
+    transactions::set_type(&db.conn, &paid, TxType::Transfer).unwrap();
+    let excluded = slaybudget_core::categories::list(&db.conn)
+        .unwrap()
+        .into_iter()
+        .find(|c| c.excluded)
+        .expect("an excluded category");
+    for day in ["2026-02-25", "2026-03-25", "2026-04-25", "2026-05-25"] {
+        let id = db.add(day, "SAVINGS SWEEP", -50000);
+        transactions::update(
+            &db.conn,
+            id,
+            &transactions::TransactionPatch {
+                category_id: Some(Some(excluded.id)),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    for day in ["2026-02-10", "2026-03-10", "2026-04-10", "2026-05-10"] {
+        db.add(day, "GEICO AUTO", -12000);
+    }
+    let s = recurrings::suggestions(&db.conn, None).unwrap();
+    assert_eq!(
+        s.iter().map(|r| r.merchant.as_str()).collect::<Vec<_>>(),
+        vec!["geico auto"]
+    );
+}

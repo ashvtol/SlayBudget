@@ -22,6 +22,7 @@ export function CategoryLine({
   selected = false,
   onSelect,
   barWidth = 120,
+  leftCents,
 }: {
   depth: number;
   name: string;
@@ -37,6 +38,8 @@ export function CategoryLine({
   selected?: boolean;
   onSelect?: () => void;
   barWidth?: number;
+  /** What's left of the budget after spending and bills still due; given, a Left column shows (null: no budget). */
+  leftCents?: number | null;
 }) {
   const pct = budgetCents ? Math.max(0, Math.min(100, (spentCents / budgetCents) * 100)) : 0;
   const barColor = budgetCents && spentCents + expectedCents > budgetCents ? 'var(--warn)' : 'var(--pos)';
@@ -90,6 +93,15 @@ export function CategoryLine({
       <span className="w-[56px] text-right text-[12px] font-semibold">
         {budgetCents != null ? <Money cents={budgetCents} decimals={false} /> : <span style={{ color: 'var(--subtle)' }}>-</span>}
       </span>
+      {leftCents !== undefined && (
+        <span className="w-[60px] text-right text-[12px]">
+          {leftCents != null ? (
+            <Money cents={leftCents} decimals={false} sign="negative" tone={leftCents < 0 ? 'neg' : 'muted'} />
+          ) : (
+            <span style={{ color: 'var(--subtle)' }}>-</span>
+          )}
+        </span>
+      )}
     </div>
   );
 }

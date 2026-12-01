@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { hierarchy, treemap, treemapSquarify, type HierarchyRectangularNode } from 'd3-hierarchy';
 import { formatMoney } from '@/lib/format';
 import { displayCurrency } from '@/features/currency/currency-store';
-import { labelPlan, tileColor, type MapTokens, type MerchantTile, type SpendGroup, type SpendMap, type SpendTile } from '@/features/analytics/spend-map';
+import { groupLabelFits, labelPlan, tileColor, type MapTokens, type MerchantTile, type SpendGroup, type SpendMap, type SpendTile } from '@/features/analytics/spend-map';
 import { prefersReducedMotion, readChartTokens } from '../tokens';
 import { useMeasuredWidth } from './bar-chart';
 
@@ -149,8 +149,8 @@ export function SpendTreemap({
           if (t.level === 'group') {
             return (
               <div key={t.key} className="pointer-events-none absolute" style={pos}>
-                <div className="truncate px-1 text-[11px] font-bold leading-[18px]" style={{ color: 'var(--muted)' }}>
-                  {t.name}
+                <div className="whitespace-nowrap px-1 text-[11px] font-bold leading-[18px]" style={{ color: 'var(--muted)' }}>
+                  {groupLabelFits(t.w, t.name) ? t.name : ''}
                 </div>
               </div>
             );
@@ -192,7 +192,7 @@ export function SpendTreemap({
   );
 }
 
-/** The tile's label, fitted to it: name over amount, on one line, just the name, on its side, or truncated. */
+/** The tile's label, fitted to it: name over amount, on one line, just the name, or nothing when it won't fit. */
 function TileLabel({ name, amount, w, h }: { name: string; amount: string; w: number; h: number }) {
   const plan = labelPlan(w, h, name);
   const nameEl = <span className="truncate text-[12px]">{name}</span>;
@@ -214,16 +214,11 @@ function TileLabel({ name, amount, w, h }: { name: string; amount: string; w: nu
       );
     case 'name':
       return <span className="min-w-0 px-1">{nameEl}</span>;
-    case 'vertical':
-    case 'verticalName':
-      return (
-        <span className="flex items-center gap-1 text-[12px]" style={{ writingMode: 'vertical-rl' }}>
-          <span className="truncate">{name}</span>
-          {plan === 'vertical' && <span className="font-bold">{amount}</span>}
-        </span>
-      );
+    case 'emoji':
+      return <span className="text-[14px]">{name.match(/\p{Extended_Pictographic}\uFE0F?/u)?.[0]}</span>;
     default:
-      return <span className="block w-full truncate px-0.5 text-[10px]">{name}</span>;
+      // Too small for the whole name: nothing; the card shows it on pointing.
+      return null;
   }
 }
 

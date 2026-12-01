@@ -19,17 +19,17 @@ export function InsightsPage() {
       {insights.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Nothing notable in this range yet. Import more statements for richer insights.</p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <ul aria-label="Highlights" className="m-0 mb-6 grid list-none grid-cols-2 gap-3 p-0">
           {insights.map((i) => (
-            <div key={i.id} className="flex gap-3 rounded-xl border p-4" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-              <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[i.tone] }} />
-              <div className="flex flex-col gap-0.5">
-                <span className="font-medium">{i.title}</span>
-                <span className="text-sm" style={{ color: 'var(--muted)' }}>{i.detail}</span>
+            <li key={i.id} className="flex gap-2.5 rounded-[10px] border px-4 py-3" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+              <span aria-hidden className="mt-[7px] h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[i.tone] }} />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-[13px] font-medium">{i.title}</span>
+                <span className="text-[12px]" style={{ color: 'var(--muted)' }}>{i.detail}</span>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       <MoneyHabits />
     </Page>

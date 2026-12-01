@@ -38,6 +38,8 @@ export interface YearMetrics {
   incomeCents: number;
   avgMonthlySpendCents: number;
   avgMonthlyIncomeCents: number;
+  /** The months (by days) the averages are over: the part of the year your history covers; 0 when it covers none. */
+  months: number;
 }
 export interface CategorySpend {
   name: string;
@@ -52,6 +54,10 @@ export interface Cashflow {
   previous: Totals;
   months: MonthPoint[];
   nowIndex: number;
+  /** The current month isn't over yet: its bar is "so far". */
+  partialNow: boolean;
+  /** Your first transaction's day (null with none): a comparison before it isn't a comparison. */
+  historyStart: string | null;
   spendSeries: SpendSeries[];
   history: MonthPoint[];
   years: YearMetrics[];
@@ -194,19 +200,20 @@ export function buildCashflow(input: {
     if (list) list.push(t);
     else byMonth.set(k, [t]);
   }
-  const point = (month: string, first: boolean): MonthPoint => {
+  // One label style: the year on the first month, the last one and each January ("Jan '26, Feb … Dec '26").
+  const point = (month: string, withYear: boolean): MonthPoint => {
     const [my, mm] = month.split('-').map(Number);
     return {
       month,
-      label: first ? `${MONTHS[mm - 1]} ${my}` : `${MONTHS[mm - 1]} '${String(my).slice(2)}`,
+      label: withYear || mm === 1 ? `${MONTHS[mm - 1]} '${String(my).slice(2)}` : MONTHS[mm - 1],
       ...totalsOf(byMonth.get(month) ?? []),
       previous: totalsOf(byMonth.get(shiftMonthKey(month, -12)) ?? []),
     };
   };
   const firstChartMonth = period === 'ytd' ? `${cy}-01` : shiftMonthKey(thisMonth, -11);
   const chartKeys = Array.from({ length: 12 }, (_, i) => shiftMonthKey(firstChartMonth, i));
-  const months = chartKeys.map((k, i) => point(k, i === 0));
-  const history = Array.from({ length: 24 }, (_, i) => point(shiftMonthKey(thisMonth, i - 23), i === 0));
+  const months = chartKeys.map((k, i) => point(k, i === 0 || i === chartKeys.length - 1));
+  const history = Array.from({ length: 24 }, (_, i) => point(shiftMonthKey(thisMonth, i - 23), i === 0 || i === 23));
 
   // Spend stacked by category over the chart window.
   const catById = new Map(categories.map((c) => [c.id, c]));
@@ -236,20 +243,31 @@ export function buildCashflow(input: {
     spendSeries.push({ name: 'Other', color: OTHER_COLOR, emoji: null, values: other });
   }
 
-  // Per-year metrics: last year over 12 months, this year over months elapsed (by days).
+  // Per-year metrics, averaged over the part of each year your history covers (by days): last year to Dec 31, this
+  // year to today, both from your first transaction when it came later.
+  const historyStart = counted.reduce<string | null>((first, t) => (first == null || t.postedOn < first ? t.postedOn : first), null);
   const yearTotals = (year: number) => totalsOf(between(`${year}-01-01`, `${year}-12-31`));
-  const elapsed = m - 1 + day / daysIn(y, m);
+  const startPos = (d: string) => {
+    const [, sm, sd] = d.split('-').map(Number);
+    return sm - 1 + (sd - 1) / daysIn(Number(d.slice(0, 4)), sm);
+  };
   const years: YearMetrics[] = [y, y - 1].map((year) => {
     const t = yearTotals(year);
-    const months = year === y ? elapsed : 12;
+    const end = year === y ? m - 1 + day / daysIn(y, m) : 12;
+    const lastDay = year === y ? today : `${year}-12-31`;
+    const covered = historyStart == null || historyStart > lastDay ? 0 : Math.max(0, end - (historyStart > `${year}-01-01` ? startPos(historyStart) : 0));
     return {
       year,
       spendCents: t.spendCents,
       incomeCents: t.incomeCents,
-      avgMonthlySpendCents: Math.round(t.spendCents / months),
-      avgMonthlyIncomeCents: Math.round(t.incomeCents / months),
+      avgMonthlySpendCents: covered > 0 ? Math.round(t.spendCents / covered) : 0,
+      avgMonthlyIncomeCents: covered > 0 ? Math.round(t.incomeCents / covered) : 0,
+      months: covered,
     };
   });
+  // The current month runs to the day before the next one starts.
+  const monthFrom = periodRange('month', 'previousPeriod', today, startDay).from;
+  const partialNow = today < addDays(shiftMonths(monthFrom, 1), -1);
 
   // A month's spend by category.
   const categoriesOf = (month: string): CategorySpend[] => {
@@ -304,6 +322,8 @@ export function buildCashflow(input: {
     previous: totalsOf(between(range.previous.from, range.previous.to)),
     months,
     nowIndex: chartKeys.indexOf(thisMonth),
+    partialNow,
+    historyStart,
     spendSeries,
     history,
     years,

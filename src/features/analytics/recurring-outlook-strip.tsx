@@ -24,10 +24,10 @@ export function RecurringOutlookStrip({ outlook, currency, onOpen }: { outlook: 
 
   return (
     <section aria-label="Next 30 days" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="m-0 text-[14px] font-semibold">Next 30 days</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="m-0 whitespace-nowrap text-[14px] font-semibold">Next 30 days</h2>
         <span className="text-[12px]" style={{ color: 'var(--muted)' }}>
-          {whole(outlook.dueCents, currency)} due · {whole(outlook.monthCents, currency)} a month · {whole(outlook.yearCents, currency)} a year
+          {whole(outlook.dueCents, currency)} due · bills now {whole(outlook.monthCents, currency)} a month · {whole(outlook.yearCents, currency)} a year
           {(outlook.setAsideCents ?? 0) > 0 && ` · ${whole(outlook.setAsideCents!, currency)} set aside each month`}
         </span>
       </div>

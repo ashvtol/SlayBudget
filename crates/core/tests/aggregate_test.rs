@@ -74,6 +74,27 @@ fn time_ranges_resolve_against_today() {
 }
 
 #[test]
+fn a_range_of_months_is_exactly_that_many_months() {
+    // On Dec 1, 3M is Sep 2 - Dec 1: three monthly bills (Oct 1, Nov 1, Dec 1), not four.
+    let today = d("2026-12-01");
+    assert_eq!(
+        TimeRange::ThreeMonths.range(today).from,
+        Some(d("2026-09-02"))
+    );
+    assert_eq!(TimeRange::Month.range(today).from, Some(d("2026-11-02")));
+    assert_eq!(
+        TimeRange::SixMonths.range(today).from,
+        Some(d("2026-06-02"))
+    );
+    assert_eq!(TimeRange::Year.range(today).from, Some(d("2025-12-02")));
+    // The end of a long month: Mar 31 back one month is Feb 28, so 1M starts Mar 1.
+    assert_eq!(
+        TimeRange::Month.range(d("2026-03-31")).from,
+        Some(d("2026-03-01"))
+    );
+}
+
+#[test]
 fn monthly_totals_group_income_and_expense_by_month() {
     let (conn, p, s) = setup();
     add(

@@ -155,3 +155,13 @@ describe('Insights spending map: speed', () => {
     expect(spy.mock.calls.filter(([f]) => f.limit === 1)).toHaveLength(0);
   });
 });
+
+describe('Insights highlights', () => {
+  it('sit side by side as small figures under the map, not full-width cards', async () => {
+    await setup();
+    const highlights = await screen.findByRole('list', { name: 'Highlights' });
+    const items = within(highlights).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toContainEqual(expect.stringContaining('Restaurants is your biggest expense'));
+    expect(highlights.className).toMatch(/grid/);
+  });
+});

@@ -5,6 +5,29 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-01
+### Changed
+- **Insights**: a tile too small for its name shows just its emoji instead of sideways or cut-off text (pointing shows
+  it all); the highlights under the map sit side by side; "What to watch" folds into one line with Choose…; the
+  no-spend days tip waits for the first week of the month.
+- **Recurrings** has one monthly average (the chart's line is the year table's "Monthly average"), and the next 30
+  days say "bills now $2,738 a month" for what your bills cost today; a bill's paid months are filled green, with a key
+  (Paid · Upcoming · Missed); questions to merge look-alike bills or link credits sit together in one "To review" box.
+- **Categories** says what's left to spend the same way the Dashboard does ("$1,728 left to spend", with the same sum
+  and the bills behind it) instead of a different "left of budget"; each category shows what's left beside its budget;
+  and the detail shows the month's biggest categories instead of repeating the list.
+- **This year against last** (Categories and Recurrings) says "Not enough history to compare" when your history starts
+  partway through last year, and averages count only the months you have ("over the last 3 months", "from Nov 1").
+- **Cash flow** is clearer: a comparison your history doesn't cover says "Not enough history to compare: it starts
+  Nov 1, 2025" instead of a huge percent, and last year's average counts only the months you have; the month in
+  progress is drawn lighter and marked "So far"; months read one way ("Jan '26, Feb … Dec '26"), the two-year chart
+  names its months, and Spend has a key for its colors.
+
+### Fixed
+- A range of months is exactly that many months: on the 1st, "3M" runs from the 2nd three months back, so it holds
+  three rents, not four, and a monthly bill no longer looks like it went up.
+- Paying a card or moving money is never suggested as a recurring bill (in the browser preview too, as in the app).
+
 ## [0.17.0] - 2026-12-01
 ### Added
 - **Every bill in this month's bills**: click the bills amount on Monthly spending to see each one, grouped as paid,

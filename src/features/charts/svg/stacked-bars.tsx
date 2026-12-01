@@ -24,6 +24,8 @@ export interface Segment {
 
 const GAP = 2;
 const DIM = 0.25;
+/** A month in progress is drawn this much lighter. */
+const PARTIAL = 0.5;
 const CARD_WIDTH = 220;
 const CARD_ROWS = 5;
 
@@ -53,6 +55,7 @@ export function StackedBars({
   height = 150,
   width,
   onHover,
+  partialNow = false,
 }: {
   label: string;
   /** Under the bars ("Jan 2026", "Feb '26"). */
@@ -65,6 +68,8 @@ export function StackedBars({
   height?: number;
   width?: number;
   onHover?: (index: number | null) => void;
+  /** The current slot isn't over yet: drawn lighter, under a "So far" pill. */
+  partialNow?: boolean;
 }) {
   const [ref, w] = useMeasuredWidth(width);
   const area = plotArea(w, height);
@@ -88,6 +93,7 @@ export function StackedBars({
         labels={labels}
         hovered={h}
         nowIndex={nowIndex}
+        nowLabel={partialNow ? 'So far' : 'Now'}
         previous={previous}
         bind={hover.bind}
         table={{ columns: ['Month', 'Spend'], rows: titles.map((t, i) => [t, signedMoney(totals[i])]) }}
@@ -96,7 +102,7 @@ export function StackedBars({
           const slot = layout[i];
           const segments = stackSegments(series.map((s) => s.values[i] ?? 0), scale.y);
           return (
-            <g key={i} data-part="stack" style={{ opacity: h == null || h === i ? 1 : DIM, transition }}>
+            <g key={i} data-part="stack" style={{ opacity: (h == null || h === i ? 1 : DIM) * (partialNow && i === nowIndex ? PARTIAL : 1), transition }}>
               {segments.map((seg) => (
                 <rect
                   key={seg.series}

@@ -268,6 +268,13 @@ describe('tips', () => {
     expect(t.tone).toBe('good');
   });
 
+  it('no-spend days wait for the first week: "0 out of 1 so far" says nothing', () => {
+    const d = data(months(4), { daysThisMonth: [] });
+    expect(ids(ctx(d, { today: '2026-11-01' }))).not.toContain('nospend');
+    expect(ids(ctx(d, { today: '2026-11-06' }))).not.toContain('nospend');
+    expect(ids(ctx(d, { today: '2026-11-07' }))).toContain('nospend');
+  });
+
   it('pay yourself first, only with a savings account', () => {
     const ms = months(4);
     ms[3] = { ...ms[3], toSavingsCents: 80000 };

@@ -209,6 +209,8 @@ export function RecurringPage() {
         return hit ? [{ item: i, id: s.id, ...hit }] : [];
       })
     : [];
+  // Look-alike bills to merge, as LookAlikes shows them (one question per group of copies).
+  const lookAlikeCount = src ? groupLookAlikes(src.lookAlikes).filter((g) => g.ids.every((id) => src.recurring.some((r) => r.saved?.id === id))).length : 0;
   const current = all.find((i) => i.key === selected) ?? all[0];
   const saved = current?.recurring.saved ?? null;
 
@@ -259,6 +261,9 @@ export function RecurringPage() {
             ) : (
               <>
                 <RecurringSummary model={model} today={today} />
+                {(lookAlikeCount > 0 || paybacks.length > 0) && (
+                  <section aria-label="To review" className="flex flex-col gap-3 rounded-[10px] border px-5 py-4" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+                    <h2 className="label-caps m-0" style={{ color: 'var(--muted)' }}>{`To review · ${lookAlikeCount + paybacks.length}`}</h2>
                 {src.lookAlikes.length > 0 && (
                   <LookAlikes
                     pairs={src.lookAlikes}
@@ -283,6 +288,8 @@ export function RecurringPage() {
                     onLink={(id, name) => void act(() => ipc().setRecurringPaidBackBy(id, [name]))}
                     onDecline={(id) => void act(() => ipc().setRecurringPaidBackBy(id, []))}
                   />
+                )}
+                  </section>
                 )}
                 <RecurringOutlookStrip outlook={model.outlook} currency={displayCurrency} onOpen={setSelected} />
                 <BillList
@@ -462,7 +469,7 @@ function LookAlikes({
   const groups = groupLookAlikes(pairs).filter((g) => g.ids.every((id) => bills[id]?.saved));
   if (groups.length === 0) return null;
   return (
-    <section aria-label="Same subscription?" className="flex flex-col gap-2 rounded-[10px] border px-5 py-4" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+    <section aria-label="Same subscription?" className="flex flex-col gap-2">
       {groups.map((g) => {
         const key = g.ids.join(':');
         const isOpen = open === key;
@@ -579,7 +586,7 @@ function PaybackAsk({
 }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <section aria-label="Paid back?" className="flex flex-col gap-2 rounded-[10px] border px-5 py-4" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+    <section aria-label="Paid back?" className="flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--line)' }}>
       {items.map((p) => (
         <div key={p.id} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -883,7 +890,7 @@ function BillList({
 }
 
 const DOT_STYLE = {
-  paid: { background: 'transparent', border: '2px solid var(--accent)' },
+  paid: { background: 'var(--pos)', border: '2px solid var(--pos)' },
   missed: { background: 'transparent', border: '2px solid var(--neg)' },
   upcoming: { background: 'transparent', border: '2px dashed var(--subtle)' },
   none: { background: 'transparent', border: '2px solid var(--track)' },
@@ -959,6 +966,13 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
           </li>
         ))}
       </ul>
+      <p className="-mt-4 m-0 flex items-center gap-3 text-[11px]" style={{ color: 'var(--muted)' }}>
+        <span className="inline-flex items-center gap-1.5"><span className="h-[8px] w-[8px] rounded-full" style={DOT_STYLE.paid} />Paid</span>
+        <span aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-[8px] w-[8px] rounded-full" style={DOT_STYLE.upcoming} />Upcoming</span>
+        <span aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-[8px] w-[8px] rounded-full" style={DOT_STYLE.missed} />Missed</span>
+      </p>
 
       <table aria-label="Key metrics" className="w-full border-t text-[13px]" style={{ borderColor: 'var(--line)' }}>
         <thead>

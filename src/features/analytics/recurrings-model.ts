@@ -229,7 +229,9 @@ export function buildRecurrings(input: {
   const paid: { day: string; cents: number }[] = allItems.flatMap((i) =>
     i.charges.map((c) => ({ day: countsOn(c), cents: -c.amountCents - (i.credits.get(c.id)?.amountCents ?? 0) })),
   );
-  const trend = trendFrom(paid, today);
+  // Your first transaction: last year isn't compared, nor averaged, before it.
+  const historyStart = transactions.reduce<string | null>((first, t) => (first == null || t.postedOn < first ? t.postedOn : first), null);
+  const trend = trendFrom(paid, today, historyStart);
 
   // The outlook: active bills, each at its usual charge less the credit paired with its latest charge. A late bill's
   // overdue charge is before today, so only its next one is drawn.

@@ -44,7 +44,10 @@ describe('CategoriesPage', () => {
     await setup();
     const summary = screen.getByRole('region', { name: 'Budget summary' });
     expect(summary).toHaveTextContent('November$2,360 spent');
-    expect(summary).toHaveTextContent('$340 left of $2,700 budget');
+    // The same "left" as the Dashboard's Monthly spending, with the same sum.
+    await waitFor(() => expect(summary).toHaveTextContent('$340 left to spend'));
+    expect(summary).toHaveTextContent('$2,700 budgeted − $2,360 spent');
+    expect(summary).not.toHaveTextContent('left of');
     expect(summary).toHaveTextContent('Nothing in October to compare');
     const ring = within(summary).getByRole('img', { name: 'Spent vs budget' });
     expect(ring).toHaveTextContent('87%spent');
@@ -62,13 +65,20 @@ describe('CategoriesPage', () => {
     expect(within(tree()).getByRole('row', { name: /Groceries/ })).toHaveTextContent('$300');
   });
 
-  it('details all categories by default with history, metrics and a budget table', async () => {
+  it('details all categories by default with history, metrics and the biggest this month (not the list again)', async () => {
     await setup();
     expect(within(details()).getByRole('heading', { name: 'All categories' })).toBeInTheDocument();
-    expect(details()).toHaveTextContent('$340 left');
+    await waitFor(() => expect(details()).toHaveTextContent('$340 left'));
     expect(within(details()).getByRole('img', { name: 'Budget history' })).toBeInTheDocument();
     expect(within(details()).getByRole('table', { name: 'Key metrics' })).toHaveTextContent('2026');
-    expect(within(details()).getByRole('table', { name: 'Category budgets' })).toHaveTextContent('Restaurants');
+    expect(within(details()).queryByRole('table', { name: 'Category budgets' })).toBeNull();
+    const biggest = within(details()).getByRole('list', { name: 'Biggest in November' });
+    expect(within(biggest).getAllByRole('listitem').map((r) => r.textContent?.split('$')[0])).toEqual(['Rent', 'Groceries', 'Restaurants']);
+  });
+
+  it('the list shows what is left in each category', async () => {
+    await setup();
+    expect(within(tree()).getByRole('row', { name: /Groceries/ })).toHaveTextContent('$180');
   });
 
   it('selects a category from the tree', async () => {
@@ -87,7 +97,7 @@ describe('CategoriesPage', () => {
     await user.clear(input);
     await user.type(input, '400{Enter}');
     await waitFor(async () => expect((await ipc().listCategories()).find((c) => c.id === 20)?.budgetCents).toBe(40000));
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('of $2,800 budget'));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('$2,800 budgeted'));
   });
 
   it('excludes the selected category', async () => {
@@ -251,7 +261,8 @@ describe('CategoriesPage expected bills', () => {
     render(<CategoriesPage />);
     const row = await within(await screen.findByRole('grid', { name: 'Categories' })).findByRole('row', { name: /Restaurants/ });
     expect(await within(row).findByLabelText('Expected $40')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('$40 in bills expected');
+    // The bill still due is in the same sum as on the Dashboard.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('− $40 bills'));
   });
 });
 
@@ -326,7 +337,7 @@ describe('CategoriesPage budgets (Copilot)', () => {
     await user.click(within(details()).getByRole('button', { name: 'Save budget' }));
     await waitFor(() => expect(within(tree()).getByRole('row', { name: /Food & Drink/ })).toHaveTextContent('$600'));
     expect(within(tree()).getByRole('row', { name: /Groceries/ })).not.toHaveTextContent('$300');
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('of $2,800 budget'));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Budget summary' })).toHaveTextContent('$2,800 budgeted'));
   });
 
   it('offers rollover only when rollovers are on, and shows what carried over', async () => {
@@ -557,5 +568,25 @@ describe('CategoriesPage on a pay cycle', () => {
     const summary = await screen.findByRole('region', { name: 'Budget summary' });
     await waitFor(() => expect(summary).toHaveTextContent('November · Nov 15 – Dec 14$40 spent'));
     expect(await screen.findByRole('region', { name: 'Plan' })).toHaveTextContent('Plan · November · Nov 15 – Dec 14');
+  });
+});
+
+describe('CategoriesPage when history starts late', () => {
+  it('says there is not enough history instead of a percent, and averages only the months it covers', async () => {
+    setIpc(createMemoryIpc({
+      groups,
+      categories: [cat(10, 1, 'Rent', 220000), cat(20, 2, 'Groceries', 30000), cat(21, 2, 'Restaurants', 20000)],
+      transactions: [tx('2025-12-10', -60000, 20), tx('2026-11-01', -220000, 10)],
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21' });
+    render(<CategoriesPage />);
+    const year = within(await screen.findByRole('region', { name: 'Budget summary' })).getByRole('table', { name: 'Spending by year' });
+    expect(within(year).getByRole('row', { name: /^This year/ })).toHaveTextContent('Not enough history to compare: it starts Dec 10, 2025');
+    // The 12 months before November 2026 are Nov 2025 - Oct 2026; history covers Dec - Oct, 11 of them.
+    expect(within(year).getByRole('row', { name: /^Monthly average/ })).toHaveTextContent('over the last 11 months');
+    expect(within(year).getByRole('row', { name: /^Last year/ })).toHaveTextContent('from Dec 10, 2025');
+    const metrics = within(screen.getByRole('region', { name: 'Details' })).getByRole('table', { name: 'Key metrics' });
+    expect(metrics).toHaveTextContent('2025 · from Dec 10');
   });
 });

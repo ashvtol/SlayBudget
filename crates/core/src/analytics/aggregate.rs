@@ -63,11 +63,13 @@ impl TimeRange {
     pub fn range(self, today: NaiveDate) -> DateRange {
         let from = match self {
             TimeRange::Week => Some(today - chrono::Duration::days(6)),
-            TimeRange::Month => Some(sub_months(today, 1)),
-            TimeRange::ThreeMonths => Some(sub_months(today, 3)),
-            TimeRange::SixMonths => Some(sub_months(today, 6)),
+            // N months ending today: from the day after the same date N months back, so a monthly bill lands in it N
+            // times, not N + 1.
+            TimeRange::Month => sub_months(today, 1).succ_opt(),
+            TimeRange::ThreeMonths => sub_months(today, 3).succ_opt(),
+            TimeRange::SixMonths => sub_months(today, 6).succ_opt(),
             TimeRange::Ytd => NaiveDate::from_ymd_opt(today.year(), 1, 1),
-            TimeRange::Year => Some(sub_months(today, 12)),
+            TimeRange::Year => sub_months(today, 12).succ_opt(),
             TimeRange::All => None,
         };
         let to = match self {

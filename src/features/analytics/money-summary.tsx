@@ -4,6 +4,8 @@ import { Money } from '@/components/money';
 import type { SpendTrend } from './spend-trend';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 10, 2025". */
+const longDay = (d: string) => `${SHORT[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
 export const monthLabel = (month: string) => `${SHORT[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 /** "↑ 4% vs October so far ($790)": spending up is red, down is green; the same is plain. */
@@ -60,6 +62,10 @@ export function ShareRing({ value, total, label, word, part, color }: { value: n
 
 /** This year against the same date last year, the monthly average and last year's total. */
 export function YearRows({ label, trend, year }: { label: string; trend: SpendTrend; year: number }) {
+  // Your history starts after Jan 1 last year: last year isn't all there to compare with.
+  const start = trend.historyStart;
+  const lastYearShort = start != null && start > `${year - 1}-01-01`;
+  const noLastYear = start != null && start > `${year - 1}-12-31`;
   return (
     <table aria-label={label} className="w-full border-t text-[13px]" style={{ borderColor: 'var(--line)' }}>
       <tbody>
@@ -67,18 +73,26 @@ export function YearRows({ label, trend, year }: { label: string; trend: SpendTr
           <th scope="row" className="pt-4 text-left font-normal" style={{ color: 'var(--muted)' }}>This year</th>
           <td className="pt-4 text-right font-semibold"><Money cents={trend.yearToDateCents} decimals={false} /></td>
           <td className="w-[55%] pl-6 pt-4 text-[12px]">
-            <Change now={trend.yearToDateCents} before={trend.lastYearToDateCents} against="this time last year" none="Nothing last year to compare" />
+            {lastYearShort && start ? (
+              <span style={{ color: 'var(--muted)' }}>{`Not enough history to compare: it starts ${longDay(start)}`}</span>
+            ) : (
+              <Change now={trend.yearToDateCents} before={trend.lastYearToDateCents} against="this time last year" none="Nothing last year to compare" />
+            )}
           </td>
         </tr>
         <tr>
           <th scope="row" className="pt-1.5 text-left font-normal" style={{ color: 'var(--muted)' }}>Monthly average</th>
           <td className="pt-1.5 text-right font-semibold"><Money cents={trend.monthlyAvgCents} decimals={false} /></td>
-          <td className="pl-6 pt-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>over the last 12 months</td>
+          <td className="pl-6 pt-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>
+            {trend.avgMonths >= 12 ? 'over the last 12 months' : trend.avgMonths === 0 ? 'no history before this month' : `over the last ${trend.avgMonths} month${trend.avgMonths === 1 ? '' : 's'}`}
+          </td>
         </tr>
         <tr>
           <th scope="row" className="pt-1.5 text-left font-normal" style={{ color: 'var(--muted)' }}>Last year</th>
           <td className="pt-1.5 text-right font-semibold"><Money cents={trend.lastYearCents} decimals={false} /></td>
-          <td className="pl-6 pt-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>all of {year - 1}</td>
+          <td className="pl-6 pt-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>
+            {noLastYear ? `no history in ${year - 1}` : lastYearShort && start ? `from ${longDay(start)}` : `all of ${year - 1}`}
+          </td>
         </tr>
       </tbody>
     </table>

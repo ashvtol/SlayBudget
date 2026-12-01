@@ -268,6 +268,10 @@ describe('price changes on the Recurrings page', () => {
     await renderRecurrings();
     const s = await screen.findByRole('region', { name: 'Same subscription?' });
     expect(s).toHaveTextContent('Wmt Plus and Walmart+ Member look like the same subscription. Merge them?');
+    // Questions like this sit together in one "To review" box, with how many there are.
+    const box = screen.getByRole('region', { name: 'To review' });
+    expect(box).toContainElement(s);
+    expect(box).toHaveTextContent('To review · 1');
   });
 
   it('merging a renamed bill records no price change where the name changed', async () => {

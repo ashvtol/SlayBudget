@@ -63,15 +63,18 @@ describe('RecurringPage', () => {
     expect(chart.querySelectorAll('[data-part="bar"]')).toHaveLength(12);
     expect(within(chart).getAllByText(/^[JFMASOND]$/)).toHaveLength(12);
     expect(chart.querySelector('[data-part="budget"]')).not.toBeNull();
-    expect(chart.querySelector('[data-part="tag"]')).toHaveTextContent('$1,663.49');
+    // The line is the same average as the year table's "Monthly average" (over the months your history covers).
+    expect(chart.querySelector('[data-part="tag"]')?.textContent).toMatch(/^\$1,48[45]/);
     // What the colors mean sits behind an ⓘ.
     expect(within(summary).queryByText(/above the average/)).not.toBeInTheDocument();
     await userEvent.setup().click(within(summary).getByRole('button', { name: 'What the colors mean' }));
     expect(within(summary).getByText(/above the average/)).toBeInTheDocument();
     const year = within(summary).getByRole('table', { name: 'Bills by year' });
     expect(within(year).getByRole('row', { name: /^This year/ })).toHaveTextContent('$6,654');
-    expect(within(year).getByRole('row', { name: /^Monthly average/ })).toHaveTextContent('$371');
-    expect(within(year).getByRole('row', { name: /^Last year/ })).toHaveTextContent('$0all of 2025');
+    // History covers only the last 3 months: the average is over those, and there's no 2025 to compare.
+    expect(within(year).getByRole('row', { name: /^Monthly average/ })).toHaveTextContent('$1,485over the last 3 months');
+    expect(within(year).getByRole('row', { name: /^Last year/ })).toHaveTextContent('$0no history in 2025');
+    expect(within(year).getByRole('row', { name: /^This year/ })).toHaveTextContent('Not enough history to compare');
   });
 
   it('lists this month with date, name, frequency, amount and paid state', async () => {
@@ -96,8 +99,11 @@ describe('RecurringPage', () => {
     expect(rules).toHaveTextContent('on the 1st');
     expect(rules).toHaveTextContent('every month');
     const history = within(d).getByRole('list', { name: 'Payment history' });
-    expect(within(history).getByLabelText('Nov: paid')).toBeInTheDocument();
-    expect(within(history).getByLabelText('Dec: upcoming')).toBeInTheDocument();
+    const paid = within(history).getByLabelText('Nov: paid').firstElementChild as HTMLElement;
+    expect(paid.style.background).toBe('var(--pos)');
+    const upcoming = within(history).getByLabelText('Dec: upcoming').firstElementChild as HTMLElement;
+    expect(upcoming.style.background).not.toBe('var(--pos)');
+    expect(d).toHaveTextContent(/Paid.*Upcoming.*Missed/);
     expect(within(d).getByRole('table', { name: 'Key metrics' })).toHaveTextContent('$6,600.00');
     expect(d).toHaveTextContent('Citi Checking');
     expect(within(within(d).getByRole('list', { name: 'Charges' })).getAllByRole('listitem')).toHaveLength(3);
@@ -236,7 +242,8 @@ describe('RecurringPage next 30 days', () => {
   it('13. shows the next 30 days with what is due, a month and a year', async () => {
     await setup();
     const strip = screen.getByRole('region', { name: 'Next 30 days' });
-    expect(strip).toHaveTextContent('$2,218 due · $2,218 a month · $26,616 a year');
+    // What your bills cost now, not an average: said so.
+    expect(strip).toHaveTextContent('$2,218 due · bills now $2,218 a month · $26,616 a year');
     expect(within(strip).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), / })).toHaveLength(30);
   });
 

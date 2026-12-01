@@ -11,6 +11,8 @@ import { useChartHover } from './use-chart-hover';
 
 const RADIUS = 3;
 const DIM = 0.35;
+/** A month in progress is drawn this much lighter. */
+const PARTIAL = 0.5;
 /** Until the chart is measured (and in tests), assume a typical card width. */
 const ASSUMED_WIDTH = 560;
 
@@ -57,6 +59,7 @@ export function BarChart({
   width,
   onHover,
   selectedIndex = null,
+  partialNow = false,
 }: {
   label: string;
   /** The column heading for the values in the screen-reader table ("Net income"). */
@@ -73,6 +76,8 @@ export function BarChart({
   onHover?: (index: number | null) => void;
   /** A month kept shown (clicked): it stays lit while nothing is pointed at. */
   selectedIndex?: number | null;
+  /** The current slot isn't over yet: drawn lighter, under a "So far" pill. */
+  partialNow?: boolean;
 }) {
   const [ref, w] = useMeasuredWidth(width);
   const area = plotArea(w, height);
@@ -93,6 +98,7 @@ export function BarChart({
         labels={labels}
         hovered={hover.index}
         nowIndex={nowIndex}
+        nowLabel={partialNow ? 'So far' : 'Now'}
         previous={previous}
         bind={hover.bind}
         table={{ columns: ['Month', valueLabel], rows: labels.map((l, i) => [l, signedMoney(values[i] ?? 0)]) }}
@@ -109,7 +115,7 @@ export function BarChart({
               data-part="bar"
               data-width={slot.barWidth}
               d={barPath(slot.barX, slot.barWidth, scale.y(v), scale.zero)}
-              style={{ fill, opacity: focus == null || focus === i ? 1 : DIM, transition }}
+              style={{ fill, opacity: (focus == null || focus === i ? 1 : DIM) * (partialNow && i === nowIndex ? PARTIAL : 1), transition }}
             />
           );
         })}

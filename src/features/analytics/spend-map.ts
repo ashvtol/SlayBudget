@@ -201,7 +201,7 @@ export function tileColor(tile: Pick<SpendTile, 'changePct' | 'color'>, tokens: 
   return mix(tile.changePct > 0 ? tokens.neg : tokens.pos, strength);
 }
 
-export type LabelPlan = 'full' | 'inline' | 'name' | 'vertical' | 'verticalName' | 'squeezed';
+export type LabelPlan = 'full' | 'inline' | 'name' | 'emoji' | 'none';
 
 /**
  * Rough width of a tile label's name line at 12px: about 7px a character, emoji wider, plus the
@@ -210,17 +210,19 @@ export type LabelPlan = 'full' | 'inline' | 'name' | 'vertical' | 'verticalName'
 const nameWidth = (name: string) => [...name].length * 7 + (name.match(/\p{Extended_Pictographic}/gu)?.length ?? 0) * 8 + 24;
 const AMOUNT_WIDTH = 64;
 
+/** Whether a group's name fits whole above its tiles (11px bold, about 7px a character, plus padding). */
+export const groupLabelFits = (width: number, name: string) => width >= [...name].length * 7 + 8;
+
 /**
- * How a label fits its tile: name over amount; on one line ("Name $x") or just the name in a
- * short tile; turned on its side in a tall, narrow one. Otherwise 'squeezed': left for ECharts to
- * truncate.
+ * How a label fits its tile: name over amount; on one line ("Name $x") or just the name in a short tile. A tile too
+ * small for its whole name on one line shows just its emoji, or nothing (never sideways, never cut off): pointing at it shows its card.
  */
 export function labelPlan(width: number, height: number, name: string, measure: (name: string) => number = nameWidth): LabelPlan {
   const w = measure(name);
   if (width >= w && height >= 44) return 'full';
   if (height >= 18 && width >= w + AMOUNT_WIDTH) return 'inline';
   if (height >= 18 && width >= w) return 'name';
-  if (height >= w && width >= 44) return 'vertical';
-  if (height >= w && width >= 20) return 'verticalName';
-  return 'squeezed';
+  // Just its emoji, which says which category it is in a small tile.
+  if (width >= 22 && height >= 22 && /\p{Extended_Pictographic}/u.test(name)) return 'emoji';
+  return 'none';
 }

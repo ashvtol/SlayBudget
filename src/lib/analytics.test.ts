@@ -28,6 +28,14 @@ describe('date math', () => {
     expect(resolveRange('ytd', '2026-11-17').from).toBe('2026-01-01');
     expect(resolveRange('all', '2026-11-17')).toEqual({ from: null, to: null });
   });
+  it('a range of months is exactly that many months, as the Rust core', () => {
+    // On Dec 1, 3M is Sep 2 - Dec 1: three monthly bills, not four.
+    expect(resolveRange('threeMonths', '2026-12-01').from).toBe('2026-09-02');
+    expect(resolveRange('month', '2026-12-01').from).toBe('2026-11-02');
+    expect(resolveRange('sixMonths', '2026-12-01').from).toBe('2026-06-02');
+    expect(resolveRange('year', '2026-12-01').from).toBe('2025-12-02');
+    expect(resolveRange('month', '2026-03-31').from).toBe('2026-03-01');
+  });
 });
 
 describe('monthlyTotals', () => {
@@ -101,6 +109,12 @@ describe('detectRecurring', () => {
     const out = detectRecurring(rows);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ merchant: 'netflix', cadence: 'monthly', typicalAmountCents: 1599, nextDate: '2026-12-15', occurrences: 4 });
+  });
+  it('never takes paying a card or moving money for a bill (as the Rust core)', () => {
+    const rows = ['2026-08-20', '2026-09-20', '2026-10-20', '2026-11-20'].map((d, i) =>
+      tx({ id: i + 1, postedOn: d, amountCents: -185000, merchant: 'amex payment', txType: 'transfer' }),
+    );
+    expect(detectRecurring(rows)).toEqual([]);
   });
   it('ignores irregular merchants', () => {
     const rows = [

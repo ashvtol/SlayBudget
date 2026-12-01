@@ -69,9 +69,12 @@ describe('buildCashflow chart months', () => {
   it('year to date shows Jan to Dec of this year with Now on the current month', () => {
     const c = buildCashflow({ transactions: txs, categories, groups, today: TODAY, period: 'ytd', compare: 'previousPeriod', includeExcluded: false });
     expect(c.months.map((m) => m.month)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
-    expect(c.months[0].label).toBe('Jan 2026');
-    expect(c.months[1].label).toBe("Feb '26");
+    // One style: the year on the first month, the last one and each January.
+    expect(c.months.map((m) => m.label)).toEqual(["Jan '26", 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', "Dec '26"]);
     expect(c.nowIndex).toBe(10);
+    // November is 21 days in: drawn as "so far".
+    expect(c.partialNow).toBe(true);
+    expect(buildCashflow({ transactions: txs, categories, groups, today: '2026-11-30', period: 'ytd', compare: 'previousPeriod', includeExcluded: false }).partialNow).toBe(false);
     expect(c.months[0]).toMatchObject({ spendCents: 1000, incomeCents: 0, netCents: -1000 });
     expect(c.months[10]).toMatchObject({ incomeCents: 5000, netCents: 5000 });
   });
@@ -145,10 +148,19 @@ describe('buildCashflow drawer details', () => {
 
   it('reports per-year totals and average per month (partial current year by days)', () => {
     expect(c.years.map((y) => y.year)).toEqual([2026, 2025]);
-    expect(c.years[1]).toMatchObject({ spendCents: 120000, avgMonthlySpendCents: 10000 });
-    expect(c.years[1].avgMonthlyIncomeCents).toBe(Math.round(c.years[1].incomeCents / 12));
+    // History starts Mar 1, 2025: last year is averaged over its 10 months with history, not 12.
+    expect(c.years[1]).toMatchObject({ spendCents: 120000, avgMonthlySpendCents: 12000, months: 10 });
+    expect(c.years[1].avgMonthlyIncomeCents).toBe(Math.round(c.years[1].incomeCents / 10));
     // 2026: Jan-Oct full (10) + 21/30 of November
     expect(c.years[0].avgMonthlySpendCents).toBe(Math.round(223000 / (10 + 21 / 30)));
+  });
+
+  it('history labels carry the year on the first, the last and each January', () => {
+    const labels = c.history.map((m) => m.label);
+    expect(labels[0]).toBe("Dec '24");
+    expect(labels[1]).toBe("Jan '25");
+    expect(labels[2]).toBe('Feb');
+    expect(labels[23]).toBe("Nov '26");
   });
 
   it("lists this month's spend by category, largest first", () => {
@@ -251,5 +263,33 @@ describe('Cash flow on a pay cycle (Month starts on the 15th)', () => {
   it('starting on the 1st is unchanged', () => {
     expect(periodRange('month', 'previousPeriod', TODAY, 1)).toEqual(periodRange('month', 'previousPeriod', TODAY));
     expect(build('last12', 1).months.find((p) => p.month === '2026-11')!.spendCents).toBe(8000);
+  });
+});
+
+describe('buildCashflow when history starts late', () => {
+  const categories = [cat(10, 'Groceries')];
+  // History starts Dec 10, 2025: last year is barely covered.
+  const txs = [tx('2025-12-10', -60000, 10), tx('2026-01-05', -50000, 10), tx('2026-11-03', -40000, 10)];
+  const c = buildCashflow({ transactions: txs, categories, groups, today: TODAY, period: 'ytd', compare: 'previousPeriod', includeExcluded: false });
+
+  it('says where history starts, so a comparison it does not cover is not shown as a percent', () => {
+    expect(c.historyStart).toBe('2025-12-10');
+    expect(c.previousRange.from < c.historyStart!).toBe(true);
+  });
+
+  it("last year's average counts only the months with history", () => {
+    // 2025: Dec 10-31 is 22 of 31 days.
+    const y2025 = c.years.find((y) => y.year === 2025)!;
+    expect(y2025.months).toBeCloseTo(22 / 31, 5);
+    expect(y2025.avgMonthlySpendCents).toBe(Math.round(60000 / (22 / 31)));
+  });
+
+  it('a year with no history has no average', () => {
+    const later = buildCashflow({ transactions: [tx('2026-03-01', -1000, 10)], categories, groups, today: TODAY, period: 'ytd', compare: 'previousPeriod', includeExcluded: false });
+    const y2025 = later.years.find((y) => y.year === 2025)!;
+    expect(y2025.months).toBe(0);
+    expect(y2025.avgMonthlySpendCents).toBe(0);
+    // 2026: from Mar 1, 8 months and 21/30 of November.
+    expect(later.years[0].months).toBeCloseTo(8 + 21 / 30, 5);
   });
 });

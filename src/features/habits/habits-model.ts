@@ -379,7 +379,8 @@ export function buildTips(c: HabitsContext): Tip[] {
     });
   }
 
-  if (c.today.slice(0, 7) === d.currentMonth) {
+  // From the 7th: a count over the first few days says nothing ("0 out of 1 so far").
+  if (c.today.slice(0, 7) === d.currentMonth && Number(c.today.slice(8, 10)) >= 7) {
     const days = Number(c.today.slice(8, 10));
     const spent = d.daysThisMonth.filter((x) => x.cents > 0).length;
     const free = Math.max(0, days - spent);

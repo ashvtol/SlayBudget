@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, CategoryGroup, Recurring, Transaction } from '@/lib/types';
-import { billsLine, buildDashboard } from './dashboard-model';
+import { billsLine, spendingSum, buildDashboard } from './dashboard-model';
 
 const groups: CategoryGroup[] = [
   { id: 1, name: 'Food & Drink', emoji: '🍔', color: '#e8743b', sortOrder: 0 },
@@ -163,7 +163,7 @@ describe('buildDashboard free to spend (Copilot)', () => {
 
 describe('buildDashboard weekly bills', () => {
   it('sets aside every weekly charge still due this month', () => {
-    const weekly = { merchant: 'gym', name: 'Gym', cadence: 'weekly', typicalAmountCents: 1000, nextDate: '2026-11-08', lastDate: '2026-11-01', occurrences: 3, categoryId: 10, saved: { status: 'active' } } as unknown as Recurring;
+    const weekly = { merchant: 'gym', name: 'Gym', cadence: 'weekly', typicalAmountCents: 1000, nextDate: '2026-11-08', lastDate: '2026-11-01', occurrences: 3, categoryId: 10, saved: { id: 9, status: 'active', name: 'Gym', pattern: 'gym' } } as unknown as Recurring;
     // Today Nov 5: due Nov 8, 15, 22, 29.
     const m = buildDashboard({ transactions: [], categories, groups, recurring: [weekly], today, plan: undefined });
     expect(m.month.billsCents).toBe(4000);
@@ -187,6 +187,15 @@ describe('buildDashboard: bills that aren\'t monthly are spread (set-aside)', ()
     const m = buildDashboard({ transactions: [rentPaid], categories, groups, recurring: [insurance, rentBill], today, spread: true });
     expect(m.month.billsCents).toBe(220000 + 5000);
     expect(m.month.setAside).toEqual([{ name: 'Car insurance', cents: 5000, catchUpCents: 0, due: '2027-03-10' }]);
+  });
+
+  it('the bills total breaks down into paid, still due and set aside, adding up to it', () => {
+    const gym = bill(3, 'Gym', 'monthly', 4000, { lastDate: '2026-10-20', nextDate: '2026-11-20' }, { dayOfMonth: 20 });
+    const m = buildDashboard({ transactions: [rentPaid], categories, groups, recurring: [insurance, rentBill, gym], today, spread: true });
+    expect(m.month.paidBills).toEqual([{ name: 'Rent', cents: 220000, on: '2026-11-01' }]);
+    expect(m.month.dueBills).toEqual([{ name: 'Gym', cents: 4000, on: '2026-11-20' }]);
+    const sum = [...m.month.paidBills, ...m.month.dueBills].reduce((s, b) => s + b.cents, 0) + m.month.setAside.reduce((s, i) => s + i.cents + i.catchUpCents, 0);
+    expect(sum).toBe(m.month.billsCents);
   });
 
   it('7b. the month the yearly charge lands, only its share counts (no double count)', () => {
@@ -227,32 +236,45 @@ describe('buildDashboard: bills that aren\'t monthly are spread (set-aside)', ()
   });
 });
 
+describe('spendingSum: how what is left adds up', () => {
+  const $ = (c: number) => `$${c / 100}`;
+  it('budgeted, less bills, less what was spent outside them', () => {
+    expect(spendingSum({ budgetCents: 75000, billsCents: 1800, freeBudgetCents: 73200, freeLeftCents: 53200 }, $)).toBe('$750 budgeted − $18 bills − $200 spent');
+  });
+  it('without bills, just what was spent', () => {
+    expect(spendingSum({ budgetCents: 75000, billsCents: 0, freeBudgetCents: 75000, freeLeftCents: 55000 }, $)).toBe('$750 budgeted − $200 spent');
+  });
+  it('bills over the whole budget say so instead of a sum that does not add up', () => {
+    expect(spendingSum({ budgetCents: 50000, billsCents: 60000, freeBudgetCents: 0, freeLeftCents: -2000 }, $)).toBe('Bills ($600) are more than the $500 budgeted · $20 spent');
+  });
+});
+
 describe('billsLine: why Free to spend sets this much aside (10)', () => {
   const $ = (c: number) => `$${c / 100}`;
   const item = (name: string, cents: number, due: string, catchUpCents = 0) => ({ name, cents, catchUpCents, due });
 
   it('names one spread bill with its due month', () => {
-    expect(billsLine(43000, [item('Car insurance', 5000, '2027-03-10')], '2026-11-05', $)).toBe('Bills $430 this month, including $50 set aside for Car insurance (due Mar)');
+    expect(billsLine([item('Car insurance', 5000, '2027-03-10')], '2026-11-05', $)).toBe('Bills include $50 set aside for Car insurance (due Mar).');
   });
 
   it('names the biggest and counts the others', () => {
     const items = [item('Domain', 1000, '2027-06-01'), item('Car insurance', 5000, '2027-03-10'), item('IRS', 20000, '2027-04-15')];
-    expect(billsLine(50000, items, '2026-11-05', $)).toBe('Bills $500 this month, including $260 set aside for IRS (due Apr) and 2 others');
-    expect(billsLine(50000, items.slice(1), '2026-11-05', $)).toBe('Bills $500 this month, including $250 set aside for IRS (due Apr) and 1 other');
+    expect(billsLine(items, '2026-11-05', $)).toBe('Bills include $260 set aside for IRS (due Apr) and 2 others.');
+    expect(billsLine(items.slice(1), '2026-11-05', $)).toBe('Bills include $250 set aside for IRS (due Apr) and 1 other.');
   });
 
   it('says what a charge that came early adds', () => {
-    expect(billsLine(55000, [item('Car insurance', 5000, '2027-03-10', 50000)], '2026-03-20', $)).toBe(
-      'Bills $550 this month, including $50 set aside for Car insurance (due Mar) and $500 not yet set aside for it',
+    expect(billsLine([item('Car insurance', 5000, '2027-03-10', 50000)], '2026-03-20', $)).toBe(
+      'Bills include $50 set aside for Car insurance (due Mar) and $500 not yet set aside for it.',
     );
   });
 
   it('a due date more than a year out says the year', () => {
-    expect(billsLine(2000, [item('Passport', 2000, '2028-02-01')], '2026-11-05', $)).toBe('Bills $20 this month, including $20 set aside for Passport (due Feb 2028)');
+    expect(billsLine([item('Passport', 2000, '2028-02-01')], '2026-11-05', $)).toBe('Bills include $20 set aside for Passport (due Feb 2028).');
   });
 
   it('nothing spread, no line', () => {
-    expect(billsLine(43000, [], '2026-11-05', $)).toBeNull();
+    expect(billsLine([], '2026-11-05', $)).toBeNull();
   });
 });
 

@@ -104,7 +104,25 @@ export function investmentSourceLine(v: InvestmentValue): string {
 export function gainWords(valueCents: number, costCents: number | null, currency: string): { words: string; tone: 'pos' | 'neg' | 'muted' } {
   if (costCents == null) return { words: 'No cost basis in this file', tone: 'muted' };
   const gain = valueCents - costCents;
-  const pct = costCents === 0 ? 0 : Math.round((gain * 100) / costCents);
+  const exact = costCents === 0 ? 0 : (gain * 100) / costCents;
+  // Under 1% either way a whole percent reads "0%" or "-0%": show a decimal (at least 0.1).
+  const pct = gain === 0 || exact === 0 ? '0' : Math.abs(exact) < 1 ? `${exact < 0 ? '-' : ''}${Math.max(0.1, Math.round(Math.abs(exact) * 10) / 10)}` : String(Math.round(exact));
   const sign = gain < 0 ? '-' : '+';
-  return { words: `${sign}${formatWholeMoney(gain, currency)} (${gain < 0 && pct === 0 ? '-0' : pct}%)`, tone: gain < 0 ? 'neg' : 'pos' };
+  return { words: `${sign}${formatWholeMoney(gain, currency)} (${pct}%)`, tone: gain < 0 ? 'neg' : 'pos' };
+}
+
+/** Each line's change since `then` (the start of the chart's range), in percent of what it was then. A line that had
+ *  nothing then (or isn't there) has no change. Debts are what's owed, so a debt going down is negative. */
+export function lineChanges(now: NetWorth, then: NetWorth): Map<string, number> {
+  const before = new Map<string, number>();
+  const g = groups(then);
+  for (const grp of [...g.assets, ...g.debts]) for (const l of grp.lines) before.set(l.key, l.cents);
+  const out = new Map<string, number>();
+  const n = groups(now);
+  for (const grp of [...n.assets, ...n.debts])
+    for (const l of grp.lines) {
+      const was = before.get(l.key);
+      if (was != null && was > 0) out.set(l.key, ((l.cents - was) * 100) / was);
+    }
+  return out;
 }

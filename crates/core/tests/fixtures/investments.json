@@ -415,6 +415,32 @@
       }
     ],
     "summary:off:all:2026-11-30": {
+      "accountValues": [
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1231955
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        },
+        {
+          "asOf": "2026-11-01",
+          "dayChangeCents": null,
+          "name": "Vanguard",
+          "pricedOn": null,
+          "sourceId": 3,
+          "valueCents": 500000
+        }
+      ],
       "accounts": 3,
       "allocation": [
         {
@@ -576,6 +602,32 @@
       "totalCents": 2500865
     },
     "summary:off:all:2026-12-02": {
+      "accountValues": [
+        {
+          "asOf": "2026-12-01",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1650355
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        },
+        {
+          "asOf": "2026-11-01",
+          "dayChangeCents": null,
+          "name": "Vanguard",
+          "pricedOn": null,
+          "sourceId": 3,
+          "valueCents": 500000
+        }
+      ],
       "accounts": 3,
       "allocation": [
         {
@@ -760,6 +812,24 @@
       "totalCents": 2919265
     },
     "summary:off:me:2026-11-30": {
+      "accountValues": [
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1231955
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        }
+      ],
       "accounts": 2,
       "allocation": [
         {
@@ -921,6 +991,24 @@
       "totalCents": 2000865
     },
     "summary:off:me:2026-12-02": {
+      "accountValues": [
+        {
+          "asOf": "2026-12-01",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1650355
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        }
+      ],
       "accounts": 2,
       "allocation": [
         {
@@ -1105,6 +1193,32 @@
       "totalCents": 2419265
     },
     "summary:on:all:2026-11-30": {
+      "accountValues": [
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1231955
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        },
+        {
+          "asOf": "2026-11-01",
+          "dayChangeCents": null,
+          "name": "Vanguard",
+          "pricedOn": null,
+          "sourceId": 3,
+          "valueCents": 500000
+        }
+      ],
       "accounts": 3,
       "allocation": [
         {
@@ -1266,6 +1380,32 @@
       "totalCents": 2500865
     },
     "summary:on:all:2026-12-02": {
+      "accountValues": [
+        {
+          "asOf": "2026-12-01",
+          "dayChangeCents": 5468,
+          "name": "Kraken",
+          "pricedOn": "2026-12-02",
+          "sourceId": 2,
+          "valueCents": 1262665
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": 12130,
+          "name": "Fidelity",
+          "pricedOn": "2026-12-02",
+          "sourceId": 1,
+          "valueCents": 777840
+        },
+        {
+          "asOf": "2026-11-01",
+          "dayChangeCents": null,
+          "name": "Vanguard",
+          "pricedOn": null,
+          "sourceId": 3,
+          "valueCents": 500000
+        }
+      ],
       "accounts": 3,
       "allocation": [
         {
@@ -1464,6 +1604,24 @@
       "totalCents": 2540505
     },
     "summary:on:me:2026-11-30": {
+      "accountValues": [
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Kraken",
+          "pricedOn": null,
+          "sourceId": 2,
+          "valueCents": 1231955
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": null,
+          "name": "Fidelity",
+          "pricedOn": null,
+          "sourceId": 1,
+          "valueCents": 768910
+        }
+      ],
       "accounts": 2,
       "allocation": [
         {
@@ -1625,6 +1783,24 @@
       "totalCents": 2000865
     },
     "summary:on:me:2026-12-02": {
+      "accountValues": [
+        {
+          "asOf": "2026-12-01",
+          "dayChangeCents": 5468,
+          "name": "Kraken",
+          "pricedOn": "2026-12-02",
+          "sourceId": 2,
+          "valueCents": 1262665
+        },
+        {
+          "asOf": "2026-11-30",
+          "dayChangeCents": 12130,
+          "name": "Fidelity",
+          "pricedOn": "2026-12-02",
+          "sourceId": 1,
+          "valueCents": 777840
+        }
+      ],
       "accounts": 2,
       "allocation": [
         {

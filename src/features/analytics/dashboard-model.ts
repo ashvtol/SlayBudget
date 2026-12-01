@@ -21,6 +21,13 @@ export interface SetAsideItem {
   due: string;
 }
 
+/** A bill in this month's total: what it adds and its date (charged, or due). */
+export interface BillItem {
+  name: string;
+  cents: number;
+  on: string;
+}
+
 export interface TopChild {
   category: Category;
   spentCents: number;
@@ -52,6 +59,9 @@ export interface DashboardModel {
     freeLeftCents: number;
     /** Bills that aren't monthly, spread: what each sets aside this month, biggest first (empty when not spread). */
     setAside: SetAsideItem[];
+    /** Bills already charged this month (by their latest charge), and those still due before it ends (by due date). */
+    paidBills: BillItem[];
+    dueBills: BillItem[];
   };
   net: { incomeCents: number; spendCents: number; netCents: number; previousNetCents: number; previousLabel: string };
   topCategories: TopGroup[];
@@ -124,9 +134,22 @@ export function buildDashboard(input: {
     else perDay[dayIndex(t.postedOn)] += spendOf(t);
     income += incomeOf(t);
   }
-  const dueBills = recurring
+  // Each bill behind the total: paid this month (by its transactions) and still due before the month ends.
+  const paidList = new Map<number, BillItem>();
+  for (const t of thisMonth) {
+    if (t.recurringId == null || spreadIds.has(t.recurringId)) continue;
+    const r = recurring.find((x) => x.saved?.id === t.recurringId);
+    const item = paidList.get(t.recurringId) ?? { name: r ? displayName(r) : t.merchant, cents: 0, on: t.postedOn };
+    item.cents += spendOf(t);
+    if (t.postedOn > item.on) item.on = t.postedOn;
+    paidList.set(t.recurringId, item);
+  }
+  const dueList: BillItem[] = recurring
     .filter((r) => r.saved?.status !== 'paused' && r.saved?.status !== 'archived' && !(r.saved && spreadIds.has(r.saved.id)))
-    .reduce((s, r) => s + dueCharges(r, today, monthEnd) * Math.abs(r.typicalAmountCents), 0);
+    .map((r) => ({ name: displayName(r), cents: dueCharges(r, today, monthEnd) * Math.abs(r.typicalAmountCents), on: r.nextDate }))
+    .filter((b) => b.cents > 0)
+    .sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name));
+  const dueBills = dueList.reduce((s, b) => s + b.cents, 0);
   const billsCents = paidBills + dueBills + setAside.reduce((s, i) => s + i.cents + i.catchUpCents, 0);
   const daily: number[] = [];
   perDay.reduce((acc, v) => {
@@ -190,6 +213,8 @@ export function buildDashboard(input: {
       freeBudgetCents: Math.max(0, budgetCents - billsCents),
       freeLeftCents: Math.max(0, budgetCents - billsCents) - flexibleSpent,
       setAside,
+      paidBills: [...paidList.values()].filter((b) => b.cents !== 0).sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name)),
+      dueBills: dueList,
     },
     net: {
       incomeCents: income,
@@ -205,23 +230,33 @@ export function buildDashboard(input: {
 
 /** "Bills $430 this month, including $50 set aside for Car insurance (due Mar)": why Free to spend sets aside what it
  *  does, naming the biggest spread bill and counting the others; null when nothing is spread. */
-export function billsLine(billsCents: number, items: SetAsideItem[], today: string, fmt: (cents: number) => string): string | null {
+export function billsLine(items: SetAsideItem[], today: string, fmt: (cents: number) => string): string | null {
   if (items.length === 0) return null;
   const sorted = [...items].sort((a, b) => b.cents + b.catchUpCents - (a.cents + a.catchUpCents));
   const top = sorted[0];
   const shares = items.reduce((s, i) => s + i.cents, 0);
   const others = items.length - 1;
-  let line = `Bills ${fmt(billsCents)} this month, including ${fmt(shares)} set aside for ${top.name} (due ${dueLabel(top.due, today)})`;
+  let line = `Bills include ${fmt(shares)} set aside for ${top.name} (due ${dueLabel(top.due, today)})`;
   if (others > 0) line += ` and ${others} other${others === 1 ? '' : 's'}`;
   const catching = items.filter((i) => i.catchUpCents > 0);
   const caught = catching.reduce((s, i) => s + i.catchUpCents, 0);
   if (catching.length === 1) line += ` and ${fmt(caught)} not yet set aside for ${catching[0] === top ? 'it' : catching[0].name}`;
   else if (catching.length > 1) line += ` and ${fmt(caught)} not yet set aside`;
-  return line;
+  return `${line}.`;
+}
+
+/** How "left" adds up: "$4,687 budgeted − $2,912 bills − $47 spent" (spent: outside bills). */
+export function spendingSum(
+  m: { budgetCents: number; billsCents: number; freeBudgetCents: number; freeLeftCents: number },
+  fmt: (cents: number) => string,
+): string {
+  const spent = m.freeBudgetCents - m.freeLeftCents;
+  if (m.billsCents > m.budgetCents) return `Bills (${fmt(m.billsCents)}) are more than the ${fmt(m.budgetCents)} budgeted · ${fmt(spent)} spent`;
+  return [`${fmt(m.budgetCents)} budgeted`, m.billsCents > 0 ? `${fmt(m.billsCents)} bills` : '', `${fmt(spent)} spent`].filter(Boolean).join(' − ');
 }
 
 /** "Mar", or "Feb 2028" when it's more than a year away. */
-function dueLabel(due: string, today: string): string {
+export function dueLabel(due: string, today: string): string {
   const mon = SHORT_MONTHS[Number(due.slice(5, 7)) - 1];
   const yearOn = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
   return due > yearOn ? `${mon} ${due.slice(0, 4)}` : mon;

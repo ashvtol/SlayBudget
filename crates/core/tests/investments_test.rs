@@ -355,6 +355,61 @@ mod summary {
     }
 
     #[test]
+    fn each_account_with_its_value_file_date_and_days_change() {
+        let conn = open_in_memory().unwrap();
+        let a = account(
+            &conn,
+            "A",
+            "2026-11-30",
+            vec![h(
+                "VOO",
+                HoldingKind::Ticker,
+                Some(10_000_000),
+                6_639_10,
+                None,
+            )],
+        );
+        let b = account(
+            &conn,
+            "B",
+            "2026-11-28",
+            vec![h("", HoldingKind::Cash, None, 500_00, None)],
+        );
+        save(&conn, "VOO", "yahoo_etf.json");
+        prices::set_enabled(&conn, true).unwrap();
+        let s = investments::summary(&conn, None, d("2026-12-02")).unwrap();
+        let rows: Vec<(i64, &str, NaiveDate, i64, Option<i64>, Option<NaiveDate>)> = s
+            .account_values
+            .iter()
+            .map(|x| {
+                (
+                    x.source_id,
+                    x.name.as_str(),
+                    x.as_of,
+                    x.value_cents,
+                    x.day_change_cents,
+                    x.priced_on,
+                )
+            })
+            .collect();
+        // Largest first.
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    a,
+                    "A",
+                    d("2026-11-30"),
+                    6_728_40,
+                    Some(6_728_40 - 6_607_10),
+                    Some(d("2026-12-02"))
+                ),
+                (b, "B", d("2026-11-28"), 500_00, None, None),
+            ]
+        );
+    }
+
+    #[test]
     fn no_investment_account_is_empty() {
         let conn = open_in_memory().unwrap();
         let s = investments::summary(&conn, None, d("2026-12-02")).unwrap();

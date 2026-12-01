@@ -37,7 +37,7 @@ async function setup(before?: () => Promise<void>) {
   useAnalyticsStore.setState({ today: TODAY });
   useNavStore.setState({ section: 'dashboard' });
   render(<DashboardPage />);
-  await screen.findByText(/(left|spent)$/);
+  await screen.findAllByText(/(left|spent)$/);
 }
 
 const card = (name: string) => screen.getByRole('region', { name });
@@ -49,7 +49,8 @@ describe('DashboardPage', () => {
     const spending = card('Monthly spending');
     // $750 budgeted; Netflix ($17.99, a saved monthly bill due Nov 20) is set aside; $200 spent.
     expect(spending).toHaveTextContent('$532 left');
-    expect(spending).toHaveTextContent('out of $750 budgeted · $18 in bills set aside');
+    expect(spending).toHaveTextContent('$750 budgeted − $18 bills − $200 spent');
+    expect(spending).not.toHaveTextContent('in bills set aside');
     expect(within(spending).getByLabelText('Spending this month against budget')).toBeInTheDocument();
   });
 
@@ -60,7 +61,7 @@ describe('DashboardPage', () => {
     });
     const spending = card('Monthly spending');
     expect(spending).toHaveTextContent('$532 left');
-    expect(spending).toHaveTextContent('$98 in bills set aside');
+    expect(spending).toHaveTextContent('$750 budgeted − $98 bills − $120 spent');
   });
 
   it('spreads a yearly bill over the year and says why (set-aside)', async () => {
@@ -69,8 +70,29 @@ describe('DashboardPage', () => {
       await ipc().createRecurring({ name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 });
     });
     const spending = card('Monthly spending');
-    expect(spending).toHaveTextContent('$68 in bills set aside');
-    expect(spending).toHaveTextContent('Bills $68 this month, including $50 set aside for Car insurance (due Mar)');
+    expect(spending).toHaveTextContent('− $68 bills');
+    expect(spending).toHaveTextContent('Bills include $50 set aside for Car insurance (due Mar).');
+  });
+
+  it('the bills open into each bill: paid, still due and set aside, with the total', async () => {
+    // Shell ($80, paid Nov 6), Netflix ($18, due Nov 20), Car insurance ($50 set aside of $600 a year, due Mar).
+    await setup(async () => {
+      await ipc().createRecurring({ name: 'Shell', categoryId: 20, matchKind: 'merchant', pattern: 'shell', minCents: 7000, maxCents: 9000, frequency: 'monthly', dayOfMonth: 6 });
+      await ipc().createRecurring({ name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 });
+    });
+    const spending = card('Monthly spending');
+    expect(within(spending).queryByRole('region', { name: 'Bills this month' })).toBeNull();
+    const button = within(spending).getByRole('button', { name: '$148 bills' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.setup().click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const bills = within(spending).getByRole('region', { name: 'Bills this month' });
+    const group = (name: string) => within(bills).getByRole('group', { name });
+    expect(group('Paid')).toHaveTextContent('Paid$80');
+    expect(within(group('Paid')).getByRole('listitem')).toHaveTextContent('ShellNov 6$80');
+    expect(within(group('Still due')).getByRole('listitem')).toHaveTextContent('NetflixNov 20$18');
+    expect(within(group('Set aside')).getByRole('listitem')).toHaveTextContent('Car insurancedue Mar$50');
+    expect(bills).toHaveTextContent('Total$148');
   });
 
   it('with spreading switched off, the bills are this month\'s charges only and there is no line', async () => {
@@ -79,8 +101,8 @@ describe('DashboardPage', () => {
       await ipc().createRecurring({ name: 'Car insurance', categoryId: null, matchKind: 'merchant', pattern: 'geico', minCents: 50000, maxCents: 70000, frequency: 'yearly', dayOfMonth: 10 });
     });
     const spending = card('Monthly spending');
-    expect(spending).toHaveTextContent('$18 in bills set aside');
-    expect(spending).not.toHaveTextContent('including');
+    expect(spending).toHaveTextContent('− $18 bills');
+    expect(spending).not.toHaveTextContent('Bills include');
   });
 
   it('without any budget, shows what was spent instead of "over"', async () => {
@@ -97,7 +119,7 @@ describe('DashboardPage', () => {
   it("uses this month's budget from the plan", async () => {
     // Groceries has $800 for November only: 800 + 150.
     await setup(() => ipc().setBudget(10, '2026-11', 80000));
-    expect(card('Monthly spending')).toHaveTextContent('out of $950 budgeted');
+    expect(card('Monthly spending')).toHaveTextContent('$950 budgeted');
   });
 
   it('lists transactions to review', async () => {

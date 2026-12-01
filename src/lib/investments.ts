@@ -3,7 +3,7 @@
 
 import { accountsOf, investmentOn, isInvestment, type NetWorthData } from './net-worth-memory';
 import { emptyPriceStore, valueOn, type PricedHolding } from './prices';
-import type { AllocationSlice, AssetType, CombinedHolding, Holding, HoldingChange, HoldingDetail, Investments, InvestmentsPoint, Mover, SavedSnapshot } from './types';
+import type { AccountValue, AllocationSlice, AssetType, CombinedHolding, Holding, HoldingChange, HoldingDetail, Investments, InvestmentsPoint, Mover, SavedSnapshot } from './types';
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -80,6 +80,7 @@ export function investmentsSummary(data: NetWorthData, profile: number | null, d
   const accounts = investmentAccounts(data, profile);
   const store = data.prices ?? emptyPriceStore();
   const rows: CombinedHolding[] = [];
+  const accountValues: AccountValue[] = [];
   let total = 0;
   let dayChange: number | null = null;
   let pricedOn: string | null = null;
@@ -89,8 +90,11 @@ export function investmentsSummary(data: NetWorthData, profile: number | null, d
     if (!snap) continue;
     const v = valueOn(snap, day, store, data.pricesOn ?? false);
     const disp = (c: number) => data.toDisplay(c, s.currency, day);
-    total += disp(v.totalCents);
-    if (v.dayChangeCents != null) dayChange = (dayChange ?? 0) + disp(v.dayChangeCents);
+    const value = disp(v.totalCents);
+    total += value;
+    const change = v.dayChangeCents == null ? null : disp(v.dayChangeCents);
+    if (change != null) dayChange = (dayChange ?? 0) + change;
+    accountValues.push({ sourceId: s.id, name: s.name, asOf: v.asOf, valueCents: value, dayChangeCents: change, pricedOn: v.pricedOn });
     if (v.pricedOn != null && (pricedOn == null || v.pricedOn > pricedOn)) pricedOn = v.pricedOn;
     if (asOf == null || v.asOf > asOf) asOf = v.asOf;
     for (const p of v.holdings) {
@@ -106,8 +110,9 @@ export function investmentsSummary(data: NetWorthData, profile: number | null, d
   const allocation: AllocationSlice[] = [...byType.entries()]
     .map(([assetType, valueCents]) => ({ assetType, valueCents, shareBp: valueCents > 0 && positive > 0 ? Math.trunc((valueCents * 10_000) / positive) : 0 }))
     .sort((a, b) => b.valueCents - a.valueCents || cmp(a.assetType, b.assetType));
+  accountValues.sort((a, b) => b.valueCents - a.valueCents || cmp(a.name, b.name) || a.sourceId - b.sourceId);
   const [gainers, losers] = movers(rows);
-  return { accounts: accounts.length, totalCents: total, dayChangeCents: dayChange, pricedOn, asOf, allocation, holdings: rows, gainers, losers };
+  return { accounts: accounts.length, accountValues, totalCents: total, dayChangeCents: dayChange, pricedOn, asOf, allocation, holdings: rows, gainers, losers };
 }
 
 const addDays = (day: string, n: number) => {

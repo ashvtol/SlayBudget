@@ -5,6 +5,32 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+### Added
+- **Every bill in this month's bills**: click the bills amount on Monthly spending to see each one, grouped as paid,
+  still due and set aside (for bills that aren't monthly), with its date, amount and each group's subtotal.
+
+### Changed
+- **Net worth** looks like Copilot's: the total centered with its change over the range, assets and debts each with
+  theirs, the ranges (now with YTD) under the chart, each account, asset and loan with its change (a debt going down
+  is green), the daily-prices line under Investments instead of a box, and the first line open on arrival.
+- **Monthly spending** on the Dashboard shows how what's left adds up, once: "$4,687 budgeted − $2,912 bills − $47
+  spent", then "Bills include $183 set aside for IRS (due Apr) and 1 other." (the bills total was said twice).
+- **Investments** looks like Copilot's: the total centered with today's change and the ranges under the chart, the
+  day's movers as cards, a list of your investment accounts with each one's change, allocation as one bar per type,
+  holdings as a compact list (shares, price and its close, today's change, value and gain), and a holding's page with
+  its type, price, today's change, chart and positions.
+
+### Fixed
+- A fund known only by its CUSIP is named by its description on Investments, and its page says it keeps the value
+  from your file (no "No prices yet").
+- A gain or loss under 1% shows a decimal ("-$335 (-0.1%)") instead of "-0%", on Investments and Net worth.
+- A holding whose cost one account doesn't know says "Cost unknown in 1 account" instead of a bare dash; a position's
+  account name shows in full.
+- With daily prices on, a ticker the source doesn't know no longer says to turn daily prices on.
+- A page that fails to draw shows "Something went wrong on this page" with a Reload, instead of blanking the app.
+- A build tool's dependency (cross-spawn) is updated for a security advisory; the app itself was not affected.
+
 ## [0.16.0] - 2026-12-01
 ### Added
 - **Daily prices for your investments** (off until you turn it on, from Net worth or Settings → Privacy). Holdings are

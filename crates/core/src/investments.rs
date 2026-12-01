@@ -66,6 +66,20 @@ pub struct Mover {
     pub change_bp: i64,
 }
 
+/// One investment account on a day.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountValue {
+    pub source_id: i64,
+    pub name: String,
+    /// Its latest file's date.
+    pub as_of: NaiveDate,
+    /// In your display currency.
+    pub value_cents: i64,
+    pub day_change_cents: Option<i64>,
+    pub priced_on: Option<NaiveDate>,
+}
+
 /// Every investment account on a day.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +91,8 @@ pub struct Investments {
     pub priced_on: Option<NaiveDate>,
     /// The latest file's date.
     pub as_of: Option<NaiveDate>,
+    /// Each account, largest first.
+    pub account_values: Vec<AccountValue>,
     pub allocation: Vec<Slice>,
     pub holdings: Vec<Combined>,
     pub gainers: Vec<Mover>,
@@ -235,17 +251,31 @@ fn add(
 pub fn summary(conn: &Connection, profile: Option<i64>, day: NaiveDate) -> Result<Investments> {
     let accounts = investment_accounts(conn, profile)?;
     let mut rows: Vec<Combined> = Vec::new();
+    let mut account_values: Vec<AccountValue> = Vec::new();
     let (mut total, mut day_change, mut any_change) = (0, 0, false);
     let (mut priced_on, mut as_of) = (None, None);
     for (source_id, name) in &accounts {
         let Some(v) = prices::value_on(conn, *source_id, day)? else {
             continue;
         };
-        total += to_display(conn, v.total_cents, *source_id, day)?;
-        if let Some(c) = v.day_change_cents {
-            day_change += to_display(conn, c, *source_id, day)?;
+        let value = to_display(conn, v.total_cents, *source_id, day)?;
+        total += value;
+        let change = match v.day_change_cents {
+            Some(c) => Some(to_display(conn, c, *source_id, day)?),
+            None => None,
+        };
+        if let Some(c) = change {
+            day_change += c;
             any_change = true;
         }
+        account_values.push(AccountValue {
+            source_id: *source_id,
+            name: name.clone(),
+            as_of: v.as_of,
+            value_cents: value,
+            day_change_cents: change,
+            priced_on: v.priced_on,
+        });
         priced_on = priced_on.max(v.priced_on);
         as_of = as_of.max(Some(v.as_of));
         let symbols: Vec<&str> = v
@@ -304,6 +334,12 @@ pub fn summary(conn: &Connection, profile: Option<i64>, day: NaiveDate) -> Resul
             .cmp(&a.value_cents)
             .then(a.asset_type.cmp(&b.asset_type))
     });
+    account_values.sort_by(|a, b| {
+        b.value_cents
+            .cmp(&a.value_cents)
+            .then(a.name.cmp(&b.name))
+            .then(a.source_id.cmp(&b.source_id))
+    });
     let (gainers, losers) = movers(
         rows.iter()
             .map(|r| (r.key.clone(), r.change_cents, r.value_cents)),
@@ -314,6 +350,7 @@ pub fn summary(conn: &Connection, profile: Option<i64>, day: NaiveDate) -> Resul
         day_change_cents: any_change.then_some(day_change),
         priced_on,
         as_of,
+        account_values,
         allocation,
         holdings: rows,
         gainers,

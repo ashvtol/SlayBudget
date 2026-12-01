@@ -250,6 +250,8 @@ describe('NetWorthPage: daily prices', () => {
     // 10.5 AAPL × ($210 − $198)
     expect(bar).toHaveTextContent('Prices from Nov 30 close · +$126 today');
     const assets = within(list()).getByRole('region', { name: 'Assets' });
+    // The prices line sits under the Investments group, not on its own between the chart and the assets.
+    expect(within(assets).getByRole('region', { name: 'Daily prices' })).toBe(bar);
     expect(assets).toHaveTextContent('Prices from Nov 30 close · shares from your Nov 28 file');
     // $250 cash + 10.5 × $210 + ZZZQ's file $10
     expect(assets).toHaveTextContent('$2,465');
@@ -261,5 +263,39 @@ describe('NetWorthPage: daily prices', () => {
     expect(apple).toHaveTextContent('+$126.00');
     expect(details()).toHaveTextContent('Shares from Nov 28, 2026 · prices from Nov 30 close');
     expect(details()).toHaveTextContent("No price for ZZZQ; using your file's value");
+  });
+});
+
+describe('NetWorthPage: laid out like Copilot', () => {
+  it('the top card has assets and debts with their change, and the ranges under the chart', async () => {
+    await setup();
+    const card = screen.getByRole('region', { name: 'Net worth' });
+    // Checking $4,162.40 + home $420,000; Amex $1,540.
+    expect(within(card).getByRole('group', { name: 'Assets' })).toHaveTextContent('$424,162');
+    expect(within(card).getByRole('group', { name: 'Debts' })).toHaveTextContent('$1,540');
+    const ranges = within(card).getByRole('radiogroup', { name: 'Range' });
+    const chart = within(card).getByRole('img', { name: 'Net worth over time' });
+    expect(chart.compareDocumentPosition(ranges) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a line shows its change over the range', async () => {
+    setIpc(createMemoryIpc({
+      sources: [],
+      netWorth: { setBalances: [], assets: [{ id: 2, name: 'Home', kind: 'home', profileId: null, values: [{ cents: 40000000, on: '2026-01-01' }, { cents: 42000000, on: '2026-06-01' }] }], debts: [], goals: [] },
+      settings: { recurrings_seeded: '1' },
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: TODAY });
+    render(<NetWorthPage />);
+    const assets = await within(await screen.findByRole('main', { name: 'Net worth' })).findByRole('region', { name: 'Assets' });
+    // A year back (Nov 30, 2025) Home had no value yet: no change. Pick All, from its first value: $400k → $420k.
+    expect(within(assets).queryByLabelText(/^Up /)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'All' }));
+    await waitFor(() => expect(within(assets).getByLabelText('Up 5.00%')).toBeInTheDocument());
+  });
+
+  it('opens the first line on arrival instead of an empty pane', async () => {
+    await setup();
+    await waitFor(() => expect(details()).toHaveTextContent('Home'));
   });
 });

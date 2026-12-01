@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Component, createContext, Fragment, useContext, useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/button';
 import { useNavStore } from '@/lib/stores/nav-store';
 
 interface ScreenState {
@@ -44,7 +45,37 @@ export function KeptScreen({ id, active, children }: { id: string; active: boole
       inert={!active}
       aria-hidden={!active}
     >
-      <ScreenContext.Provider value={{ active, activation }}>{children}</ScreenContext.Provider>
+      <ScreenContext.Provider value={{ active, activation }}>
+        <PageErrorBoundary>{children}</PageErrorBoundary>
+      </ScreenContext.Provider>
     </div>
   );
+}
+
+/** A page that throws while drawing shows what happened and a Reload, instead of taking the whole app down. */
+export class PageErrorBoundary extends Component<{ children: React.ReactNode }, { error: Error | null; attempt: number }> {
+  state = { error: null as Error | null, attempt: 0 };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('A page failed to draw:', error);
+  }
+
+  render() {
+    if (!this.state.error) return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>;
+    return (
+      <div role="alert" className="m-auto flex max-w-[420px] flex-col items-center gap-3 px-8 text-center text-[13px]">
+        <p className="m-0 text-[15px] font-semibold">Something went wrong on this page</p>
+        <p className="m-0" style={{ color: 'var(--muted)' }}>
+          Your data is safe. Reload the page to try again; the rest of the app still works.
+        </p>
+        <Button variant="primary" onClick={() => this.setState((s) => ({ error: null, attempt: s.attempt + 1 }))}>
+          Reload
+        </Button>
+      </div>
+    );
+  }
 }

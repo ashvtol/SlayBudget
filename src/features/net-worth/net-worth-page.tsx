@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useScreen } from '@/app/shell/screen';
 import { SplitPage } from '@/app/shell/page';
 import { Money } from '@/components/money';
-import { SegmentedControl } from '@/components/segmented-control';
+import { DeltaBadge, percentChange } from '@/components/delta-badge';
+import { Segmented } from '@/components/segmented';
 import { ToolbarButton } from '@/components/toolbar-button';
 import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { displayName } from '@/features/analytics/recurrings-model';
@@ -14,22 +15,27 @@ import { useNavStore } from '@/lib/stores/nav-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { Goal, NetWorth, NetWorthPoint, Recurring, Source } from '@/lib/types';
 import { emergencySuggestion, goalProgress } from './goals';
-import { assetSourceLine, balanceSourceLine, debtLines, groups, investmentSourceLine, paidDownWords, ratioState, type Group } from './net-worth-model';
+import { assetSourceLine, balanceSourceLine, debtLines, groups, investmentSourceLine, lineChanges, paidDownWords, ratioState, type Group } from './net-worth-model';
 import { HoldingsDetail } from './holdings-detail';
 import { usePriceStore } from '@/features/prices/price-store';
 import { PRICES_WHAT_IS_SENT } from '@/features/settings/privacy-pane';
 import { AccountEditor, AssetEditor, DebtEditor, GoalEditor } from './net-worth-editors';
-import { Button } from '@/components/button';
 
-type Range = '1M' | '3M' | '1Y' | 'All';
+type Range = '1M' | '3M' | 'YTD' | '1Y' | 'All';
 const RANGES: { id: Range; label: string }[] = [
   { id: '1M', label: '1M' },
   { id: '3M', label: '3M' },
+  { id: 'YTD', label: 'YTD' },
   { id: '1Y', label: '1Y' },
   { id: 'All', label: 'All' },
 ];
-/** Days back and the step between points for each range. */
-const SPAN: Record<Range, [number, number]> = { '1M': [30, 1], '3M': [91, 3], '1Y': [365, 7], All: [365 * 3, 14] };
+/** Days back and the step between points for each range (YTD: back to Jan 1). */
+const SPAN: Record<Exclude<Range, 'YTD'>, [number, number]> = { '1M': [30, 1], '3M': [91, 3], '1Y': [365, 7], All: [365 * 3, 14] };
+const spanOf = (range: Range, today: string): [number, number] => {
+  if (range !== 'YTD') return SPAN[range];
+  const back = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${today.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000);
+  return [back, back > 200 ? 7 : back > 60 ? 3 : 1];
+};
 
 export type Selection =
   | { kind: 'account'; id: number }
@@ -48,7 +54,8 @@ const addDays = (day: string, n: number) => {
 interface Source_ {
   nw: NetWorth;
   history: NetWorthPoint[];
-  monthAgo: NetWorthPoint | null;
+  /** Where you stood at the start of the range (All: the first day anything was known). */
+  then: NetWorth;
   goals: Goal[];
   bills: Recurring[];
   sources: Source[];
@@ -64,23 +71,25 @@ function useNetWorthSource(range: Range) {
   const [src, setSrc] = useState<Source_ | null>(null);
   useEffect(() => {
     let live = true;
-    const [back, step] = SPAN[range];
+    const [back, step] = spanOf(range, today);
     void Promise.all([
       ipc().netWorth(profileId, today),
       ipc().netWorthHistory(profileId, addDays(today, -back), today, step),
-      ipc().netWorthHistory(profileId, addDays(today, -30), today, 30),
       ipc().listGoals(),
       ipc().listRecurring(profileId),
       ipc().listSources(),
       ipc().moneyHabits(profileId, today),
-    ]).then(([nw, history, ago, goals, recurring, sources, habits]) => {
+    ]).then(async ([nw, history, goals, recurring, sources, habits]) => {
       if (!live) return;
       // "All": from the first day anything was known.
       const first = history.findIndex((p) => p.assetsCents !== 0 || p.debtsCents !== 0);
+      const shown = range === 'All' && first > 0 ? history.slice(first) : history;
+      const then = await ipc().netWorth(profileId, shown[0]?.on ?? today);
+      if (!live) return;
       setSrc({
         nw,
         history: range === 'All' && first > 0 ? history.slice(first) : history,
-        monthAgo: ago[0] ?? null,
+        then,
         goals: goals.filter((g) => profileId == null || g.profileId === profileId),
         bills: recurring.filter((r) => r.saved),
         sources,
@@ -95,7 +104,25 @@ function useNetWorthSource(range: Range) {
   return { src, today, profileId, reload };
 }
 
-function GroupList({ label, items, lines, onPick }: { label: string; items: Group[]; lines: Map<string, string | null>; onPick: (key: string) => void }) {
+function GroupList({
+  label,
+  items,
+  lines,
+  changes,
+  picked,
+  onPick,
+  footers,
+}: {
+  label: string;
+  items: Group[];
+  lines: Map<string, string | null>;
+  /** Each line's change over the range, in percent. */
+  changes: Map<string, number>;
+  picked: string | null;
+  onPick: (key: string) => void;
+  /** Something to show under a group's lines, by group name. */
+  footers?: Record<string, React.ReactNode>;
+}) {
   if (items.length === 0) return null;
   return (
     <section aria-label={label} className="flex flex-col gap-3">
@@ -107,7 +134,14 @@ function GroupList({ label, items, lines, onPick }: { label: string; items: Grou
             <Money cents={g.cents} decimals={false} tone="muted" />
           </div>
           {g.lines.map((l) => (
-            <button key={l.key} type="button" onClick={() => onPick(l.key)} className="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]">
+            <button
+              key={l.key}
+              type="button"
+              aria-current={picked === l.key ? 'true' : undefined}
+              onClick={() => onPick(l.key)}
+              className="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]"
+              style={{ background: picked === l.key ? 'var(--hover)' : undefined }}
+            >
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px]">{l.name}</span>
                 {lines.get(l.key) && (
@@ -116,11 +150,15 @@ function GroupList({ label, items, lines, onPick }: { label: string; items: Grou
                   </span>
                 )}
               </span>
-              <span className="w-[110px] shrink-0 text-right text-[13px]">
-                <Money cents={l.cents} decimals={false} />
+              <span className="flex shrink-0 items-center gap-3">
+                {changes.has(l.key) && <DeltaBadge pct={changes.get(l.key)!} upIsGood={label !== 'Debts'} />}
+                <span className="w-[110px] text-right text-[13px]">
+                  <Money cents={l.cents} decimals={false} />
+                </span>
               </span>
             </button>
           ))}
+          {footers?.[g.name]}
         </div>
       ))}
     </section>
@@ -140,7 +178,7 @@ function PricesBar({ accounts, onChanged }: { accounts: NetWorth['accounts']; on
   const change = priced.reduce((t, v) => t + (v!.dayChangeCents ?? 0), 0);
   const when = latest ? `${SHORT[Number(latest.slice(5, 7)) - 1]} ${Number(latest.slice(8, 10))}` : '';
   return (
-    <section aria-label="Daily prices" className="flex items-center justify-between gap-4 rounded-[10px] border px-4 py-3 text-[12px]" style={{ borderColor: 'var(--line)' }}>
+    <section aria-label="Daily prices" className="flex items-center justify-between gap-4 px-2 text-[12px]">
       {enabled ? (
         <span style={{ color: 'var(--muted)' }}>
           {latest ? (
@@ -155,19 +193,21 @@ function PricesBar({ accounts, onChanged }: { accounts: NetWorth['accounts']; on
         </span>
       ) : (
         <>
-          <span className="flex flex-col gap-0.5">
+          <span className="flex min-w-0 flex-col gap-0.5" style={{ color: 'var(--muted)' }}>
             <span>Values are from your files.</span>
-            <span style={{ color: 'var(--muted)' }}>{PRICES_WHAT_IS_SENT}</span>
+            <span className="text-[11px]">{PRICES_WHAT_IS_SENT}</span>
           </span>
-          <Button
-            variant="primary"
+          <button
+            type="button"
+            className="shrink-0 text-[12px] font-medium"
+            style={{ color: 'var(--accent)' }}
             onClick={async () => {
               await setEnabled(true);
               onChanged();
             }}
           >
             Get daily prices
-          </Button>
+          </button>
         </>
       )}
     </section>
@@ -198,17 +238,28 @@ export function NetWorthPage() {
     const id = Number(key.slice(1));
     setSelection(key[0] === 'a' ? { kind: 'account', id } : key[0] === 's' ? { kind: 'asset', id } : { kind: 'debt', id });
   };
+
   const done = () => {
     setSelection(null);
     reload();
   };
 
   const net = src ? src.nw.assetsCents - src.nw.debtsCents : 0;
-  const change = src?.monthAgo ? net - (src.monthAgo.assetsCents - src.monthAgo.debtsCents) : null;
+  const thenNet = src ? src.then.assetsCents - src.then.debtsCents : 0;
   const ratio = src ? ratioState(src.nw.assetsCents, src.nw.debtsCents) : null;
   const suggestion = src ? emergencySuggestion(src.spendMonths) : null;
   const hasEmergency = !!src?.goals.some((x) => x.name.toLowerCase() === 'emergency fund');
   const balanceOf = (sourceId: number | null) => src?.nw.accounts.find((a) => a.sourceId === sourceId)?.balance?.displayCents ?? null;
+
+  // Nothing picked: the first line is open, as Copilot opens its first account.
+  const firstKey = g ? ([...g.assets, ...g.debts][0]?.lines[0]?.key ?? null) : null;
+  const toSelection = (key: string): Selection => {
+    const id = Number(key.slice(1));
+    return key[0] === 'a' ? { kind: 'account', id } : key[0] === 's' ? { kind: 'asset', id } : { kind: 'debt', id };
+  };
+  const shown: Selection | null = selection ?? (firstKey ? toSelection(firstKey) : null);
+  const shownKey = shown && 'id' in shown ? `${shown.kind === 'account' ? 'a' : shown.kind === 'asset' ? 's' : shown.kind === 'debt' ? 'd' : 'g'}${shown.id}` : null;
+  const changes = src ? lineChanges(src.nw, src.then) : new Map<string, number>();
 
   let detail: React.ReactNode = (
     <p className="m-0 px-8 py-8 text-[13px]" style={{ color: 'var(--muted)' }}>
@@ -216,7 +267,8 @@ export function NetWorthPage() {
     </p>
   );
   let detailTitle = '';
-  if (src && selection) {
+  if (src && shown) {
+    const selection = shown;
     if (selection.kind === 'account') {
       const a = src.nw.accounts.find((x) => x.sourceId === selection.id);
       if (a) {
@@ -259,23 +311,41 @@ export function NetWorthPage() {
         g && (
           <div className="flex flex-col gap-7 px-8 py-8">
             <section aria-label="Net worth" className="flex flex-col gap-3 rounded-[10px] border px-6 py-5" style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <div className="label-caps" style={{ color: 'var(--muted)' }}>
-                    Net worth
-                  </div>
-                  <div className="text-[26px] font-semibold">
-                    <Money cents={net} sign="negative" decimals={false} />
-                  </div>
-                  {change != null && (
-                    <div className="text-[12px]" style={{ color: change >= 0 ? 'var(--pos)' : 'var(--warn)' }}>
-                      <Money cents={change} sign="always" decimals={false} tone={change >= 0 ? 'pos' : 'default'} className="text-inherit" /> in 30 days
-                    </div>
-                  )}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <div className="label-caps" style={{ color: 'var(--muted)' }}>
+                  Net worth
                 </div>
-                <SegmentedControl aria-label="Range" options={RANGES} value={range} onChange={setRange} />
+                <div className="flex items-center gap-2">
+                  <span className="text-[28px] font-semibold">
+                    <Money cents={net} sign="negative" decimals={false} />
+                  </span>
+                  {thenNet > 0 && <DeltaBadge pct={percentChange(net, thenNet)} />}
+                </div>
+                <div className="mt-1 flex gap-8 text-[13px]">
+                  <div role="group" aria-label="Assets" className="flex flex-col items-center gap-0.5">
+                    <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                      Assets
+                    </span>
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Money cents={src.nw.assetsCents} decimals={false} />
+                      {src.then.assetsCents > 0 && <DeltaBadge pct={percentChange(src.nw.assetsCents, src.then.assetsCents)} />}
+                    </span>
+                  </div>
+                  <div role="group" aria-label="Debts" className="flex flex-col items-center gap-0.5">
+                    <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                      Debts
+                    </span>
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Money cents={src.nw.debtsCents} decimals={false} />
+                      {src.then.debtsCents > 0 && <DeltaBadge pct={percentChange(src.nw.debtsCents, src.then.debtsCents)} upIsGood={false} />}
+                    </span>
+                  </div>
+                </div>
               </div>
               <LineChart label="Net worth over time" points={src.history.map((p) => ({ on: p.on, cents: p.assetsCents - p.debtsCents }))} />
+              <div className="flex justify-center">
+                <Segmented aria-label="Range" options={RANGES} value={range} onChange={setRange} />
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                 {ratio ? (
                   <span style={{ color: `var(--${ratio.tone})` }} title="A rule of thumb: under half is healthy">
@@ -310,18 +380,25 @@ export function NetWorthPage() {
               </section>
             )}
 
-            {src.nw.accounts.some((a) => a.investment) && (
-              <div className="flex flex-col items-end gap-2">
-                <div className="w-full">
-                  <PricesBar accounts={src.nw.accounts} onChanged={reload} />
-                </div>
-                <button type="button" className="text-[12px] font-medium" style={{ color: 'var(--accent)' }} onClick={() => useNavStore.getState().go('investments')}>
-                  See all investments
-                </button>
-              </div>
-            )}
-            <GroupList label="Assets" items={g.assets} lines={lines} onPick={pick} />
-            <GroupList label="Debts" items={g.debts} lines={lines} onPick={pick} />
+            <GroupList
+              label="Assets"
+              items={g.assets}
+              lines={lines}
+              changes={changes}
+              picked={shownKey}
+              onPick={pick}
+              footers={{
+                Investments: (
+                  <div className="mt-1 flex flex-col gap-1.5">
+                    <PricesBar accounts={src.nw.accounts} onChanged={reload} />
+                    <button type="button" className="self-end px-2 text-[12px] font-medium" style={{ color: 'var(--accent)' }} onClick={() => useNavStore.getState().go('investments')}>
+                      See all investments
+                    </button>
+                  </div>
+                ),
+              }}
+            />
+            <GroupList label="Debts" items={g.debts} lines={lines} changes={changes} picked={shownKey} onPick={pick} />
 
             <section aria-label="Goals" className="flex flex-col gap-2">
               <h2 className="m-0 text-[14px] font-semibold">Goals</h2>

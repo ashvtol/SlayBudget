@@ -894,9 +894,21 @@ export interface Mover {
   changeBp: number;
 }
 
+/** One investment account on a day. */
+export interface AccountValue {
+  sourceId: number;
+  name: string;
+  asOf: string;
+  valueCents: number;
+  dayChangeCents: number | null;
+  pricedOn: string | null;
+}
+
 /** Every investment account on a day. */
 export interface Investments {
   accounts: number;
+  /** Each account, largest first. */
+  accountValues: AccountValue[];
   totalCents: number;
   dayChangeCents: number | null;
   pricedOn: string | null;

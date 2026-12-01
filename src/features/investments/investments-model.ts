@@ -83,3 +83,6 @@ export function changeWords(c: HoldingChange, unit: string, currency: string): s
         : `${c.change === 'more' ? '+' : '-'}${q} ${unit} ${since}`;
   return `${c.name}: ${what}`;
 }
+
+/** A CUSIP (9 letters and digits, some digits) is a fund's id, not a ticker anyone reads. */
+export const isCusip = (s: string) => s.length === 9 && /^[A-Za-z0-9]+$/.test(s) && /\d/.test(s);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountBalance, NetWorth } from '@/lib/types';
-import { assetSourceLine, balanceSourceLine, debtLines, gainWords, groups, investmentSourceLine, paidDownWords, ratioState } from './net-worth-model';
+import { assetSourceLine, balanceSourceLine, debtLines, gainWords, groups, lineChanges, investmentSourceLine, paidDownWords, ratioState } from './net-worth-model';
 
 const bal = (over: Partial<AccountBalance> = {}): AccountBalance => ({
   sourceId: 1, cents: 0, currency: 'USD', displayCents: 0, origin: 'statement', anchorOn: '2026-11-28', since: 0, ...over,
@@ -106,5 +106,33 @@ describe('gainWords: a holding\'s gain over its cost', () => {
     expect(gainWords(210000, 150000, 'USD')).toEqual({ words: '+$600 (40%)', tone: 'pos' });
     expect(gainWords(2070000, 2100000, 'USD')).toEqual({ words: '-$300 (-1%)', tone: 'neg' });
     expect(gainWords(25000, null, 'USD')).toEqual({ words: 'No cost basis in this file', tone: 'muted' });
+  });
+
+  it('under 1% either way shows a decimal, never "-0%"', () => {
+    // A $335 loss on $245,088 of cost is 0.14%.
+    expect(gainWords(24475335, 24508835, 'USD')).toEqual({ words: '-$335 (-0.1%)', tone: 'neg' });
+    expect(gainWords(100500, 100000, 'USD')).toEqual({ words: '+$5 (0.5%)', tone: 'pos' });
+    expect(gainWords(100000, 100000, 'USD')).toEqual({ words: '+$0 (0%)', tone: 'pos' });
+  });
+});
+
+describe('lineChanges: each line against the start of the range', () => {
+  it('in percent of what it was; nothing for a line that had nothing then', () => {
+    const then: NetWorth = {
+      ...nw,
+      accounts: [
+        { ...nw.accounts[0], balance: bal({ cents: 400000, displayCents: 400000 }) },
+        { ...nw.accounts[1], balance: bal({ sourceId: 2, cents: -60000, displayCents: -60000 }) },
+      ],
+      assets: [{ ...nw.assets[0], cents: 40000000 }, { ...nw.assets[1], cents: null, on: null }],
+      debts: [{ ...nw.debts[0], balance: { cents: 31000000, anchorOn: '2026-01-01', estimate: true, payments: 0 } }],
+    };
+    const c = lineChanges(nw, then);
+    // Citi 4,000 → 5,142.40; Amex owed 600 → 540; Home 400k → 420k; the car had no value then.
+    expect(c.get('a1')).toBeCloseTo(28.56, 2);
+    expect(c.get('a2')).toBeCloseTo(-10, 5);
+    expect(c.get('s1')).toBeCloseTo(5, 5);
+    expect(c.has('s2')).toBe(false);
+    expect(c.get('d9')).toBeCloseTo(((30937007 - 31000000) * 100) / 31000000, 5);
   });
 });

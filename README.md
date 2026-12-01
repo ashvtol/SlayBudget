@@ -418,14 +418,15 @@ its own yearly cost, after any credit, so a subscription your card pays back in 
 
 A bill that isn't monthly (quarterly up to every 4 years, or a one-time bill) is spread over the months before it. Your
 $600 yearly car insurance sets aside $50 every month, so the month it's charged isn't a disaster and the others aren't
-$50 richer than they are. Under Monthly spending a line says what's set aside: "Bills $430 this month, including $50 set
-aside for Car insurance (due Mar)". If a charge comes before its share has all been set aside (you added the bill in
+$50 richer than they are. Monthly spending shows how what's left adds up ("$4,687 budgeted − $2,912 bills − $47 spent")
+and what the bills include: "Bills include $50 set aside for Car insurance (due Mar)." Click the bills amount to see
+every bill in it: paid, still due this month, and set aside, each with its date and amount. If a charge comes before its share has all been set aside (you added the bill in
 February, it charged in March), the rest counts that month, so what's set aside always adds up to the charge. Paused and
 archived bills count what they charge, when they charge. Money you really spent is never hidden: the charge still counts
 as spent. To set aside only the bills due this month, as before, turn off **Spread bills that aren't monthly over the
 year** in Settings → Rollovers.
 
-![The Dashboard's Monthly spending card with the line Bills this month, including $183 set aside for IRS (due Mar) and 1 other](docs/screenshots/set-aside.png)
+![The Dashboard's Monthly spending card: what's left, how it adds up, and the line Bills include $183 set aside for IRS (due Apr) and 1 other](docs/screenshots/set-aside.png)
 </details>
 
 <details>
@@ -463,7 +464,7 @@ setting it again. Each line says where its number comes from: "From your Nov 28 
 "Set by you on Nov 3". An account with neither says "Add a balance" and isn't counted. Nothing is guessed: only your
 own transactions move a balance.
 
-![The Net worth page: net worth with a 1-year chart, accounts, a home, a car and a loan paid by a bill, each with where its number comes from](docs/screenshots/net-worth.png)
+![The Net worth page: net worth with its change, assets and debts, a 1-year chart, and each account, asset and loan with its change and where its number comes from](docs/screenshots/net-worth.png)
 </details>
 
 <details>

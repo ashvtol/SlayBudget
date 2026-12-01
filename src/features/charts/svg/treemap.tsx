@@ -192,9 +192,9 @@ export function SpendTreemap({
   );
 }
 
-/** The tile's label, fitted to it: name over amount, on one line, just the name, or nothing when it won't fit. */
-function TileLabel({ name, amount, w, h }: { name: string; amount: string; w: number; h: number }) {
-  const plan = labelPlan(w, h, name);
+/** The tile's label, fitted to it: name over amount, on one line, just the name, on its side, its emoji, or nothing. */
+export function TileLabel({ name, amount, w, h }: { name: string; amount: string; w: number; h: number }) {
+  const plan = labelPlan(w, h, name, undefined, amount);
   const nameEl = <span className="truncate text-[12px]">{name}</span>;
   const amountEl = <span className="text-[13px] font-bold tabular-nums">{amount}</span>;
   switch (plan) {
@@ -214,8 +214,33 @@ function TileLabel({ name, amount, w, h }: { name: string; amount: string; w: nu
       );
     case 'name':
       return <span className="min-w-0 px-1">{nameEl}</span>;
+    case 'wrap':
+    case 'wrapName':
+      // Two lines at most: planned only when its words fit them.
+      return (
+        <span className="flex min-w-0 flex-col items-center gap-1 px-1">
+          <span className="text-[12px] leading-[16px]" style={{ overflowWrap: 'normal' }}>{name}</span>
+          {plan === 'wrap' && amountEl}
+        </span>
+      );
+    case 'vertical':
+    case 'verticalName': {
+      // On its side, read bottom to top, with its emoji kept upright beneath; only planned when the whole label fits.
+      const emoji = name.match(/^\p{Extended_Pictographic}\uFE0F?\s*/u)?.[0] ?? '';
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <span className={`flex items-center gap-1.5 whitespace-nowrap ${w < 22 ? 'text-[11px]' : 'text-[12px]'}`} style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+            <span>{name.slice(emoji.length)}</span>
+            {plan === 'vertical' && <span className="font-bold tabular-nums">{amount}</span>}
+          </span>
+          {emoji && w >= 22 && <span className="text-[13px]">{emoji.trim()}</span>}
+        </span>
+      );
+    }
     case 'emoji':
-      return <span className="text-[14px]">{name.match(/\p{Extended_Pictographic}\uFE0F?/u)?.[0]}</span>;
+      return <span className={Math.min(w, h) < 22 ? 'text-[11px]' : 'text-[14px]'}>{name.match(/\p{Extended_Pictographic}\uFE0F?/u)?.[0]}</span>;
+    case 'initial':
+      return <span className="text-[13px] font-semibold">{name.trim().slice(0, 1).toUpperCase()}</span>;
     default:
       // Too small for the whole name: nothing; the card shows it on pointing.
       return null;

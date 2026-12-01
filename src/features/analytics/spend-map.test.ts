@@ -125,21 +125,31 @@ describe('spending map V2', () => {
 });
 
 describe('spend map labels', () => {
-  it('plans each label for its tile: full, one line, vertical, or left to truncate', () => {
-    // Plenty of room.
-    expect(labelPlan(200, 120, '🍜 Restaurants')).toBe('full');
+  // A fixed measure (7px a character) so the rules are exact; the app measures the real font.
+  const m = (name: string) => [...name].length * 7;
+  it('plans each label for its tile, never cut off', () => {
+    // Plenty of room: name over amount.
+    expect(labelPlan(200, 120, '🍜 Restaurants', m)).toBe('full');
     // Wide but short: name and amount on one line, or just the name.
-    expect(labelPlan(220, 26, '🛒 Groceries')).toBe('inline');
-    expect(labelPlan(110, 26, '🛒 Groceries')).toBe('name');
-    // Too narrow for the name on its line: just its emoji (never sideways, never cut off); pointing shows the card.
-    expect(labelPlan(60, 180, '💅 Personal Care')).toBe('emoji');
-    expect(labelPlan(26, 180, '💅 Personal Care')).toBe('emoji');
-    expect(labelPlan(30, 30, '💅 Personal Care')).toBe('emoji');
-    // A short name still needs room for the drill-in arrow and a wide emoji: Phone in a 74px tile.
-    expect(labelPlan(74, 264, '📱 Phone')).toBe('emoji');
-    // No emoji, or a tile too small even for one: nothing.
-    expect(labelPlan(60, 180, 'Personal Care')).toBe('none');
-    expect(labelPlan(14, 14, '💅 Personal Care')).toBe('none');
+    expect(labelPlan(220, 26, '🛒 Groceries', m)).toBe('inline');
+    expect(labelPlan(110, 26, '🛒 Groceries', m)).toBe('name');
+    // Too narrow for one line, but its words fit on two: wrapped, with the amount when there's height for it.
+    expect(labelPlan(90, 80, '💅 Personal Care', m)).toBe('wrap');
+    expect(labelPlan(90, 40, '💅 Personal Care', m)).toBe('wrapName');
+    // Tall and narrow: on its side, name and amount when both fit whole, else just the name.
+    expect(labelPlan(40, 210, '💅 Personal Care', m)).toBe('vertical');
+    expect(labelPlan(26, 150, '💅 Personal Care', m)).toBe('verticalName');
+    // Small: its emoji, or its first letter when it has none.
+    expect(labelPlan(30, 30, '💅 Personal Care', m)).toBe('emoji');
+    expect(labelPlan(30, 30, 'Personal Care', m)).toBe('initial');
+    // An amount wider than the tile is left off, never cut: Fuel $292.96 in a 50px tile shows just the name.
+    expect(labelPlan(50, 120, '⛽ Fuel', m, '$292.96')).toBe('wrapName');
+    expect(labelPlan(80, 120, '⛽ Fuel', m, '$292.96')).toBe('full');
+    // Slivers: a 16px-wide tall tile still reads sideways; a 16px box still shows its emoji.
+    expect(labelPlan(16, 240, '💅 Personal Care', m)).toBe('verticalName');
+    expect(labelPlan(30, 16, '💅 Personal Care', m)).toBe('emoji');
+    // Too small even for that: nothing (pointing shows the card).
+    expect(labelPlan(12, 12, '💅 Personal Care', m)).toBe('none');
   });
 });
 

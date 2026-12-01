@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SpendMap, SpendTile } from '@/features/analytics/spend-map';
-import { cardPlacement, layoutSpendMap, SpendTreemap } from './treemap';
+import { cardPlacement, layoutSpendMap, SpendTreemap, TileLabel } from './treemap';
 
 afterEach(() => cleanup());
 
@@ -174,5 +174,21 @@ describe('cardPlacement', () => {
     const tall = { width: 260, height: 790 };
     expect(cardPlacement({ x: 100, y: 400 }, tall, view).top).toBe(8);
     expect(cardPlacement({ x: 120, y: 100 }, { width: 900, height: 200 }, view).left).toBe(92);
+  });
+});
+
+describe('TileLabel draws every plan', () => {
+  it('a small tile shows its emoji, or its first letter without one; a tiny one nothing', () => {
+    const { container, rerender } = render(<TileLabel name="🚗 Car Insurance" amount="$90" w={30} h={30} />);
+    expect(container.textContent).toBe('🚗');
+    rerender(<TileLabel name="Car Insurance" amount="$90" w={30} h={30} />);
+    expect(container.textContent).toBe('C');
+    rerender(<TileLabel name="🚗 Car Insurance" amount="$90" w={12} h={12} />);
+    expect(container.textContent).toBe('');
+  });
+  it('a sideways label keeps its emoji apart, upright', () => {
+    const { container } = render(<TileLabel name="📱 Phone" amount="$270" w={40} h={300} />);
+    expect(container.textContent).toContain('Phone');
+    expect(container.textContent).toContain('📱');
   });
 });

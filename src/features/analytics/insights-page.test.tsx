@@ -165,3 +165,41 @@ describe('Insights highlights', () => {
     expect(highlights.className).toMatch(/grid/);
   });
 });
+
+describe('Insights: Map or Flow', () => {
+  async function flowSetup() {
+    setIpc(createMemoryIpc({
+      groups,
+      categories: [cat(10, 'Restaurants'), cat(11, 'Groceries')],
+      transactions: [tx('2026-11-10', -6000, 10), tx('2026-11-12', -4000, 11), { ...tx('2026-11-01', 50000, 10), categoryId: null, txType: 'income', description: 'PAYCHECK', merchant: 'paycheck' }],
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: '2026-11-21', range: 'threeMonths' });
+    render(<InsightsPage />);
+    return screen.findByRole('region', { name: 'Where your money went' });
+  }
+
+  it('Flow shows the income flowing into what it went on, and what was left as Saved; the choice is remembered', async () => {
+    const user = userEvent.setup();
+    const card = await flowSetup();
+    await waitFor(() => expect(card).toHaveTextContent('$100.00'));
+    await user.click(within(card).getByRole('radio', { name: 'Flow' }));
+    const flow = await within(card).findByRole('group', { name: 'Where your income went' });
+    expect(flow).toHaveTextContent('Income $500');
+    const outs = within(flow).getAllByRole('listitem').map((r) => r.textContent);
+    expect(outs).toEqual([expect.stringMatching(/Food & Drink.*\$100/), expect.stringMatching(/Saved.*\$400/)]);
+    expect(await ipc().getSetting('insights.view')).toBe('flow');
+  });
+
+  it("a group in the flow opens into its categories, and Back returns", async () => {
+    const user = userEvent.setup();
+    const card = await flowSetup();
+    await user.click(within(card).getByRole('radio', { name: 'Flow' }));
+    const flow = await within(card).findByRole('group', { name: 'Where your income went' });
+    await user.click(within(flow).getByRole('button', { name: /Food & Drink/ }));
+    const inside = await within(card).findByRole('group', { name: 'Where Food & Drink went' });
+    expect(within(inside).getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringMatching(/Restaurants.*\$60/), expect.stringMatching(/Groceries.*\$40/)]);
+    await user.click(within(card).getByRole('button', { name: 'Back' }));
+    expect(await within(card).findByRole('group', { name: 'Where your income went' })).toBeInTheDocument();
+  });
+});

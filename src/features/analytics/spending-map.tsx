@@ -3,6 +3,10 @@ import { CategoryIcon } from '@/components/category-icon';
 import { useScreen } from '@/app/shell/screen';
 import { Money } from '@/components/money';
 import { SpendTreemap } from '@/features/charts/svg/treemap';
+import { IncomeFlowChart } from '@/features/charts/svg/income-flow-chart';
+import { Segmented } from '@/components/segmented';
+import { incomeOf } from '@/lib/tx-type';
+import { buildIncomeFlow } from './income-flow';
 import { resolveRange } from '@/lib/analytics';
 import { ipc } from '@/lib/ipc';
 import { useProfileStore } from '@/lib/stores/profile-store';
@@ -12,6 +16,13 @@ import { buildSpendMap, previousWindow } from './spend-map';
 import { RangeSelector } from './range-selector';
 
 const HIDDEN_KEY = 'insights.hiddenCategories';
+/** Map (the treemap) or Flow (income flowing into what it went on), remembered. */
+const VIEW_KEY = 'insights.view';
+type View = 'map' | 'flow';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'map', label: 'Map' },
+  { id: 'flow', label: 'Flow' },
+];
 const keyOf = (categoryId: number | null) => (categoryId == null ? 'none' : String(categoryId));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,6 +87,24 @@ export function SpendingMap() {
     void ipc().setSetting(HIDDEN_KEY, JSON.stringify([...next].sort()));
   };
   const [menuOpen, setMenuOpen] = useState(false);
+  const [view, setView] = useState<View>('map');
+  // A group opened in the flow (its categories), or null for the income's flow.
+  const [flowGroup, setFlowGroup] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ipc()
+      .getSetting(VIEW_KEY)
+      .then((v) => live && v === 'flow' && setView('flow'))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const chooseView = (v: View) => {
+    setView(v);
+    setFlowGroup(null);
+    void ipc().setSetting(VIEW_KEY, v);
+  };
   // Full window: the map fills the app; Escape or Close returns to Insights.
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -94,6 +123,17 @@ export function SpendingMap() {
     () => (everything ? everything.groups.flatMap((g) => g.children).sort((a, b) => a.name.localeCompare(b.name)) : []),
     [everything],
   );
+  // The period's income, for the flow.
+  const incomeCents = useMemo(
+    () => (src ? src.transactions.filter((t) => (!window.from || t.postedOn >= window.from) && (!window.to || t.postedOn <= window.to)).reduce((s, t) => s + incomeOf(t), 0) : 0),
+    [src, window],
+  );
+  const opened = flowGroup ? map?.groups.find((g) => g.name === flowGroup) : undefined;
+  const flow = useMemo(() => {
+    if (!map) return null;
+    if (opened) return buildIncomeFlow({ incomeCents: opened.valueCents, items: opened.children.map((c) => ({ key: `${c.categoryId}`, name: `${c.emoji ? `${c.emoji} ` : ''}${c.name}`, color: c.color, cents: c.valueCents })) });
+    return buildIncomeFlow({ incomeCents, items: map.groups.map((g) => ({ key: g.name, name: g.name, color: g.color, cents: g.valueCents })) });
+  }, [map, opened, incomeCents]);
   const other = src?.categories.find((c) => c.isOther);
   const otherSpent = other != null && choices.some((t) => t.categoryId === other.id);
   const firstDay = window.from ?? src?.transactions.reduce<string | null>((min, t) => (min == null || t.postedOn < min ? t.postedOn : min), null);
@@ -113,6 +153,7 @@ export function SpendingMap() {
       >
         <div className="flex items-center gap-4">
           <h2 className="m-0 text-[15px] font-semibold">Where your money went</h2>
+          <Segmented aria-label="View" options={VIEWS} value={view} onChange={chooseView} />
           {expanded && <RangeSelector />}
         </div>
         <div className="flex items-baseline gap-3 text-[12px]" style={{ color: 'var(--muted)' }}>
@@ -160,11 +201,31 @@ export function SpendingMap() {
       {map && map.totalCents > 0 && (
         <>
           <div className={expanded ? 'min-h-0 flex-1' : ''}>
-            {/* Hiding categories starts the map from the top again. */}
-            <SpendTreemap key={[...hidden].sort().join(',')} map={map} compared={map.compared} height={expanded ? Math.max(300, globalThis.innerHeight - 190) : 340} />
+            {view === 'flow' && flow ? (
+              <>
+                {opened && (
+                  <button type="button" onClick={() => setFlowGroup(null)} className="mb-2 text-[12px] font-medium" style={{ color: 'var(--accent)' }}>
+                    Back
+                  </button>
+                )}
+                <IncomeFlowChart
+                  key={`${flowGroup ?? 'income'}:${window.from ?? 'all'}:${[...hidden].sort().join(',')}`}
+                  label={opened ? `Where ${opened.name} went` : 'Where your income went'}
+                  sourceName={opened ? opened.name : 'Income'}
+                  flow={flow}
+                  height={expanded ? Math.max(300, globalThis.innerHeight - 190) : 340}
+                  onOpen={opened ? undefined : (key) => setFlowGroup(key)}
+                />
+              </>
+            ) : (
+              /* Hiding categories starts the map from the top again. */
+              <SpendTreemap key={[...hidden].sort().join(',')} map={map} compared={map.compared} height={expanded ? Math.max(300, globalThis.innerHeight - 190) : 340} />
+            )}
           </div>
           <div className="mt-2 flex gap-4 text-[11px]" style={{ color: 'var(--muted)' }}>
-            {map.compared ? (
+            {view === 'flow' ? (
+              <span>{opened ? 'Point at a flow to see it.' : 'Point at a flow to see it. Click a group to look inside.'}</span>
+            ) : map.compared ? (
               <>
                 <span><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--neg)' }} />Spent more than before</span>
                 <span><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--pos)' }} />Spent less</span>

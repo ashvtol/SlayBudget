@@ -5,10 +5,18 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-01
+### Added
+- **Flow** on Insights: switch "Where your money went" between the map and a flow of your income into each group of
+  spending (the six biggest, then the rest together as "N more"), with what was left as Saved, or what came from savings when you spent more.
+  Pointing shows an amount and its share; a group opens into its categories. Your choice is remembered. Each flow has
+  its own color, and it plays in: the income bar fades in and the ribbons fan out from it (at once with Reduce motion).
+
 ## [0.18.0] - 2026-12-01
 ### Changed
-- **Insights**: a tile too small for its name shows just its emoji instead of sideways or cut-off text (pointing shows
-  it all); the highlights under the map sit side by side; "What to watch" folds into one line with Choose…; the
+- **Insights**: map labels fit their tiles and are never cut off: names are measured in the real font, wrap onto two
+  lines when that fits, read sideways in tall, narrow tiles (emoji upright), and a small tile shows its emoji or first
+  letter (pointing shows it all); the highlights under the map sit side by side; "What to watch" folds into one line with Choose…; the
   no-spend days tip waits for the first week of the month.
 - **Recurrings** has one monthly average (the chart's line is the year table's "Monthly average"), and the next 30
   days say "bills now $2,738 a month" for what your bills cost today; a bill's paid months are filled green, with a key

@@ -811,6 +811,9 @@ export interface InvestmentValue {
   fromStatement: boolean;
   opening: boolean;
   snapshotId: number;
+  /** Valued at daily closes up to this day (prices on); null: the file's values. */
+  pricedOn?: string | null;
+  dayChangeCents?: number | null;
 }
 
 export interface PreviewAccount {
@@ -838,4 +841,90 @@ export interface PositionsReport {
   asOf: string;
   format?: string;
   accounts: { sourceId: number; name: string; totalCents: number }[];
+}
+
+/** A symbol whose daily prices are due (price-updates), and where to ask. */
+export interface PriceDue {
+  symbol: string;
+  yahooUrl: string;
+  krakenUrl: string | null;
+}
+
+/** One account's part of a combined holding (investments-view). */
+export interface HoldingPart {
+  sourceId: number;
+  name: string;
+  asOf: string;
+  quantityMicros: number | null;
+  /** In your display currency. */
+  valueCents: number;
+  costCents: number | null;
+}
+
+export type AssetType = 'stocks' | 'etfs' | 'stocks_etfs' | 'funds' | 'crypto' | 'options' | 'cash' | 'other';
+
+/** A holding across every account that holds it. */
+export interface CombinedHolding {
+  /** The symbol (upper case); `cash`; or `desc:` and the description. */
+  key: string;
+  symbol: string;
+  description: string;
+  assetType: AssetType;
+  quantityMicros: number | null;
+  priceMicros: number | null;
+  priceOn: string | null;
+  changeCents: number | null;
+  valueCents: number;
+  costCents: number | null;
+  costUnknown: number;
+  accounts: HoldingPart[];
+}
+
+export interface AllocationSlice {
+  assetType: AssetType;
+  valueCents: number;
+  /** Of the positive slices' sum; 0 for a negative slice. */
+  shareBp: number;
+}
+
+export interface Mover {
+  key: string;
+  changeCents: number;
+  valueCents: number;
+  changeBp: number;
+}
+
+/** Every investment account on a day. */
+export interface Investments {
+  accounts: number;
+  totalCents: number;
+  dayChangeCents: number | null;
+  pricedOn: string | null;
+  asOf: string | null;
+  allocation: AllocationSlice[];
+  holdings: CombinedHolding[];
+  gainers: Mover[];
+  losers: Mover[];
+}
+
+export interface InvestmentsPoint {
+  on: string;
+  cents: number;
+}
+
+/** What changed in one account since its previous file. */
+export interface HoldingChange {
+  sourceId: number;
+  name: string;
+  change: 'more' | 'fewer' | 'new' | 'sold';
+  since: string;
+  quantityDeltaMicros: number | null;
+  previousValueCents: number | null;
+}
+
+/** A holding's page. */
+export interface HoldingDetail {
+  holding: CombinedHolding | null;
+  closes: { day: string; closeMicros: number }[];
+  changes: HoldingChange[];
 }

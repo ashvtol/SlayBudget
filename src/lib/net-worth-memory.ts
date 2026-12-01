@@ -3,6 +3,7 @@
 
 import { cycleOf, cycleRange } from './cycle';
 import type { AccountBalance, AssetKind, DebtBalance, DebtDetails, Goal, InvestmentValue, NetWorth, NetWorthPoint, SavedSnapshot, Source, Transaction } from './types';
+import { emptyPriceStore, valueOn as pricedOn, type PriceStore } from './prices';
 
 export interface Dated {
   cents: number;
@@ -27,6 +28,9 @@ export interface NetWorthData {
   toDisplay(cents: number, currency: string, on: string): number;
   /** "Month starts on". */
   startDay: number;
+  /** Daily closes (price-updates) and whether they're on. */
+  prices?: PriceStore;
+  pricesOn?: boolean;
 }
 
 export const emptyNetWorthStore = (): NetWorthStore => ({ setBalances: [], assets: [], debts: [], goals: [], snapshots: [] });
@@ -99,7 +103,7 @@ export function debtBalance(data: NetWorthData, debt: NetWorthStore['debts'][num
 }
 
 /** Whether an account holds investments (has any snapshot). */
-const isInvestment = (data: NetWorthData, sourceId: number) => (data.store.snapshots ?? []).some((x) => x.sourceId === sourceId);
+export const isInvestment = (data: NetWorthData, sourceId: number) => (data.store.snapshots ?? []).some((x) => x.sourceId === sourceId);
 
 /** An investment account's latest snapshot on or before `day`, in your display currency (see holdings.rs). */
 export function investmentOn(data: NetWorthData, sourceId: number, day: string): InvestmentValue | null {
@@ -109,7 +113,8 @@ export function investmentOn(data: NetWorthData, sourceId: number, day: string):
     .pop();
   if (!snap) return null;
   const currency = data.sources.find((x) => x.id === sourceId)?.currency ?? 'USD';
-  return { asOf: snap.asOf, totalCents: snap.totalCents, costCents: snap.costCents, displayCents: data.toDisplay(snap.totalCents, currency, day), fromStatement: snap.fromStatement, opening: snap.opening, snapshotId: snap.id };
+  const v = pricedOn(snap, day, data.prices ?? emptyPriceStore(), data.pricesOn ?? false);
+  return { asOf: v.asOf, totalCents: v.totalCents, costCents: v.costCents, displayCents: data.toDisplay(v.totalCents, currency, day), fromStatement: v.fromStatement, opening: v.opening, snapshotId: v.snapshotId, pricedOn: v.pricedOn, dayChangeCents: v.dayChangeCents };
 }
 
 /** What an account is worth on a day: its latest snapshot, or its rolled balance; null when nothing tells it. */
@@ -119,7 +124,7 @@ function accountValue(data: NetWorthData, sourceId: number, day: string): number
 }
 
 const valueOn = (values: Dated[], day: string) => [...values].sort((a, b) => a.on.localeCompare(b.on)).filter((v) => v.on <= day).pop() ?? null;
-const accountsOf = (data: NetWorthData, profile: number | null) =>
+export const accountsOf = (data: NetWorthData, profile: number | null) =>
   data.sources.filter((s) => inView(profile, s.profileId)).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
 
 function totalsOn(data: NetWorthData, profile: number | null, day: string) {

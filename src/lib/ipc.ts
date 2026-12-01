@@ -1,4 +1,5 @@
 import { MONTH_START_SETTING, cycleOf, readStartDay } from './cycle';
+import { emptyPriceStore, valueOn as valuePriced, type Priced, type PriceStore } from './prices';
 import { readPositionsCsv, UNKNOWN_CSV, ending as positionsEnding, suggestedName as positionsName, type Positions } from './positions';
 import { emptyNetWorthStore, netWorthHistory, netWorthSummary, type NetWorthData, type NetWorthStore } from './net-worth-memory';
 import { planEnd, planNumbers } from './plan-end';
@@ -8,7 +9,8 @@ import { planEnd, planNumbers } from './plan-end';
  * swap in the in-memory implementation.
  */
 
-import type { BillPriceChange, PriceAnswer, PriceChange, PriceCheck } from './types';
+import type { BillPriceChange, HoldingDetail, Investments, InvestmentsPoint, PriceAnswer, PriceChange, PriceCheck, PriceDue } from './types';
+import { holdingDetail, investmentsHistory, investmentsSummary } from './investments';
 import type { CategoryChange, AccountChoice, AccountClue, AccountPatch, AppNotification, StatementCandidate, MoveReport, DuplicateFlag, DuplicateResolution, ImportRecord, NewNotification, UndoState } from './types';
 import { UNDO_LABELS, createUndoStack, fileName } from './undo-memory';
 import { builtinRates, shownFor, type Shown } from './fx';
@@ -296,6 +298,17 @@ export interface Ipc {
   deleteGoal(id: number): Promise<void>;
   /** An investment account's holdings snapshots, oldest first. */
   accountSnapshots(sourceId: number): Promise<SavedSnapshot[]>;
+  /** Daily prices (price-updates): symbols due now (none while off), a fetched response saved, a failure noted, and an
+   *  account's latest snapshot valued on a day. */
+  pricesDue(now: string): Promise<PriceDue[]>;
+  savePrices(symbol: string, source: 'yahoo' | 'kraken', text: string, now: string): Promise<number>;
+  priceFailed(symbol: string, now: string): Promise<void>;
+  pricedHoldings(sourceId: number, day: string): Promise<Priced | null>;
+  /** Investments (investments-view): every investment account combined on a day, its total over time, and a holding's
+   *  page by its key. */
+  investments(profileId: number | null, day: string): Promise<Investments>;
+  investmentsHistory(profileId: number | null, from: string, to: string, stepDays: number): Promise<InvestmentsPoint[]>;
+  holdingDetail(profileId: number | null, key: string, day: string): Promise<HoldingDetail | null>;
   /** Set several budgets from `month` on, as one undoable change (the suggested budget). */
   applyBudgets(month: string, items: { categoryId: number; amountCents: number }[]): Promise<void>;
 
@@ -344,6 +357,8 @@ export const TAG_MAX_NAME = 40;
 
 export interface MemoryIpcSeed {
   /** Net worth to start with; a loan can name the bill that pays it (`paidByBill`), found once bills are saved. */
+  /** Daily closes already fetched (the browser preview never fetches). */
+  prices?: PriceStore;
   netWorth?: Partial<Omit<NetWorthStore, 'debts'>> & { debts?: (NetWorthStore['debts'][number] & { paidByBill?: string })[] };
   settings?: Record<string, string>;
   /** Bills saved before any are detected (the sample data's yearly, one-time and installment bills). */
@@ -462,6 +477,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const importsLog = (seed.imports ?? []).map((i) => ({ ...i, transactionIds: [...i.transactionIds] }));
   // ----- net worth (mirror crates/core/src/net_worth) -----
   const worth: NetWorthStore = { ...emptyNetWorthStore(), ...structuredClone(seed.netWorth ?? {}) };
+  const priceStore: PriceStore = structuredClone(seed.prices ?? emptyPriceStore());
   let nextWorthId = 1 + Math.max(0, ...[...worth.setBalances, ...worth.assets, ...worth.debts, ...worth.goals].map((x) => x.id));
   const worthName = (name: string) => {
     const n = name.trim();
@@ -563,6 +579,8 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       statements: importsLog.flatMap((i) => (i.balanceCents != null && i.balanceOn ? [{ id: i.id, sourceId: i.sourceId, cents: i.balanceCents, on: i.balanceOn }] : [])),
       toDisplay: (cents, currency, on) => (currency === s.display.currency ? cents : s.transaction(cents, currency, on)),
       startDay: readStartDay(settings.get(MONTH_START_SETTING) ?? null),
+      prices: priceStore,
+      pricesOn: settings.get('daily_prices') === '1',
     };
   };
 
@@ -1777,6 +1795,30 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     },
     async deleteGoal(id) {
       worth.goals = worth.goals.filter((g) => g.id !== id);
+    },
+    // The browser preview never fetches prices: nothing is due; saved ones (seeded) value holdings as the app does.
+    async pricesDue() {
+      return [];
+    },
+    async savePrices() {
+      return 0;
+    },
+    async priceFailed() {},
+    async pricedHoldings(sourceId, day) {
+      const snap = worth.snapshots
+        .filter((x) => x.sourceId === sourceId && x.asOf <= day)
+        .sort((a, b) => a.asOf.localeCompare(b.asOf) || a.id - b.id)
+        .pop();
+      return snap ? valuePriced(snap, day, priceStore, settings.get('daily_prices') === '1') : null;
+    },
+    async investments(profileId, day) {
+      return investmentsSummary(worthData(), profileId, day);
+    },
+    async investmentsHistory(profileId, from, to, stepDays) {
+      return investmentsHistory(worthData(), profileId, from, to, stepDays);
+    },
+    async holdingDetail(profileId, key, day) {
+      return holdingDetail(worthData(), profileId, key, day);
     },
     async accountSnapshots(sourceId) {
       return worth.snapshots

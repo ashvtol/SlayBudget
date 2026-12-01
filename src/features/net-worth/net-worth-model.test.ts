@@ -97,6 +97,7 @@ describe('investments: brokerage accounts on Net worth', () => {
     expect(investmentSourceLine(inv())).toBe('From your Nov 30 positions file');
     expect(investmentSourceLine(inv({ asOf: '2026-10-31', fromStatement: true }))).toBe('From your Oct 31 statement');
     expect(investmentSourceLine(inv({ asOf: '2026-09-30', fromStatement: true, opening: true }))).toBe('Opening value on Sep 30, from a statement');
+    expect(investmentSourceLine(inv({ asOf: '2026-11-28', pricedOn: '2026-11-30' }))).toBe('Prices from Nov 30 close · shares from your Nov 28 file');
   });
 });
 

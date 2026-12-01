@@ -10,12 +10,16 @@ import { LineChart } from '@/features/charts/svg/line-chart';
 import { displayCurrency } from '@/features/currency/currency-store';
 import { completeMonths } from '@/features/habits/habits-model';
 import { ipc } from '@/lib/ipc';
+import { useNavStore } from '@/lib/stores/nav-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { Goal, NetWorth, NetWorthPoint, Recurring, Source } from '@/lib/types';
 import { emergencySuggestion, goalProgress } from './goals';
 import { assetSourceLine, balanceSourceLine, debtLines, groups, investmentSourceLine, paidDownWords, ratioState, type Group } from './net-worth-model';
 import { HoldingsDetail } from './holdings-detail';
+import { usePriceStore } from '@/features/prices/price-store';
+import { PRICES_WHAT_IS_SENT } from '@/features/settings/privacy-pane';
 import { AccountEditor, AssetEditor, DebtEditor, GoalEditor } from './net-worth-editors';
+import { Button } from '@/components/button';
 
 type Range = '1M' | '3M' | '1Y' | 'All';
 const RANGES: { id: Range; label: string }[] = [
@@ -52,6 +56,7 @@ interface Source_ {
 }
 
 function useNetWorthSource(range: Range) {
+  const priceVersion = usePriceStore((s) => s.version);
   const profileId = useProfileStore((s) => s.activeProfileId);
   const today = useAnalyticsStore((s) => s.today);
   const { activation } = useScreen();
@@ -85,7 +90,7 @@ function useNetWorthSource(range: Range) {
     return () => {
       live = false;
     };
-  }, [profileId, today, range, version, activation]);
+  }, [profileId, today, range, version, activation, priceVersion]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { src, today, profileId, reload };
 }
@@ -118,6 +123,53 @@ function GroupList({ label, items, lines, onPick }: { label: string; items: Grou
           ))}
         </div>
       ))}
+    </section>
+  );
+}
+
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Investments at your files' values, or at daily prices: what's on, and one click to turn it on. */
+function PricesBar({ accounts, onChanged }: { accounts: NetWorth['accounts']; onChanged: () => void }) {
+  const { enabled, loaded, load, setEnabled } = usePriceStore();
+  useEffect(() => {
+    if (!loaded) void load();
+  }, [loaded, load]);
+  const priced = accounts.map((a) => a.investment).filter((v) => v?.pricedOn);
+  const latest = priced.map((v) => v!.pricedOn!).sort().pop();
+  const change = priced.reduce((t, v) => t + (v!.dayChangeCents ?? 0), 0);
+  const when = latest ? `${SHORT[Number(latest.slice(5, 7)) - 1]} ${Number(latest.slice(8, 10))}` : '';
+  return (
+    <section aria-label="Daily prices" className="flex items-center justify-between gap-4 rounded-[10px] border px-4 py-3 text-[12px]" style={{ borderColor: 'var(--line)' }}>
+      {enabled ? (
+        <span style={{ color: 'var(--muted)' }}>
+          {latest ? (
+            <>
+              {`Prices from ${when} close · `}
+              <Money cents={change} sign="always" decimals={false} tone={change >= 0 ? 'pos' : 'default'} className="text-inherit" />
+              {' today'}
+            </>
+          ) : (
+            'Daily prices are on. The first ones arrive in a minute or so.'
+          )}
+        </span>
+      ) : (
+        <>
+          <span className="flex flex-col gap-0.5">
+            <span>Values are from your files.</span>
+            <span style={{ color: 'var(--muted)' }}>{PRICES_WHAT_IS_SENT}</span>
+          </span>
+          <Button
+            variant="primary"
+            onClick={async () => {
+              await setEnabled(true);
+              onChanged();
+            }}
+          >
+            Get daily prices
+          </Button>
+        </>
+      )}
     </section>
   );
 }
@@ -258,6 +310,16 @@ export function NetWorthPage() {
               </section>
             )}
 
+            {src.nw.accounts.some((a) => a.investment) && (
+              <div className="flex flex-col items-end gap-2">
+                <div className="w-full">
+                  <PricesBar accounts={src.nw.accounts} onChanged={reload} />
+                </div>
+                <button type="button" className="text-[12px] font-medium" style={{ color: 'var(--accent)' }} onClick={() => useNavStore.getState().go('investments')}>
+                  See all investments
+                </button>
+              </div>
+            )}
             <GroupList label="Assets" items={g.assets} lines={lines} onPick={pick} />
             <GroupList label="Debts" items={g.debts} lines={lines} onPick={pick} />
 

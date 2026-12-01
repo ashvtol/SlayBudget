@@ -1,0 +1,2046 @@
+{
+  "answers": {
+    "detail:off:AAPL": {
+      "changes": [
+        {
+          "change": "sold",
+          "name": "Fidelity",
+          "previousValueCents": 100000,
+          "quantityDeltaMicros": -5000000,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [],
+      "holding": null
+    },
+    "detail:off:BTC": {
+      "changes": [
+        {
+          "change": "more",
+          "name": "Kraken",
+          "previousValueCents": null,
+          "quantityDeltaMicros": 50000,
+          "since": "2026-11-30",
+          "sourceId": 2
+        }
+      ],
+      "closes": [
+        {
+          "closeMicros": 60456120000,
+          "day": "2026-11-30"
+        },
+        {
+          "closeMicros": 60416300800,
+          "day": "2026-12-01"
+        }
+      ],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-12-01",
+            "costCents": null,
+            "name": "Kraken",
+            "quantityMicros": 150000,
+            "sourceId": 2,
+            "valueCents": 1300000
+          }
+        ],
+        "assetType": "crypto",
+        "changeCents": null,
+        "costCents": null,
+        "costUnknown": 1,
+        "description": "BTC fund",
+        "key": "BTC",
+        "priceMicros": null,
+        "priceOn": null,
+        "quantityMicros": 150000,
+        "symbol": "BTC",
+        "valueCents": 1300000
+      }
+    },
+    "detail:off:VOO": {
+      "changes": [
+        {
+          "change": "more",
+          "name": "Fidelity",
+          "previousValueCents": null,
+          "quantityDeltaMicros": 2000000,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [
+        {
+          "closeMicros": 663910000,
+          "day": "2026-11-30"
+        },
+        {
+          "closeMicros": 660710000,
+          "day": "2026-12-01"
+        },
+        {
+          "closeMicros": 672840000,
+          "day": "2026-12-02"
+        }
+      ],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-11-30",
+            "costCents": 600000,
+            "name": "Fidelity",
+            "quantityMicros": 10000000,
+            "sourceId": 1,
+            "valueCents": 663910
+          },
+          {
+            "asOf": "2026-12-01",
+            "costCents": 300000,
+            "name": "Kraken",
+            "quantityMicros": 5000000,
+            "sourceId": 2,
+            "valueCents": 330355
+          }
+        ],
+        "assetType": "etfs",
+        "changeCents": null,
+        "costCents": 900000,
+        "costUnknown": 0,
+        "description": "VOO fund",
+        "key": "VOO",
+        "priceMicros": null,
+        "priceOn": null,
+        "quantityMicros": 15000000,
+        "symbol": "VOO",
+        "valueCents": 994265
+      }
+    },
+    "detail:off:ZZZ": null,
+    "detail:off:cash": {
+      "changes": [
+        {
+          "change": "new",
+          "name": "Fidelity",
+          "previousValueCents": null,
+          "quantityDeltaMicros": null,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-11-30",
+            "costCents": null,
+            "name": "Fidelity",
+            "quantityMicros": null,
+            "sourceId": 1,
+            "valueCents": 100000
+          }
+        ],
+        "assetType": "cash",
+        "changeCents": null,
+        "costCents": null,
+        "costUnknown": 1,
+        "description": "Cash",
+        "key": "cash",
+        "priceMicros": null,
+        "priceOn": null,
+        "quantityMicros": null,
+        "symbol": "",
+        "valueCents": 100000
+      }
+    },
+    "detail:on:AAPL": {
+      "changes": [
+        {
+          "change": "sold",
+          "name": "Fidelity",
+          "previousValueCents": 100000,
+          "quantityDeltaMicros": -5000000,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [],
+      "holding": null
+    },
+    "detail:on:BTC": {
+      "changes": [
+        {
+          "change": "more",
+          "name": "Kraken",
+          "previousValueCents": null,
+          "quantityDeltaMicros": 50000,
+          "since": "2026-11-30",
+          "sourceId": 2
+        }
+      ],
+      "closes": [
+        {
+          "closeMicros": 60456120000,
+          "day": "2026-11-30"
+        },
+        {
+          "closeMicros": 60416300800,
+          "day": "2026-12-01"
+        }
+      ],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-12-01",
+            "costCents": null,
+            "name": "Kraken",
+            "quantityMicros": 150000,
+            "sourceId": 2,
+            "valueCents": 906245
+          }
+        ],
+        "assetType": "crypto",
+        "changeCents": -597,
+        "costCents": null,
+        "costUnknown": 1,
+        "description": "BTC fund",
+        "key": "BTC",
+        "priceMicros": 60416300800,
+        "priceOn": "2026-12-01",
+        "quantityMicros": 150000,
+        "symbol": "BTC",
+        "valueCents": 906245
+      }
+    },
+    "detail:on:VOO": {
+      "changes": [
+        {
+          "change": "more",
+          "name": "Fidelity",
+          "previousValueCents": null,
+          "quantityDeltaMicros": 2000000,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [
+        {
+          "closeMicros": 663910000,
+          "day": "2026-11-30"
+        },
+        {
+          "closeMicros": 660710000,
+          "day": "2026-12-01"
+        },
+        {
+          "closeMicros": 672840000,
+          "day": "2026-12-02"
+        }
+      ],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-11-30",
+            "costCents": 600000,
+            "name": "Fidelity",
+            "quantityMicros": 10000000,
+            "sourceId": 1,
+            "valueCents": 672840
+          },
+          {
+            "asOf": "2026-12-01",
+            "costCents": 300000,
+            "name": "Kraken",
+            "quantityMicros": 5000000,
+            "sourceId": 2,
+            "valueCents": 336420
+          }
+        ],
+        "assetType": "etfs",
+        "changeCents": 18195,
+        "costCents": 900000,
+        "costUnknown": 0,
+        "description": "VOO fund",
+        "key": "VOO",
+        "priceMicros": 672840000,
+        "priceOn": "2026-12-02",
+        "quantityMicros": 15000000,
+        "symbol": "VOO",
+        "valueCents": 1009260
+      }
+    },
+    "detail:on:ZZZ": null,
+    "detail:on:cash": {
+      "changes": [
+        {
+          "change": "new",
+          "name": "Fidelity",
+          "previousValueCents": null,
+          "quantityDeltaMicros": null,
+          "since": "2026-10-31",
+          "sourceId": 1
+        }
+      ],
+      "closes": [],
+      "holding": {
+        "accounts": [
+          {
+            "asOf": "2026-11-30",
+            "costCents": null,
+            "name": "Fidelity",
+            "quantityMicros": null,
+            "sourceId": 1,
+            "valueCents": 100000
+          }
+        ],
+        "assetType": "cash",
+        "changeCents": null,
+        "costCents": null,
+        "costUnknown": 1,
+        "description": "Cash",
+        "key": "cash",
+        "priceMicros": null,
+        "priceOn": null,
+        "quantityMicros": null,
+        "symbol": "",
+        "valueCents": 100000
+      }
+    },
+    "history:off": [
+      {
+        "cents": 0,
+        "on": "2026-10-30"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-02"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-05"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-08"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-11"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-14"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-17"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-20"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-23"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-26"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-29"
+      },
+      {
+        "cents": 2919265,
+        "on": "2026-12-02"
+      },
+      {
+        "cents": 2919265,
+        "on": "2026-12-03"
+      }
+    ],
+    "history:on": [
+      {
+        "cents": 0,
+        "on": "2026-10-30"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-02"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-05"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-08"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-11"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-14"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-17"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-20"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-23"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-26"
+      },
+      {
+        "cents": 1100000,
+        "on": "2026-11-29"
+      },
+      {
+        "cents": 2540505,
+        "on": "2026-12-02"
+      },
+      {
+        "cents": 2540505,
+        "on": "2026-12-03"
+      }
+    ],
+    "summary:off:all:2026-11-30": {
+      "accounts": 3,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4964,
+          "valueCents": 995865
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4486,
+          "valueCents": 900000
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 498,
+          "valueCents": 100000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 49,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-11-30",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-11-30",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 331955
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 995865
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 100000,
+              "sourceId": 2,
+              "valueCents": 900000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 900000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2500865
+    },
+    "summary:off:all:2026-12-02": {
+      "accounts": 3,
+      "allocation": [
+        {
+          "assetType": "crypto",
+          "shareBp": 5362,
+          "valueCents": 1300000
+        },
+        {
+          "assetType": "etfs",
+          "shareBp": 4101,
+          "valueCents": 994265
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 494,
+          "valueCents": 120000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 41,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-12-01",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 150000,
+              "sourceId": 2,
+              "valueCents": 1300000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 150000,
+          "symbol": "BTC",
+          "valueCents": 1300000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-12-01",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 330355
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 994265
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 200000000,
+              "sourceId": 2,
+              "valueCents": 20000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "VMFXX fund",
+          "key": "VMFXX",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 200000000,
+          "symbol": "VMFXX",
+          "valueCents": 20000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2919265
+    },
+    "summary:off:me:2026-11-30": {
+      "accounts": 2,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4964,
+          "valueCents": 995865
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4486,
+          "valueCents": 900000
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 498,
+          "valueCents": 100000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 49,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-11-30",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-11-30",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 331955
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 995865
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 100000,
+              "sourceId": 2,
+              "valueCents": 900000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 900000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2000865
+    },
+    "summary:off:me:2026-12-02": {
+      "accounts": 2,
+      "allocation": [
+        {
+          "assetType": "crypto",
+          "shareBp": 5362,
+          "valueCents": 1300000
+        },
+        {
+          "assetType": "etfs",
+          "shareBp": 4101,
+          "valueCents": 994265
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 494,
+          "valueCents": 120000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 41,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-12-01",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 150000,
+              "sourceId": 2,
+              "valueCents": 1300000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 150000,
+          "symbol": "BTC",
+          "valueCents": 1300000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-12-01",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 330355
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 994265
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 200000000,
+              "sourceId": 2,
+              "valueCents": 20000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "VMFXX fund",
+          "key": "VMFXX",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 200000000,
+          "symbol": "VMFXX",
+          "valueCents": 20000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2419265
+    },
+    "summary:on:all:2026-11-30": {
+      "accounts": 3,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4964,
+          "valueCents": 995865
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4486,
+          "valueCents": 900000
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 498,
+          "valueCents": 100000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 49,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-11-30",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-11-30",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 331955
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 995865
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 100000,
+              "sourceId": 2,
+              "valueCents": 900000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 900000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2500865
+    },
+    "summary:on:all:2026-12-02": {
+      "accounts": 3,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4934,
+          "valueCents": 1009260
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4430,
+          "valueCents": 906245
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 586,
+          "valueCents": 120000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 48,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-12-01",
+      "dayChangeCents": 17598,
+      "gainers": [
+        {
+          "changeBp": 183,
+          "changeCents": 18195,
+          "key": "VOO",
+          "valueCents": 1009260
+        }
+      ],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 672840
+            },
+            {
+              "asOf": "2026-12-01",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 336420
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": 18195,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": 672840000,
+          "priceOn": "2026-12-02",
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 1009260
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 150000,
+              "sourceId": 2,
+              "valueCents": 906245
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": -597,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": 60416300800,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 150000,
+          "symbol": "BTC",
+          "valueCents": 906245
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 200000000,
+              "sourceId": 2,
+              "valueCents": 20000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "VMFXX fund",
+          "key": "VMFXX",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 200000000,
+          "symbol": "VMFXX",
+          "valueCents": 20000
+        }
+      ],
+      "losers": [
+        {
+          "changeBp": -6,
+          "changeCents": -597,
+          "key": "BTC",
+          "valueCents": 906245
+        }
+      ],
+      "pricedOn": "2026-12-02",
+      "totalCents": 2540505
+    },
+    "summary:on:me:2026-11-30": {
+      "accounts": 2,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4964,
+          "valueCents": 995865
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4486,
+          "valueCents": 900000
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 498,
+          "valueCents": 100000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 49,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-11-30",
+      "dayChangeCents": null,
+      "gainers": [],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 663910
+            },
+            {
+              "asOf": "2026-11-30",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 331955
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": null,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 995865
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 100000,
+              "sourceId": 2,
+              "valueCents": 900000
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 900000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "losers": [],
+      "pricedOn": null,
+      "totalCents": 2000865
+    },
+    "summary:on:me:2026-12-02": {
+      "accounts": 2,
+      "allocation": [
+        {
+          "assetType": "etfs",
+          "shareBp": 4934,
+          "valueCents": 1009260
+        },
+        {
+          "assetType": "crypto",
+          "shareBp": 4430,
+          "valueCents": 906245
+        },
+        {
+          "assetType": "cash",
+          "shareBp": 586,
+          "valueCents": 120000
+        },
+        {
+          "assetType": "funds",
+          "shareBp": 48,
+          "valueCents": 10000
+        },
+        {
+          "assetType": "options",
+          "shareBp": 0,
+          "valueCents": -5000
+        }
+      ],
+      "asOf": "2026-12-01",
+      "dayChangeCents": 17598,
+      "gainers": [
+        {
+          "changeBp": 183,
+          "changeCents": 18195,
+          "key": "VOO",
+          "valueCents": 1009260
+        }
+      ],
+      "holdings": [
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 600000,
+              "name": "Fidelity",
+              "quantityMicros": 10000000,
+              "sourceId": 1,
+              "valueCents": 672840
+            },
+            {
+              "asOf": "2026-12-01",
+              "costCents": 300000,
+              "name": "Kraken",
+              "quantityMicros": 5000000,
+              "sourceId": 2,
+              "valueCents": 336420
+            }
+          ],
+          "assetType": "etfs",
+          "changeCents": 18195,
+          "costCents": 900000,
+          "costUnknown": 0,
+          "description": "VOO fund",
+          "key": "VOO",
+          "priceMicros": 672840000,
+          "priceOn": "2026-12-02",
+          "quantityMicros": 15000000,
+          "symbol": "VOO",
+          "valueCents": 1009260
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 150000,
+              "sourceId": 2,
+              "valueCents": 906245
+            }
+          ],
+          "assetType": "crypto",
+          "changeCents": -597,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "BTC fund",
+          "key": "BTC",
+          "priceMicros": 60416300800,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 150000,
+          "symbol": "BTC",
+          "valueCents": 906245
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": 9000,
+              "name": "Fidelity",
+              "quantityMicros": 1000000,
+              "sourceId": 1,
+              "valueCents": 10000
+            }
+          ],
+          "assetType": "funds",
+          "changeCents": null,
+          "costCents": 9000,
+          "costUnknown": 0,
+          "description": "31617H102 fund",
+          "key": "31617H102",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": -1000000,
+              "sourceId": 1,
+              "valueCents": -5000
+            }
+          ],
+          "assetType": "options",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "-AAPL261218C200 fund",
+          "key": "-AAPL261218C200",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-11-30",
+              "costCents": null,
+              "name": "Fidelity",
+              "quantityMicros": null,
+              "sourceId": 1,
+              "valueCents": 100000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "Cash",
+          "key": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        },
+        {
+          "accounts": [
+            {
+              "asOf": "2026-12-01",
+              "costCents": null,
+              "name": "Kraken",
+              "quantityMicros": 200000000,
+              "sourceId": 2,
+              "valueCents": 20000
+            }
+          ],
+          "assetType": "cash",
+          "changeCents": null,
+          "costCents": null,
+          "costUnknown": 1,
+          "description": "VMFXX fund",
+          "key": "VMFXX",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 200000000,
+          "symbol": "VMFXX",
+          "valueCents": 20000
+        }
+      ],
+      "losers": [
+        {
+          "changeBp": -6,
+          "changeCents": -597,
+          "key": "BTC",
+          "valueCents": 906245
+        }
+      ],
+      "pricedOn": "2026-12-02",
+      "totalCents": 2040505
+    }
+  },
+  "me": 1,
+  "prices": [
+    {
+      "closeMicros": 60456120000,
+      "day": "2026-11-30",
+      "symbol": "BTC"
+    },
+    {
+      "closeMicros": 60416300800,
+      "day": "2026-12-01",
+      "symbol": "BTC"
+    },
+    {
+      "closeMicros": 663910000,
+      "day": "2026-11-30",
+      "symbol": "VOO"
+    },
+    {
+      "closeMicros": 660710000,
+      "day": "2026-12-01",
+      "symbol": "VOO"
+    },
+    {
+      "closeMicros": 672840000,
+      "day": "2026-12-02",
+      "symbol": "VOO"
+    }
+  ],
+  "snapshots": [
+    {
+      "asOf": "2026-10-31",
+      "costCents": 480000,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "costCents": 480000,
+          "description": "VOO fund",
+          "kind": "ticker",
+          "priceMicros": null,
+          "quantityMicros": 8000000,
+          "symbol": "VOO",
+          "valueCents": 500000
+        },
+        {
+          "costCents": null,
+          "description": "AAPL fund",
+          "kind": "ticker",
+          "priceMicros": null,
+          "quantityMicros": 5000000,
+          "symbol": "AAPL",
+          "valueCents": 100000
+        }
+      ],
+      "id": 3,
+      "opening": false,
+      "sourceId": 1,
+      "totalCents": 600000
+    },
+    {
+      "asOf": "2026-11-30",
+      "costCents": 609000,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "costCents": 600000,
+          "description": "VOO fund",
+          "kind": "ticker",
+          "priceMicros": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663910
+        },
+        {
+          "costCents": 9000,
+          "description": "31617H102 fund",
+          "kind": "fund",
+          "priceMicros": null,
+          "quantityMicros": 1000000,
+          "symbol": "31617H102",
+          "valueCents": 10000
+        },
+        {
+          "costCents": null,
+          "description": "-AAPL261218C200 fund",
+          "kind": "option",
+          "priceMicros": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "costCents": null,
+          "description": "Cash",
+          "kind": "cash",
+          "priceMicros": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "id": 1,
+      "opening": false,
+      "sourceId": 1,
+      "totalCents": 768910
+    },
+    {
+      "asOf": "2026-11-30",
+      "costCents": 300000,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "costCents": null,
+          "description": "BTC fund",
+          "kind": "crypto",
+          "priceMicros": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 900000
+        },
+        {
+          "costCents": 300000,
+          "description": "voo fund",
+          "kind": "ticker",
+          "priceMicros": null,
+          "quantityMicros": 5000000,
+          "symbol": "voo",
+          "valueCents": 331955
+        }
+      ],
+      "id": 2,
+      "opening": false,
+      "sourceId": 2,
+      "totalCents": 1231955
+    },
+    {
+      "asOf": "2026-12-01",
+      "costCents": 300000,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "costCents": null,
+          "description": "BTC fund",
+          "kind": "crypto",
+          "priceMicros": null,
+          "quantityMicros": 150000,
+          "symbol": "BTC",
+          "valueCents": 1300000
+        },
+        {
+          "costCents": 300000,
+          "description": "VOO fund",
+          "kind": "ticker",
+          "priceMicros": null,
+          "quantityMicros": 5000000,
+          "symbol": "VOO",
+          "valueCents": 330355
+        },
+        {
+          "costCents": null,
+          "description": "VMFXX fund",
+          "kind": "fund",
+          "priceMicros": null,
+          "quantityMicros": 200000000,
+          "symbol": "VMFXX",
+          "valueCents": 20000
+        }
+      ],
+      "id": 4,
+      "opening": false,
+      "sourceId": 2,
+      "totalCents": 1650355
+    },
+    {
+      "asOf": "2026-11-01",
+      "costCents": null,
+      "fromStatement": false,
+      "holdings": [],
+      "id": 5,
+      "opening": true,
+      "sourceId": 3,
+      "totalCents": 500000
+    }
+  ],
+  "sources": [
+    {
+      "currency": "USD",
+      "id": 1,
+      "name": "Fidelity",
+      "profileId": 1
+    },
+    {
+      "currency": "USD",
+      "id": 2,
+      "name": "Kraken",
+      "profileId": 1
+    },
+    {
+      "currency": "USD",
+      "id": 3,
+      "name": "Vanguard",
+      "profileId": 2
+    }
+  ],
+  "symbols": [
+    {
+      "currency": "USD",
+      "kind": "CRYPTOCURRENCY",
+      "symbol": "BTC"
+    },
+    {
+      "currency": "USD",
+      "kind": "MONEYMARKET",
+      "symbol": "VMFXX"
+    },
+    {
+      "currency": "USD",
+      "kind": "ETF",
+      "symbol": "VOO"
+    }
+  ]
+}

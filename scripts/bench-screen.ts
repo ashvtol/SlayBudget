@@ -141,6 +141,7 @@ const PAGES: [string, string][] = [
   ['transactions', 'Transactions'],
   ['cashflow', 'Cash flow'],
   ['net_worth', 'Net worth'],
+  ['investments', 'Investments'],
   ['categories', 'Categories'],
   ['recurrings', 'Recurrings'],
   ['insights', 'Insights'],

@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
 import type { Category, CategoryGroup, Transaction } from '@/lib/types';
 import { useProfileStore } from '@/lib/stores/profile-store';
@@ -33,10 +33,17 @@ function history(): Transaction[] {
 }
 
 beforeEach(() => {
+  // Insights refreshes the app's day from the clock: pin the clock (only Date, so timers stay real) to the same day.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 21, 12, 0));
   setIpc(createMemoryIpc({ groups, categories: categories.map((c) => ({ ...c })), transactions: history() }));
   useProfileStore.setState({ activeProfileId: null });
   useAnalyticsStore.setState({ today: '2026-11-21', range: 'threeMonths' });
   useHabitsStore.setState(useHabitsStore.getInitialState());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const habits = () => screen.findByRole('region', { name: 'Your money habits' });

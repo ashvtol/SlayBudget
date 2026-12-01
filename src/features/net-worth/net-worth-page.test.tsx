@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
-import { SECTIONS } from '@/lib/stores/nav-store';
+import { SECTIONS, useNavStore } from '@/lib/stores/nav-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { Source, Transaction } from '@/lib/types';
 import { NetWorthPage } from './net-worth-page';
@@ -191,5 +191,75 @@ describe('NetWorthPage: investments', () => {
     expect(rows.find((r) => r!.includes('APPLE INC'))).toContain('+$600 (40%)');
     expect(rows.find((r) => r!.includes('Cash'))).toContain('$250');
     expect(details()).toHaveTextContent('Holdings on Nov 28, 2026');
+  });
+
+  it('links to the Investments page', async () => {
+    setIpc(createMemoryIpc({
+      sources: [{ id: 5, profileId: 1, name: 'Fidelity Individual', kind: 'csv', institution: 'Fidelity', currency: 'USD' }],
+      netWorth: {
+        setBalances: [], assets: [], debts: [], goals: [],
+        snapshots: [{ id: 1, sourceId: 5, asOf: '2026-11-28', importId: null, totalCents: 1000, costCents: null, opening: false, fromStatement: false, holdings: [] }],
+      },
+      settings: { recurrings_seeded: '1' },
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: TODAY });
+    render(<NetWorthPage />);
+    const link = await within(await screen.findByRole('main', { name: 'Net worth' })).findByRole('button', { name: 'See all investments' });
+    await userEvent.setup().click(link);
+    expect(useNavStore.getState().section).toBe('investments');
+  });
+});
+
+describe('NetWorthPage: daily prices', () => {
+  const holdings = [
+    { symbol: 'FZFXX', description: 'HELD IN MONEY MARKET', kind: 'cash' as const, quantityMicros: null, priceMicros: null, valueCents: 25000, costCents: null },
+    { symbol: 'AAPL', description: 'APPLE INC', kind: 'ticker' as const, quantityMicros: 10500000, priceMicros: 200000000, valueCents: 210000, costCents: 150000 },
+    { symbol: 'ZZZQ', description: 'DELISTED CO', kind: 'ticker' as const, quantityMicros: 1000000, priceMicros: 10000000, valueCents: 1000, costCents: null },
+  ];
+  async function priced(on: boolean) {
+    setIpc(createMemoryIpc({
+      sources: [{ id: 5, profileId: 1, name: 'Fidelity Individual', kind: 'csv', institution: 'Fidelity', currency: 'USD' }],
+      netWorth: {
+        setBalances: [], assets: [], debts: [], goals: [],
+        snapshots: [{ id: 1, sourceId: 5, asOf: '2026-11-28', importId: null, totalCents: 236000, costCents: 150000, opening: false, fromStatement: false, holdings }],
+      },
+      prices: {
+        prices: [{ symbol: 'AAPL', day: '2026-11-27', closeMicros: 198000000 }, { symbol: 'AAPL', day: '2026-11-30', closeMicros: 210000000 }],
+        symbols: [{ symbol: 'AAPL', kind: 'EQUITY' }, { symbol: 'ZZZQ', kind: null }],
+      },
+      settings: { recurrings_seeded: '1', ...(on ? { daily_prices: '1' } : {}) },
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: TODAY });
+    render(<NetWorthPage />);
+    return within(await screen.findByRole('main', { name: 'Net worth' })).findByRole('region', { name: 'Daily prices' });
+  }
+
+  it('off: says values are from your files, exactly what turning prices on sends, and one click turns them on', async () => {
+    const bar = await priced(false);
+    expect(bar).toHaveTextContent('Values are from your files.');
+    expect(bar).toHaveTextContent('Sends only ticker symbols (like VOO or BTC) to Yahoo Finance, once a day. Never your accounts, amounts or anything else.');
+    await userEvent.setup().click(within(bar).getByRole('button', { name: 'Get daily prices' }));
+    expect(await ipc().getSetting('daily_prices')).toBe('1');
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Daily prices' })).toHaveTextContent('Prices from Nov 30 close'));
+  });
+
+  it('on: the account at today\'s prices with its source line and day change; the detail shows each price\'s date', async () => {
+    const bar = await priced(true);
+    // 10.5 AAPL × ($210 − $198)
+    expect(bar).toHaveTextContent('Prices from Nov 30 close · +$126 today');
+    const assets = within(list()).getByRole('region', { name: 'Assets' });
+    expect(assets).toHaveTextContent('Prices from Nov 30 close · shares from your Nov 28 file');
+    // $250 cash + 10.5 × $210 + ZZZQ's file $10
+    expect(assets).toHaveTextContent('$2,465');
+    await userEvent.setup().click(within(assets).getByRole('button', { name: /^Fidelity Individual/ }));
+    const table = await within(details()).findByRole('table', { name: 'Holdings' });
+    const apple = within(table).getAllByRole('row').find((r) => r.textContent!.includes('APPLE INC'))!;
+    expect(apple).toHaveTextContent('$210.00');
+    expect(apple).toHaveTextContent('Nov 30');
+    expect(apple).toHaveTextContent('+$126.00');
+    expect(details()).toHaveTextContent('Shares from Nov 28, 2026 · prices from Nov 30 close');
+    expect(details()).toHaveTextContent("No price for ZZZQ; using your file's value");
   });
 });

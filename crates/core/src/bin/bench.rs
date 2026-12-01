@@ -113,6 +113,22 @@ fn main() {
         }
         // What the app does on its first open after an import: bills found, charges linked.
         drop(db::open_db(&base).unwrap());
+        // The same, with an investment account of 50 symbols and a year of their daily closes, prices on.
+        let priced: PathBuf = dir.join(format!("priced-{name}.db"));
+        std::fs::copy(&base, &priced).unwrap();
+        {
+            let conn = db::open_db(&priced).unwrap();
+            add_priced_investments(&conn);
+        }
+        // Five such accounts holding the same 50 symbols (investments-view combines them).
+        let invest: PathBuf = dir.join(format!("invest-{name}.db"));
+        std::fs::copy(&priced, &invest).unwrap();
+        {
+            let conn = db::open_db(&invest).unwrap();
+            for n in 2..=5 {
+                add_bench_account(&conn, &format!("Brokerage Bench {n}"));
+            }
+        }
 
         let statement = statement_500();
         let benches: Vec<(&str, Bench)> = vec![
@@ -350,6 +366,45 @@ fn main() {
                 }),
             ),
             (
+                // Net worth with prices on: a 50-symbol account valued at each week's closes for a year.
+                "core.net_worth_priced",
+                Box::new(|| {
+                    read(&priced, |c| {
+                        net_worth::summary(c, None, today())?;
+                        net_worth::history(
+                            c,
+                            None,
+                            today() - chrono::Duration::days(365),
+                            today(),
+                            7,
+                        )?;
+                        Ok(())
+                    })
+                }),
+            ),
+            (
+                // The Investments page: 5 accounts of 50 symbols combined at today's closes, with movers.
+                "core.investments_summary",
+                Box::new(|| {
+                    read(&invest, |c| {
+                        slaybudget_core::investments::summary(c, None, today()).map(|_| ())
+                    })
+                }),
+            ),
+            (
+                // Saving a year of daily closes for 50 symbols, as a first fetch does.
+                "core.prices_store",
+                Box::new(|| {
+                    write(&base, &scratch, |c| {
+                        let now = "2026-11-28T23:30:00Z".parse().unwrap();
+                        for (i, f) in year_of_closes().iter().enumerate() {
+                            slaybudget_core::prices::save(c, &format!("SYM{i}"), f, now)?;
+                        }
+                        Ok(())
+                    })
+                }),
+            ),
+            (
                 // Every statement CSV is checked against the holdings formats first: a 50,000-row bank file.
                 "core.detect_positions",
                 Box::new(|| {
@@ -393,6 +448,67 @@ fn main() {
 }
 
 /// A made-up Fidelity positions CSV: `accounts` accounts of `holdings` holdings each.
+/// 50 symbols' daily closes for the year to `today()`.
+fn year_of_closes() -> Vec<slaybudget_core::prices::Fetched> {
+    (0..50)
+        .map(|i| slaybudget_core::prices::Fetched {
+            kind: Some("EQUITY".into()),
+            currency: Some("USD".into()),
+            closes: (0..365)
+                .map(|d| {
+                    (
+                        today() - chrono::Duration::days(365 - d),
+                        (100 + i + d % 30) * 1_000_000,
+                    )
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// A Fidelity account holding 50 symbols as of a year ago, with a year of their closes, and daily prices on.
+fn add_priced_investments(conn: &Connection) {
+    add_bench_account(conn, "Fidelity Bench");
+    let now = "2026-11-28T23:30:00Z".parse().unwrap();
+    for (i, f) in year_of_closes().iter().enumerate() {
+        slaybudget_core::prices::save(conn, &format!("SYM{i}"), f, now).unwrap();
+    }
+    slaybudget_core::prices::set_enabled(conn, true).unwrap();
+}
+
+/// An investment account holding the 50 bench symbols as of a year ago.
+fn add_bench_account(conn: &Connection, name: &str) {
+    use slaybudget_core::net_worth::holdings::{save_snapshot, Holding, HoldingKind, Snapshot};
+    let profile: i64 = conn
+        .query_row("SELECT id FROM profiles LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let source = slaybudget_core::profiles::find_or_create_source(
+        conn,
+        profile,
+        name,
+        slaybudget_core::profiles::SourceKind::Csv,
+    )
+    .unwrap();
+    let holdings = (0..50)
+        .map(|i| Holding {
+            symbol: format!("SYM{i}"),
+            description: format!("HOLDING {i}"),
+            kind: HoldingKind::Ticker,
+            quantity_micros: Some(10_000_000),
+            price_micros: Some(100_000_000),
+            value_cents: 100_000,
+            cost_cents: Some(90_000),
+        })
+        .collect();
+    let snap = Snapshot {
+        as_of: today() - chrono::Duration::days(365),
+        opening: false,
+        total_cents: None,
+        holdings,
+    };
+    save_snapshot(conn, source, &snap, None).unwrap();
+}
+
 /// A bank statement of `rows` rows, quoted descriptions with commas.
 fn bank_csv(rows: usize) -> String {
     let mut s = String::from("Date,Description,Amount\n");

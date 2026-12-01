@@ -96,6 +96,7 @@ export function paidDownWords(cents: number, currency: string): string {
 /** "From your Nov 30 positions file", "From your Oct 31 statement", or a statement's opening value. */
 export function investmentSourceLine(v: InvestmentValue): string {
   if (v.opening) return `Opening value on ${short(v.asOf)}, from a statement`;
+  if (v.pricedOn) return `Prices from ${short(v.pricedOn)} close · shares from your ${short(v.asOf)} ${v.fromStatement ? 'statement' : 'file'}`;
   return `From your ${short(v.asOf)} ${v.fromStatement ? 'statement' : 'positions file'}`;
 }
 

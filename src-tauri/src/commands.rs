@@ -2762,3 +2762,116 @@ pub fn account_snapshots(
         source_id,
     )?)
 }
+
+// ----- daily prices (crates/core/src/prices.rs) -----
+
+fn parse_now(now: &str) -> IpcResult<chrono::DateTime<chrono::Utc>> {
+    chrono::DateTime::parse_from_rfc3339(now)
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .map_err(|_| {
+            IpcError::from(slaybudget_core::error::CoreError::Invalid(format!(
+                "not a time: {now}"
+            )))
+        })
+}
+
+#[tauri::command]
+pub fn prices_due(
+    state: State<'_, AppState>,
+    now: String,
+) -> IpcResult<Vec<slaybudget_core::prices::Due>> {
+    Ok(slaybudget_core::prices::due(
+        &lock(&state),
+        parse_now(&now)?,
+    )?)
+}
+
+/// A price response's text (fetched by the app from the allowed hosts), read and saved.
+#[tauri::command]
+pub fn save_prices(
+    state: State<'_, AppState>,
+    symbol: String,
+    source: String,
+    text: String,
+    now: String,
+) -> IpcResult<usize> {
+    let fetched = if source == "kraken" {
+        slaybudget_core::prices::parse_kraken(&text)?
+    } else {
+        slaybudget_core::prices::parse_yahoo(&text)?
+    };
+    Ok(slaybudget_core::prices::save(
+        &lock(&state),
+        &symbol,
+        &fetched,
+        parse_now(&now)?,
+    )?)
+}
+
+#[tauri::command]
+pub fn price_failed(state: State<'_, AppState>, symbol: String, now: String) -> IpcResult<()> {
+    Ok(slaybudget_core::prices::failed(
+        &lock(&state),
+        &symbol,
+        parse_now(&now)?,
+    )?)
+}
+
+#[tauri::command]
+pub fn priced_holdings(
+    state: State<'_, AppState>,
+    source_id: i64,
+    day: String,
+) -> IpcResult<Option<slaybudget_core::prices::Priced>> {
+    Ok(slaybudget_core::prices::value_on(
+        &lock(&state),
+        source_id,
+        parse_date(&day)?,
+    )?)
+}
+
+/// Every investment account in view on a day, combined (investments-view).
+#[tauri::command]
+pub fn investments_summary(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+    day: String,
+) -> IpcResult<slaybudget_core::investments::Investments> {
+    Ok(slaybudget_core::investments::summary(
+        &lock(&state),
+        profile_id,
+        parse_date(&day)?,
+    )?)
+}
+
+#[tauri::command]
+pub fn investments_history(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+    from: String,
+    to: String,
+    step_days: i64,
+) -> IpcResult<Vec<slaybudget_core::investments::Point>> {
+    Ok(slaybudget_core::investments::history(
+        &lock(&state),
+        profile_id,
+        parse_date(&from)?,
+        parse_date(&to)?,
+        step_days,
+    )?)
+}
+
+#[tauri::command]
+pub fn holding_detail(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+    key: String,
+    day: String,
+) -> IpcResult<Option<slaybudget_core::investments::HoldingDetail>> {
+    Ok(slaybudget_core::investments::holding_detail(
+        &lock(&state),
+        profile_id,
+        &key,
+        parse_date(&day)?,
+    )?)
+}

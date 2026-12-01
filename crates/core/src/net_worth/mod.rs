@@ -43,6 +43,9 @@ pub struct InvestmentValue {
     /// Only a total (a statement's opening value), no holdings.
     pub opening: bool,
     pub snapshot_id: i64,
+    /// Valued at daily closes up to this day (prices on); None: the file's values.
+    pub priced_on: Option<NaiveDate>,
+    pub day_change_cents: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,9 +102,9 @@ fn in_view(profile: Option<i64>, owner: Option<i64>) -> bool {
 }
 
 /// An account: (source id, name, account type, profile).
-type AccountRow = (i64, String, Option<String>, i64);
+pub(crate) type AccountRow = (i64, String, Option<String>, i64);
 
-fn accounts_of(conn: &Connection, profile: Option<i64>) -> Result<Vec<AccountRow>> {
+pub(crate) fn accounts_of(conn: &Connection, profile: Option<i64>) -> Result<Vec<AccountRow>> {
     let mut stmt =
         conn.prepare("SELECT id, name, account_type, profile_id FROM sources ORDER BY name, id")?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
@@ -118,12 +121,18 @@ fn value_on(values: &[storage::Dated], day: NaiveDate) -> Option<&storage::Dated
 }
 
 /// An investment account's latest snapshot on or before `day`, in your display currency.
-fn investment_on(
+pub(crate) fn investment_on(
     conn: &Connection,
     source_id: i64,
     day: NaiveDate,
+    detail: bool,
 ) -> Result<Option<InvestmentValue>> {
-    let Some(snap) = holdings::latest_snapshot(conn, source_id, day)? else {
+    let valued = if detail {
+        crate::prices::value_on
+    } else {
+        crate::prices::total_on
+    };
+    let Some(snap) = valued(conn, source_id, day)? else {
         return Ok(None);
     };
     let display_cents: i64 = conn.query_row(
@@ -138,7 +147,9 @@ fn investment_on(
         display_cents,
         from_statement: snap.from_statement,
         opening: snap.opening,
-        snapshot_id: snap.id,
+        snapshot_id: snap.snapshot_id,
+        priced_on: snap.priced_on,
+        day_change_cents: snap.day_change_cents,
     }))
 }
 
@@ -147,7 +158,7 @@ fn investment_on(
 fn account_value(conn: &Connection, source_id: i64, day: NaiveDate) -> Result<Option<i64>> {
     if holdings::is_investment(conn, source_id)? {
         return Ok(Some(
-            investment_on(conn, source_id, day)?.map_or(0, |v| v.display_cents),
+            investment_on(conn, source_id, day, false)?.map_or(0, |v| v.display_cents),
         ));
     }
     Ok(account_balance(conn, source_id, day)?.map(|b| b.display_cents))
@@ -206,7 +217,7 @@ pub fn summary(conn: &Connection, profile: Option<i64>, today: NaiveDate) -> Res
     for (source_id, name, account_type, profile_id) in accounts_of(conn, profile)? {
         let invests = holdings::is_investment(conn, source_id)?;
         let (balance, investment) = if invests {
-            (None, investment_on(conn, source_id, today)?)
+            (None, investment_on(conn, source_id, today, true)?)
         } else {
             (account_balance(conn, source_id, today)?, None)
         };

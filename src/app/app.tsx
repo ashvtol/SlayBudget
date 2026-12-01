@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePriceStore } from '@/features/prices/price-store';
 import { KeptScreen } from './shell/screen';
 import type { SectionId } from '@/lib/stores/nav-store';
 import { Sidebar } from './shell/sidebar';
@@ -8,6 +9,7 @@ import { ImportPage } from '@/features/import/import-page';
 import { DashboardPage } from '@/features/analytics/dashboard-page';
 import { CashflowPage } from '@/features/analytics/cashflow-page';
 import { NetWorthPage } from '@/features/net-worth/net-worth-page';
+import { InvestmentsPage } from '@/features/investments/investments-page';
 import { CategoriesPage } from '@/features/analytics/categories-page';
 import { RecurringPage } from '@/features/analytics/recurring-page';
 import { InsightsPage } from '@/features/analytics/insights-page';
@@ -32,6 +34,7 @@ const SCREENS: [SectionId, (activeProfile: number | null) => React.ReactNode][] 
   ['transactions', () => <TransactionsPage />],
   ['cashflow', () => <CashflowPage />],
   ['networth', () => <NetWorthPage />],
+  ['investments', () => <InvestmentsPage />],
   ['categories', () => <CategoriesPage />],
   ['recurring', () => <RecurringPage />],
   ['insights', () => <InsightsPage />],
@@ -91,6 +94,7 @@ export function App() {
 
   // Look for a new version shortly after launch and every 6 hours; the dialog asks before installing.
   useEffect(() => useUpdateStore.getState().startAutoCheck(), []);
+  useEffect(() => usePriceStore.getState().startScheduler(), []);
   // Left open past midnight (or a month's end), the screens move to the new day.
   useEffect(() => watchToday(), []);
 

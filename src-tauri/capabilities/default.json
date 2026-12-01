@@ -19,6 +19,17 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "updater:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://query1.finance.yahoo.com/v8/finance/chart/*"
+        },
+        {
+          "url": "https://api.kraken.com/0/public/OHLC*"
+        }
+      ]
+    }
   ]
 }

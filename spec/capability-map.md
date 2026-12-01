@@ -16,7 +16,8 @@ unless you turn on daily prices, which sends ticker symbols only.
 | `left-to-plan` | ([spec](SPEC-left-to-plan.md), shipped in 0.14.0) **Left to plan, with pay-cycle months**: Budgets gets an income line (expected take-home, suggested from detected paychecks) minus budgets, bills, set-aside shares and savings = Left to plan, green at $0 and red when the plan spends more than income; savings is a line, so $0 never means "spend it all"; the month can start on payday (suggested from paychecks) for budgets, Cash flow and Free to spend | `set-aside` |
 | `net-worth-core` | ([spec](SPEC-net-worth-core.md)) Shipped in 0.15.0. Accounts with balances (closing balance read from statements, or set by hand), assets (home, car, metals, cash), debts (rate, payment, payoff, linked to the bill or transfer that pays them), dated snapshots, history, debt-to-asset ratio, "paid down this month"; **savings goals**: a target and a date ("Emergency fund $9,000 by next December": $640/mo, 42%), progress by hand or linked to an account balance, a suggested emergency fund of 6× monthly spending | `import-review` (statement balances arrive through it) |
 | `brokerage-import` | ([spec](SPEC-brokerage-import.md), [more sources](SPEC-brokerage-import-more.md)) Shipped in 0.15.0. Holdings from brokerage and crypto files: Fidelity, Schwab, Vanguard, E*TRADE and Merrill CSVs, Kraken and Coinbase, OFX/QFX investment statements (positions), Robinhood statements; quantity, price, value, cost basis, as-of date; funds without a ticker keep their statement value | `net-worth-core`, `import-review` |
-| `price-updates` | Opt-in (off by default) daily closing prices for held tickers; sends ticker symbols only; values shown with their price date; never blocks or fails the app when offline | `brokerage-import` |
+| `price-updates` | ([spec](SPEC-price-updates.md)) Shipped in 0.16.0. Opt-in (off by default) daily closing prices for held tickers; sends ticker symbols only; values shown with their price date; never blocks or fails the app when offline | `brokerage-import` |
+| `investments-view` | ([spec](SPEC-investments-view.md)) Shipped in 0.16.0. An Investments page: total and day change, a chart, allocation by type, holdings combined across accounts, top movers, and a page per holding with its price chart and changes since the previous file; fetches and sends nothing new | `brokerage-import`, `price-updates` |
 | `ask-local` | A question box answering a fixed set of questions from the local database ("spend on X in a month", "compare two months", "my subscriptions", "biggest categories", later "my net worth"), with a chart and "Show the N transactions"; **"Copy for AI"**: one button copies a month's summary as plain text (categories, bills, budgets, biggest changes) to paste into any chatbot, the app sends nothing; later an opt-in local stdio MCP server reading the database, no network | none (gains net worth questions after `net-worth-core`) |
 
 Build order:
@@ -26,7 +27,7 @@ Build order:
    `left-to-plan` needs `set-aside`)
 2. `net-worth-core`
 3. `brokerage-import`
-4. `price-updates`
+4. `price-updates`, then `investments-view`
 5. `ask-local` (independent of 2 to 4; can move earlier)
 
 `set-aside` (added 2026-11-29, approved in another chat): its approved design is

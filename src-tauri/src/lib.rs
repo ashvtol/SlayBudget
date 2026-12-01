@@ -22,6 +22,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -123,6 +124,13 @@ pub fn run() {
             commands::update_goal,
             commands::delete_goal,
             commands::account_snapshots,
+            commands::prices_due,
+            commands::save_prices,
+            commands::price_failed,
+            commands::priced_holdings,
+            commands::investments_summary,
+            commands::investments_history,
+            commands::holding_detail,
             commands::apply_budgets,
             commands::fx_upsert_many,
             commands::fx_rate_on,

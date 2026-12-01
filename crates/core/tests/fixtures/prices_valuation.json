@@ -1,0 +1,868 @@
+{
+  "asOf": "2026-11-30",
+  "days": {
+    "off:2026-11-30": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": null,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663900
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "BTC · price from Oct 3, 2026",
+          "kind": "crypto",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 600000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": null,
+      "snapshotId": 1,
+      "totalCents": 1418900,
+      "unpriced": []
+    },
+    "off:2026-12-01": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": null,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663900
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "BTC · price from Oct 3, 2026",
+          "kind": "crypto",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 600000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": null,
+      "snapshotId": 1,
+      "totalCents": 1418900,
+      "unpriced": []
+    },
+    "off:2026-12-02": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": null,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663900
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "BTC · price from Oct 3, 2026",
+          "kind": "crypto",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 600000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": null,
+      "snapshotId": 1,
+      "totalCents": 1418900,
+      "unpriced": []
+    },
+    "off:2026-12-06": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": null,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663900
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "BTC · price from Oct 3, 2026",
+          "kind": "crypto",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 600000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": null,
+      "snapshotId": 1,
+      "totalCents": 1418900,
+      "unpriced": []
+    },
+    "on:2026-11-30": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": null,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 663900
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "BTC · price from Oct 3, 2026",
+          "kind": "crypto",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 600000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": null,
+      "snapshotId": 1,
+      "totalCents": 1418900,
+      "unpriced": []
+    },
+    "on:2026-12-01": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": -3598,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": -3200,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": 660710000,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 660710
+        },
+        {
+          "changeCents": -398,
+          "costCents": null,
+          "description": "BTC",
+          "kind": "crypto",
+          "priceMicros": 60416300800,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 604163
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": "2026-12-01",
+      "snapshotId": 1,
+      "totalCents": 1419873,
+      "unpriced": [
+        "ZZZQ",
+        "VOD"
+      ]
+    },
+    "on:2026-12-02": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": 11732,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": 12130,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": 672840000,
+          "priceOn": "2026-12-02",
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 672840
+        },
+        {
+          "changeCents": -398,
+          "costCents": null,
+          "description": "BTC",
+          "kind": "crypto",
+          "priceMicros": 60416300800,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 604163
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": "2026-12-02",
+      "snapshotId": 1,
+      "totalCents": 1432003,
+      "unpriced": [
+        "ZZZQ",
+        "VOD"
+      ]
+    },
+    "on:2026-12-06": {
+      "asOf": "2026-11-30",
+      "costCents": null,
+      "dayChangeCents": 11732,
+      "fromStatement": false,
+      "holdings": [
+        {
+          "changeCents": 12130,
+          "costCents": null,
+          "description": "VOO",
+          "kind": "ticker",
+          "priceMicros": 672840000,
+          "priceOn": "2026-12-02",
+          "quantityMicros": 10000000,
+          "symbol": "VOO",
+          "valueCents": 672840
+        },
+        {
+          "changeCents": -398,
+          "costCents": null,
+          "description": "BTC",
+          "kind": "crypto",
+          "priceMicros": 60416300800,
+          "priceOn": "2026-12-01",
+          "quantityMicros": 100000,
+          "symbol": "BTC",
+          "valueCents": 604163
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VMFXX",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 500000000,
+          "symbol": "VMFXX",
+          "valueCents": 50000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "ZZZQ",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 1000000,
+          "symbol": "ZZZQ",
+          "valueCents": 1000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "VOD",
+          "kind": "ticker",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": 100000000,
+          "symbol": "VOD",
+          "valueCents": 9000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "-AAPL261218C200",
+          "kind": "option",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": -1000000,
+          "symbol": "-AAPL261218C200",
+          "valueCents": -5000
+        },
+        {
+          "changeCents": null,
+          "costCents": null,
+          "description": "",
+          "kind": "cash",
+          "priceMicros": null,
+          "priceOn": null,
+          "quantityMicros": null,
+          "symbol": "",
+          "valueCents": 100000
+        }
+      ],
+      "opening": false,
+      "pricedOn": "2026-12-02",
+      "snapshotId": 1,
+      "totalCents": 1432003,
+      "unpriced": [
+        "ZZZQ",
+        "VOD"
+      ]
+    }
+  },
+  "holdings": [
+    {
+      "costCents": null,
+      "description": "VOO",
+      "kind": "ticker",
+      "priceMicros": null,
+      "quantityMicros": 10000000,
+      "symbol": "VOO",
+      "valueCents": 663900
+    },
+    {
+      "costCents": null,
+      "description": "BTC · price from Oct 3, 2026",
+      "kind": "crypto",
+      "priceMicros": null,
+      "quantityMicros": 100000,
+      "symbol": "BTC",
+      "valueCents": 600000
+    },
+    {
+      "costCents": null,
+      "description": "VMFXX",
+      "kind": "fund",
+      "priceMicros": null,
+      "quantityMicros": 500000000,
+      "symbol": "VMFXX",
+      "valueCents": 50000
+    },
+    {
+      "costCents": null,
+      "description": "ZZZQ",
+      "kind": "ticker",
+      "priceMicros": null,
+      "quantityMicros": 1000000,
+      "symbol": "ZZZQ",
+      "valueCents": 1000
+    },
+    {
+      "costCents": null,
+      "description": "VOD",
+      "kind": "ticker",
+      "priceMicros": null,
+      "quantityMicros": 100000000,
+      "symbol": "VOD",
+      "valueCents": 9000
+    },
+    {
+      "costCents": null,
+      "description": "-AAPL261218C200",
+      "kind": "option",
+      "priceMicros": null,
+      "quantityMicros": -1000000,
+      "symbol": "-AAPL261218C200",
+      "valueCents": -5000
+    },
+    {
+      "costCents": null,
+      "description": "",
+      "kind": "cash",
+      "priceMicros": null,
+      "quantityMicros": null,
+      "symbol": "",
+      "valueCents": 100000
+    }
+  ],
+  "prices": [
+    {
+      "closeMicros": 60456120000,
+      "day": "2026-11-30",
+      "symbol": "BTC"
+    },
+    {
+      "closeMicros": 60416300800,
+      "day": "2026-12-01",
+      "symbol": "BTC"
+    },
+    {
+      "closeMicros": 663910000,
+      "day": "2026-11-30",
+      "symbol": "VOD"
+    },
+    {
+      "closeMicros": 660710000,
+      "day": "2026-12-01",
+      "symbol": "VOD"
+    },
+    {
+      "closeMicros": 672840000,
+      "day": "2026-12-02",
+      "symbol": "VOD"
+    },
+    {
+      "closeMicros": 663910000,
+      "day": "2026-11-30",
+      "symbol": "VOO"
+    },
+    {
+      "closeMicros": 660710000,
+      "day": "2026-12-01",
+      "symbol": "VOO"
+    },
+    {
+      "closeMicros": 672840000,
+      "day": "2026-12-02",
+      "symbol": "VOO"
+    }
+  ],
+  "symbols": [
+    {
+      "currency": "USD",
+      "kind": "CRYPTOCURRENCY",
+      "symbol": "BTC"
+    },
+    {
+      "currency": "USD",
+      "kind": "MONEYMARKET",
+      "symbol": "VMFXX"
+    },
+    {
+      "currency": "GBp",
+      "kind": "ETF",
+      "symbol": "VOD"
+    },
+    {
+      "currency": "USD",
+      "kind": "ETF",
+      "symbol": "VOO"
+    },
+    {
+      "currency": null,
+      "kind": null,
+      "symbol": "ZZZQ"
+    }
+  ]
+}

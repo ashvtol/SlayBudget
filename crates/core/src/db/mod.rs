@@ -63,6 +63,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
         27,
         include_str!("../../migrations/0027_crypto_holdings.sql"),
     ),
+    (28, include_str!("../../migrations/0028_prices.sql")),
 ];
 
 /// Migration 16 rewrites how every category is tracked, 17 and 18 change the recurrings table, and with 19 credits

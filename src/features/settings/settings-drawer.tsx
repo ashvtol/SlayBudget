@@ -18,8 +18,9 @@ import { TagsPane } from './tags-pane';
 import { RolloversPane } from './rollovers-pane';
 import { AccessibilityPane } from './accessibility-pane';
 import { CategorizationPane } from './categorization-pane';
+import { PrivacyPane } from './privacy-pane';
 
-type PaneId = 'accounts' | 'tags' | 'categorization' | 'rollovers' | 'accessibility' | 'theme' | 'profiles' | 'currency' | 'sources' | 'bank' | 'notifications' | 'data' | 'updates' | 'about';
+type PaneId = 'accounts' | 'tags' | 'categorization' | 'rollovers' | 'accessibility' | 'theme' | 'profiles' | 'currency' | 'sources' | 'bank' | 'privacy' | 'notifications' | 'data' | 'updates' | 'about';
 
 const PANES: Record<PaneId, { title: string; render: () => ReactNode }> = {
   accounts: { title: 'Accounts', render: () => <AccountsPane /> },
@@ -32,6 +33,7 @@ const PANES: Record<PaneId, { title: string; render: () => ReactNode }> = {
   currency: { title: 'Currency', render: () => <CurrencyPane /> },
   sources: { title: 'Import sources', render: () => <ImportSourcesPane /> },
   bank: { title: 'Bank connections', render: () => <BankConnectionsPane /> },
+  privacy: { title: 'Privacy', render: () => <PrivacyPane /> },
   notifications: { title: 'Notifications and reminders', render: () => <NotificationsPane /> },
   data: { title: 'Data and backup', render: () => <DataPane /> },
   updates: { title: 'Updates', render: () => <UpdatesPane /> },
@@ -87,6 +89,7 @@ function SettingsList({ onOpen }: { onOpen: (p: PaneId) => void }) {
         <Row icon={IconCard} label="Accounts" onClick={() => onOpen('accounts')} />
         <Row icon={IconImport} label="Import sources" onClick={() => onOpen('sources')} />
         <Row icon={IconBank} label="Bank connections" onClick={() => onOpen('bank')} />
+        <Row icon={IconSettings} label="Privacy" onClick={() => onOpen('privacy')} />
       </Group>
       <Group label="Notifications">
         <Row icon={IconCalendar} label="Notifications and reminders" onClick={() => onOpen('notifications')} />

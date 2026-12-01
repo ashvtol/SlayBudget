@@ -5,6 +5,19 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+### Added
+- **Daily prices for your investments** (off until you turn it on, from Net worth or Settings → Privacy). Holdings are
+  valued at each day's closing price, with quantities from your latest file: "Prices from Dec 1 close · shares from
+  your Nov 30 file", the day's change, each price's date, and the chart following the closes. Coinbase's estimates
+  become real prices; money-market funds count as cash. Only ticker symbols are sent, to Yahoo Finance (Kraken for
+  crypto), once a day after the close; price requests can reach nothing else, and the app works the same offline.
+- **Investments** (⌘9): every investment account on one page. The total with the day's change and a chart from your
+  first file ("including money you added or took out"); allocation by type (stocks, ETFs, mutual funds, crypto,
+  options, cash) that filters the list; the day's top movers; one row per holding added up across accounts, sorted by
+  value, today or gain; and a page per holding with its price over time, each account's part, and what changed since
+  your last file (more, fewer, new or sold). Net worth links to it. Nothing new is fetched or sent.
+
 ## [0.15.0] - 2026-11-30
 ### Added
 - **Net worth** (⌘8). Every account's balance, from your statement when it says one or set by you once ("I owe" for a

@@ -309,7 +309,7 @@ export function RecurringForm({
   );
 }
 
-/** Centered modal frame used by the recurring dialogs. */
+/** Centered modal frame used by the recurring dialogs. It keeps to the window: a long list scrolls inside it. */
 export function Modal({ label, role = 'dialog', onClose, children }: { label: string; role?: 'dialog' | 'alertdialog'; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -318,9 +318,15 @@ export function Modal({ label, role = 'dialog', onClose, children }: { label: st
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'color-mix(in srgb, black 45%, transparent)' }}>
-      <div role={role} aria-modal="true" aria-label={label} className="w-[440px] rounded-xl border p-5 shadow-2xl" style={{ background: 'var(--panel)', borderColor: 'var(--line-strong)', color: 'var(--text)' }}>
-        <h2 className="m-0 mb-4 text-[16px] font-semibold">{label}</h2>
-        {children}
+      <div
+        role={role}
+        aria-modal="true"
+        aria-label={label}
+        className="flex w-[440px] flex-col rounded-xl border p-5 shadow-2xl"
+        style={{ maxHeight: '85vh', background: 'var(--panel)', borderColor: 'var(--line-strong)', color: 'var(--text)' }}
+      >
+        <h2 className="m-0 mb-4 shrink-0 text-[16px] font-semibold">{label}</h2>
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1">{children}</div>
       </div>
     </div>
   );

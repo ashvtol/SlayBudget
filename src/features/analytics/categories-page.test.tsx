@@ -590,3 +590,23 @@ describe('CategoriesPage when history starts late', () => {
     expect(metrics).toHaveTextContent('2025 · from Dec 10');
   });
 });
+
+describe('Paste a list', () => {
+  it('opens from the header, and adds what you pasted', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a list' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Paste a list' });
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Your list' }), { target: { value: 'Groceries 450' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add 1 item' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Paste a list' })).not.toBeInTheDocument());
+    expect((await ipc().listCategories()).find((c) => c.name === 'Groceries')!.budgetCents).toBe(45000);
+    expect(screen.getByRole('status')).toHaveTextContent('Added 1 item. ⌘Z takes it back.');
+  });
+
+  it('opens when another screen asks (Get started\'s Set budgets)', async () => {
+    await setup();
+    act(() => useNavStore.getState().openPasteList());
+    expect(await screen.findByRole('dialog', { name: 'Paste a list' })).toBeInTheDocument();
+    expect(useNavStore.getState().pasteList).toBe(false);
+  });
+});

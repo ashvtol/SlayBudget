@@ -1,4 +1,6 @@
 import { useScreen } from '@/app/shell/screen';
+import { projectMonth, projectedSpend } from './month-projection';
+import { useDashboardData } from './use-dashboard-data';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@/components/switch';
 import { Page } from '@/app/shell/page';
@@ -103,6 +105,16 @@ export function CashflowPage() {
     () => (src ? buildCashflow({ ...src, today, period, compare, includeExcluded, hidden }) : null),
     [src, today, period, compare, includeExcluded, hidden],
   );
+  // Where this month's spending is heading (the Dashboard's estimate, in real money). Only for the usual view: the
+  // estimate doesn't know about excluded spend or categories you hid here.
+  const dash = useDashboardData();
+  const projectedNow = useMemo(() => {
+    if (!cf || !dash || !cf.partialNow || includeExcluded || hidden.spend.length > 0) return null;
+    const m = dash.model.month;
+    const p = projectMonth({ daily: m.daily, daysInMonth: m.daysInMonth, billsCents: m.billsCents, usualEverydayCents: dash.usualEverydayCents });
+    const now = cf.months[cf.nowIndex];
+    return p && now ? projectedSpend({ spentCents: now.spendCents, dueBills: m.dueBills }, p) : null;
+  }, [cf, dash, includeExcluded, hidden.spend.length]);
 
   return (
     <Page
@@ -121,7 +133,7 @@ export function CashflowPage() {
         <>
           <FlowCard compare={compare !== 'none'} kind="net" cf={cf} onMore={() => setDrawer('net')} />
           <div className="grid grid-cols-2 gap-8">
-            <FlowCard compare={compare !== 'none'} kind="spend" cf={cf} onMore={() => setDrawer('spend')} />
+            <FlowCard compare={compare !== 'none'} kind="spend" cf={cf} projectedNow={projectedNow} onMore={() => setDrawer('spend')} />
             <FlowCard compare={compare !== 'none'} kind="income" cf={cf} onMore={() => setDrawer('income')} />
           </div>
           <Drawer open={drawer != null} title={drawer ? KIND_TITLE[drawer] : ''} onClose={() => setDrawer(null)}>
@@ -149,7 +161,7 @@ const longDay = (d: string) => `${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]} ${Num
 /** Whether your history covers a comparison starting on `from` (it doesn't when it starts later). */
 const covers = (cf: Cashflow, from: string) => cf.historyStart != null && cf.historyStart <= from;
 
-function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onMore: () => void; compare: boolean }) {
+function FlowCard({ kind, cf, onMore, compare, projectedNow = null }: { kind: Kind; cf: Cashflow; onMore: () => void; compare: boolean; projectedNow?: number | null }) {
   const [hovered, setHovered] = useState<number | null>(null);
   // While you scrub across the chart the header changes at once (no rolling digits), until the data changes.
   const [scrubbed, setScrubbed] = useState(false);
@@ -201,6 +213,7 @@ function FlowCard({ kind, cf, onMore, compare }: { kind: Kind; cf: Cashflow; onM
               previous={prev}
               nowIndex={cf.nowIndex}
               partialNow={cf.partialNow}
+              projectedNow={projectedNow}
               height={150}
               onHover={onHover}
             />

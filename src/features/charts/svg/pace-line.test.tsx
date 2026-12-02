@@ -108,6 +108,22 @@ describe('PaceLine', () => {
     expect(rows).toHaveLength(6);
     expect(rows[1].textContent).toBe('Nov 1$50.00$100.00');
   });
+  it('an estimate: a dashed line from today to the month\'s end, and hovering a day to come says "Estimate"', () => {
+    const today = crossing.length - 1;
+    const estimate = Array.from({ length: 30 - today }, (_, i) => crossing[today] + i * 5000);
+    render(<PaceLine daily={crossing} daysInMonth={30} budgetCents={BUDGET} month="2026-11" width={480} height={160} estimate={estimate} estimateTone="neg" />);
+    const line = svg().querySelector('[data-part="estimate"]')!;
+    expect(line.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(line.getAttribute('stroke')).toBe('var(--neg)');
+    hoverDay(29);
+    const end = (estimate.at(-1)! / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    expect(screen.getByTestId('pace-card')).toHaveTextContent('Estimate$' + end);
+  });
+
+  it('no estimate: no dashed estimate line', () => {
+    draw(crossing);
+    expect(svg().querySelector('[data-part="estimate"]')).toBeNull();
+  });
 });
 
 describe('PaceLine on a pay cycle', () => {
@@ -116,4 +132,6 @@ describe('PaceLine on a pay cycle', () => {
     const chart = screen.getByRole('img', { name: 'Spending this month against budget' });
     for (const label of ['Nov 15', 'Nov 22', 'Nov 29', 'Dec 6', 'Dec 14']) expect(within(chart).getByText(label)).toBeInTheDocument();
   });
+
 });
+

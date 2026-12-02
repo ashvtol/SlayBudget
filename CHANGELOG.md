@@ -5,6 +5,30 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-01
+### Added
+- **Projected month-end**: the Dashboard's Monthly spending says where the month is heading ("On track to end around
+  $4,450 · about $237 under budget": green, amber within 5%, red over) and draws it as a dashed estimate to the month's
+  end; Cash flow's current month shows it above its bar ("Projected"). Spent so far + bills still due + everyday
+  spending at this month's pace from day 7 (the "on pace" card's rule), or your usual month before then (each
+  category's middle month, so a trip doesn't make every month look like one).
+- **Budget from a pasted list**: Paste a list in Categories (or Get started's "Set budgets") turns lines like "Rent
+  1200" or "Car insurance 600 yearly" into budgets, bills and any new categories they need. Every line shows what it
+  becomes first; Add saves them as one step, and ⌘Z takes them back.
+
+### Fixed
+- A bill's details in a narrow window: each charge keeps its full row (name, R, account, category pill, amount), and
+  only when the pane is too narrow does the pill, then the account, step aside, so the amount is never cut off; Key
+  metrics' columns no longer run together ("Avg charge").
+- A card credit shared by several bills (one "Platinum Digital" credit for the New York Times and the Wall Street
+  Journal): each credit now says the bill it pays back by its amount and day, as Recurrings pairs them, instead of every
+  credit with that name claiming the first bill linked. A credit with the same amount as a bill's charge within 2 days
+  suggests that bill ("Looks like it pays back NYTimes: same amount on Nov 25", Yes), even with only one charge so far,
+  and lists it first in the picker. A bill you said isn't paid back isn't suggested again.
+- "Pays back a bill" on a credit: with many bills the list ran past the bottom of the window, so the bills below
+  couldn't be picked. The list now scrolls inside the popup, with a search box ("walm" finds Walmart+); every popup of
+  this kind keeps to the window, and a long form (New recurring) scrolls inside it with Save in reach.
+
 ## [0.22.0] - 2026-12-01
 ### Added
 - **Get started and monthly check-in** at the top of the Dashboard: five setup steps that tick themselves ("3 of 5

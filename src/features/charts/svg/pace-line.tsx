@@ -61,6 +61,8 @@ export function PaceLine({
   height = 160,
   width,
   onHover,
+  estimate,
+  estimateTone = 'muted',
 }: {
   /** Cumulative spending through each day so far (cents). */
   daily: number[];
@@ -74,11 +76,15 @@ export function PaceLine({
   width?: number;
   /** The hovered day (0 = the 1st), or null. */
   onHover?: (day: number | null) => void;
+  /** Where the month is heading (projected month-end): cumulative spending from today to the last day, today first. */
+  estimate?: number[];
+  /** The estimate's color: how the month's end stands against the budget. */
+  estimateTone?: 'pos' | 'warn' | 'neg' | 'muted';
 }) {
   const gradientId = useId();
   const [ref, w] = useMeasuredWidth(width);
   const area = paceArea(w, height);
-  const scale = valueScale([...daily, budgetCents], area.height);
+  const scale = valueScale([...daily, budgetCents, ...(estimate ?? [])], area.height);
   const x = (day: number) => (daysInMonth > 1 ? (day / (daysInMonth - 1)) * area.width : 0);
   const last = daily.length - 1;
   const hover = useChartHover(
@@ -96,6 +102,8 @@ export function PaceLine({
   const h = hover.index;
   const spentAt = (day: number) => (day <= last ? daily[day] : null);
   const budgetAt = (day: number) => (budgetCents > 0 ? evenPace(day, daysInMonth, budgetCents) : null);
+  // The estimate covers today through the last day; a day still to come shows it.
+  const estimateAt = (day: number) => (estimate && day > last && day - last < estimate.length ? estimate[day - last] : null);
   // The ring: today, or the hovered day (on the spending line, or on the pace line for days still to come).
   const ringDay = h ?? last;
   const ringValue = ringDay < 0 ? null : spentAt(ringDay) ?? budgetAt(ringDay);
@@ -153,6 +161,18 @@ export function PaceLine({
               style={{ stroke: 'var(--subtle)' }}
             />
           )}
+          {estimate && estimate.length > 1 && (
+            <path
+              data-part="estimate"
+              d={estimate.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(last + i)},${scale.y(v)}`).join('')}
+              fill="none"
+              stroke={`var(--${estimateTone})`}
+              strokeWidth={2}
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+              opacity={0.85}
+            />
+          )}
           {daily.length > 0 && (
             <path data-part="spent" d={path} fill="none" stroke={`url(#${gradientId})`} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
           )}
@@ -189,6 +209,12 @@ export function PaceLine({
             <div className="flex justify-between">
               <span style={{ color: 'var(--muted)' }}>Spent</span>
               <span className="tabular-nums">{signedMoney(spentAt(h)!)}</span>
+            </div>
+          )}
+          {estimateAt(h) != null && (
+            <div className="flex justify-between">
+              <span style={{ color: 'var(--muted)' }}>Estimate</span>
+              <span className="tabular-nums">{signedMoney(estimateAt(h)!)}</span>
             </div>
           )}
           {budgetAt(h) != null && (

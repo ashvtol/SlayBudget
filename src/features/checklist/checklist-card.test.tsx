@@ -35,6 +35,9 @@ describe('Get started card', () => {
     expect(useNavStore.getState().section).toBe('networth');
     fireEvent.click(within(rows[3]).getByRole('button', { name: /Confirm your bills/ }));
     expect(useNavStore.getState().section).toBe('recurring');
+    // Set budgets opens Paste a list on Categories.
+    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Set budgets' }));
+    expect(useNavStore.getState()).toMatchObject({ section: 'categories', pasteList: true });
   });
 
   it('Hide puts it away', async () => {

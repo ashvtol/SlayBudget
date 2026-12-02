@@ -9,7 +9,7 @@ import { planEnd, planNumbers } from './plan-end';
  * swap in the in-memory implementation.
  */
 
-import type { BillPriceChange, HoldingDetail, Investments, InvestmentsPoint, PriceAnswer, PriceChange, PriceCheck, PriceDue } from './types';
+import type { BillPriceChange, HoldingDetail, Investments, InvestmentsPoint, PastedItem, PriceAnswer, PriceChange, PriceCheck, PriceDue } from './types';
 import { holdingDetail, investmentsHistory, investmentsSummary } from './investments';
 import type { CategoryChange, AccountChoice, AccountClue, AccountPatch, AppNotification, StatementCandidate, MoveReport, DuplicateFlag, DuplicateResolution, ImportRecord, NewNotification, UndoState } from './types';
 import { UNDO_LABELS, createUndoStack, fileName } from './undo-memory';
@@ -311,6 +311,9 @@ export interface Ipc {
   holdingDetail(profileId: number | null, key: string, day: string): Promise<HoldingDetail | null>;
   /** Set several budgets from `month` on, as one undoable change (the suggested budget). */
   applyBudgets(month: string, items: { categoryId: number; amountCents: number }[]): Promise<void>;
+  /** Budget from a pasted list: the reviewed lines as budgets, bills and new categories, one undoable change. Returns
+   *  how many were saved. */
+  applyPastedList(month: string, items: PastedItem[]): Promise<number>;
 
   /** The statement file a transaction came from and the extra columns it had. */
   statementInfo(id: number): Promise<StatementInfo>;
@@ -1733,6 +1736,51 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         plan.months = plan.months.filter((m) => !(m.categoryId === c.categoryId && m.month >= month));
       }
     },
+    async applyPastedList(month, items) {
+      // Mirrors paste_budget::apply, through the calls it's made of (one undo step: nested calls join the outer one).
+      for (const i of items) {
+        if (!(i.cents > 0)) throw new Error(`${i.name}: the amount must be more than 0`);
+        if (!i.asBill && i.categoryId == null && i.newCategory == null) throw new Error(`${i.name}: a budget needs a category`);
+      }
+      for (const i of items) {
+        let category = i.categoryId;
+        if (category == null && i.newCategory) {
+          const wanted = normalizedName(i.name);
+          const mine = categories.find((c) => !c.archived && normalizedName(c.name) === wanted);
+          const group = groups.find((g) => g.id === i.newCategory!.groupId);
+          if (!mine && !group) throw new Error(`group ${i.newCategory.groupId}`);
+          category = mine
+            ? mine.id
+            : await ipc.createCategory({ group: group!.name, name: i.name.trim().split(/\s+/).map((w: string) => w[0].toUpperCase() + w.slice(1)).join(' '), emoji: i.newCategory.emoji, color: i.newCategory.color });
+        }
+        if (i.asBill) {
+          const band = Math.max(Math.trunc(i.cents / 100) * 35, 500);
+          const mine = i.billId != null ? saved.find((b) => b.id === i.billId) : undefined;
+          if (i.billId != null && !mine) throw new Error(`bill ${i.billId}`);
+          const rule = {
+            name: mine?.name ?? i.name.trim(),
+            categoryId: mine?.categoryId ?? category,
+            matchKind: mine?.matchKind ?? ('contains' as const),
+            pattern: mine?.pattern ?? normalizedName(i.name),
+            minCents: Math.max(0, i.cents - band),
+            maxCents: i.cents + band,
+            frequency: i.cadence,
+            dayOfMonth: mine?.dayOfMonth ?? null,
+            alsoMatches: mine?.alsoMatches ?? [],
+          };
+          if (mine) await ipc.updateRecurring(mine.id, { ...mine, ...rule });
+          else await ipc.createRecurring(rule as NewRecurring);
+        } else if (category != null) {
+          const cat = categoryById(category);
+          const shared = groups.find((g) => g.id === cat.groupId && plan.groups.some((x) => x.groupId === g.id));
+          if (shared) {
+            const g = plan.groups.find((x) => x.groupId === shared.id)!;
+            g.amountCents += i.cents;
+          } else await ipc.applyBudgets(month, [{ categoryId: category, amountCents: i.cents }]);
+        }
+      }
+      return items.length;
+    },
     async netWorth(profileId, today) {
       return netWorthSummary(worthData(), profileId, today);
     },
@@ -2428,6 +2476,10 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     return f(...a);
   });
   wrap('applyBudgets', (f) => async (...a) => {
+    adoptDisplayCurrency();
+    return f(...a);
+  });
+  wrap('applyPastedList', (f) => async (...a) => {
     adoptDisplayCurrency();
     return f(...a);
   });

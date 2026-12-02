@@ -29,6 +29,10 @@ interface NavState {
   cleanUpOther: boolean;
   openCleanUpOther(): void;
   clearCleanUpOther(): void;
+  /** Set when another screen asks Categories to open Paste a list (Get started's Set budgets); Categories clears it. */
+  pasteList: boolean;
+  openPasteList(): void;
+  clearPasteList(): void;
   /** Screens visited before (most recent last) and after the current one (Copilot's back/forward). */
   back: SectionId[];
   forward: SectionId[];
@@ -66,6 +70,9 @@ export const useNavStore = create<NavState>((set, get) => ({
   cleanUpOther: false,
   openCleanUpOther: () => set((s) => ({ ...visit(s, 'categories'), settingsOpen: false, cleanUpOther: true })),
   clearCleanUpOther: () => set({ cleanUpOther: false }),
+  pasteList: false,
+  openPasteList: () => set((s) => ({ ...visit(s, 'categories'), settingsOpen: false, pasteList: true })),
+  clearPasteList: () => set({ pasteList: false }),
   intent: null,
   openIntent: (target) =>
     set((s) => ({

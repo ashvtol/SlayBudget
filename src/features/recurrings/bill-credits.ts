@@ -102,3 +102,34 @@ export function suggestPayback(charges: Transaction[], transactions: Transaction
   }
   return best;
 }
+
+type BillCharges = { id: number; names: string[]; charges: Transaction[] };
+
+/** Which bills this credit pays back, as Recurrings pairs them: among the bills carrying its name, the one whose charge
+ *  it's paired with (a credit name shared by several bills pays each by amount and day). When none of those bills has a
+ *  charge near it (a yearly credit, say), every bill carrying its name. */
+export function creditPaysBack(credit: Transaction, bills: BillCharges[], credits: Transaction[]): number[] {
+  const linked = bills.filter((b) => creditsFrom([credit], b.names).length > 0);
+  if (linked.length === 0) return [];
+  const pairs = pairAcrossBills(linked, credits);
+  for (const b of linked) if (b.charges.some((c) => pairs.get(c.id)?.id === credit.id)) return [b.id];
+  const near = linked.some((b) => b.charges.some((c) => daysApart(c.postedOn, credit.postedOn) <= CREDIT_WINDOW_DAYS));
+  return near ? [] : linked.map((b) => b.id);
+}
+
+/** A bill this credit looks like it pays back: a charge of the same amount within 2 days that no other credit pays back
+ *  already. The nearest wins. */
+export function sameAmountBill(credit: Transaction, bills: BillCharges[], credits: Transaction[]): { id: number; on: string } | null {
+  const paired = new Set([...pairAcrossBills(bills, credits).entries()].filter(([, k]) => k.id !== credit.id).map(([chargeId]) => chargeId));
+  let best: { id: number; on: string; days: number } | null = null;
+  for (const b of bills) {
+    for (const c of b.charges) {
+      const size = -c.amountCents;
+      const days = daysApart(c.postedOn, credit.postedOn);
+      if (paired.has(c.id) || days > 2 || Math.abs(size - credit.amountCents) > Math.max(1, Math.round(size * 0.01))) continue;
+      if (!best || days < best.days) best = { id: b.id, on: c.postedOn, days };
+    }
+  }
+  return best && { id: best.id, on: best.on };
+}
+

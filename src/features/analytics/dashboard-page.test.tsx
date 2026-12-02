@@ -234,4 +234,13 @@ describe('DashboardPage on a pay cycle', () => {
     // Only Shell ($80) is in this month now.
     expect(within(card('Monthly spending')).getByRole('table', { name: 'Spending this month: values', hidden: true }).textContent).toContain('Nov 6$80.00');
   });
+
+  it('says where the month is heading, as an estimate, and draws it', async () => {
+    await setup();
+    const spending = card('Monthly spending');
+    // Nov 17, day 17 of 30: everyday spending so far, at this pace to the 30th.
+    expect(within(spending).getByText(/^On track to end around /)).toBeInTheDocument();
+    expect(spending.querySelector('[data-part="estimate"]')).not.toBeNull();
+  });
 });
+

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { projectMonth, projectionLine } from './month-projection';
 import { ChecklistCard } from '@/features/checklist/checklist-card';
 import { useChecklistStore } from '@/features/checklist/checklist-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
@@ -43,7 +44,7 @@ export function DashboardPage() {
       {ready && data && (
         <div className="grid grid-cols-2 items-start gap-8">
           <div className="flex flex-col gap-8">
-            <MonthlySpending month={data.model.month} onLink={() => go('transactions')} />
+            <MonthlySpending month={data.model.month} usualEverydayCents={data.usualEverydayCents} onLink={() => go('transactions')} />
             <ToReview data={data} onLink={() => go('transactions')} />
             <NetThisMonth net={data.model.net} onLink={() => go('cashflow')} />
             <NextTwoWeeks upcoming={data.model.upcoming} categoriesById={data.categoriesById} onLink={() => go('recurring')} />
@@ -58,10 +59,13 @@ export function DashboardPage() {
   );
 }
 
-function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; onLink: () => void }) {
+function MonthlySpending({ month, usualEverydayCents, onLink }: { month: DashboardModel['month']; usualEverydayCents: number | null; onLink: () => void }) {
   const today = useAnalyticsStore((s) => s.today);
   const over = month.freeLeftCents < 0;
   const budgeted = month.budgetCents > 0;
+  // Where the month is heading: an estimate, in words and as a dashed line.
+  const projection = projectMonth({ daily: month.daily, daysInMonth: month.daysInMonth, billsCents: month.billsCents, usualEverydayCents });
+  const ahead = projection ? projectionLine(projection, month.budgetCents) : null;
   return (
     <Card title="Monthly spending" linkLabel="Transactions" onLink={onLink}>
       <div className="text-center">
@@ -81,9 +85,24 @@ function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; on
             <div className="text-[12px]" style={{ color: 'var(--muted)' }}>No budget set · add budgets in Categories</div>
           </>
         )}
+        {/* An estimate, so it says "around" and "about"; colored by how the month's end stands against the budget. */}
+        {ahead && (
+          <p className="m-0 mt-1 text-[12px] font-medium" style={{ color: `var(--${ahead.tone})` }}>
+            {ahead.text}
+          </p>
+        )}
       </div>
       <div className="mt-2">
-        <PaceLine daily={month.daily} daysInMonth={month.daysInMonth} budgetCents={month.freeBudgetCents} month={month.firstDay.slice(0, 7)} firstDay={month.firstDay} height={170} />
+        <PaceLine
+          daily={month.daily}
+          daysInMonth={month.daysInMonth}
+          budgetCents={month.freeBudgetCents}
+          month={month.firstDay.slice(0, 7)}
+          firstDay={month.firstDay}
+          height={170}
+          estimate={projection?.path}
+          estimateTone={ahead?.tone}
+        />
       </div>
       <div className="mt-3 flex justify-end">
         <CopyForAI />

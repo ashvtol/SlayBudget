@@ -329,3 +329,22 @@ describe('an open "New price?" is easy to find in Recurrings', () => {
     expect(await screen.findByRole('region', { name: 'Possible new price' })).toBeInTheDocument();
   });
 });
+
+describe("a bill's details in a narrow window", () => {
+  it('each charge keeps its category pill; only when the pane is narrow does the pill (then the account) step aside, never the amount', async () => {
+    nextId = 1;
+    setIpc(createMemoryIpc({ sources, transactions: [6, 7, 8, 9, 10, 11].map((m) => claude(`2026-${String(m).padStart(2, '0')}-05`, 2211)) }));
+    await renderRecurrings();
+    const details = screen.getByRole('region', { name: 'Details' });
+    const charges = await within(details).findByRole('list', { name: 'Charges' });
+    const nov = within(charges).getByRole('button', { name: /Nov 5, 2026/ });
+    // The row sits in a container; its pill hides below 380px of row and its account below 300px (CSS container
+    // queries), and the amount can't shrink.
+    expect(nov.querySelector('.\\@container')).not.toBeNull();
+    expect(nov.querySelector('[data-part="pill"]')).toHaveClass('@max-[380px]:hidden');
+    expect(within(nov).getByText(/groceries/i)).toBeInTheDocument();
+    expect(within(nov).getByTestId('amount')).toHaveClass('shrink-0');
+    const metrics = within(details).getByRole('table', { name: 'Key metrics' });
+    expect(within(metrics).getByRole('columnheader', { name: 'Avg charge' })).toHaveClass('pl-4');
+  });
+});

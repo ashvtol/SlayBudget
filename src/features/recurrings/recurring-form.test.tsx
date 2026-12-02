@@ -232,3 +232,17 @@ describe('RecurringForm: one-time bills and installments (set-aside)', () => {
     expect(screen.getByLabelText('Number of payments')).toHaveValue(null);
   });
 });
+
+describe('Modal', () => {
+  it('keeps to the window, and whatever it holds scrolls inside it (a long form keeps Save reachable)', async () => {
+    const { Modal } = await import('./recurring-form');
+    render(
+      <Modal label="Long" onClose={() => {}}>
+        <p>Lots of fields</p>
+      </Modal>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Long' });
+    expect(dialog.style.maxHeight).toBe('85vh');
+    expect(screen.getByText('Lots of fields').parentElement!.className).toMatch(/overflow-y-auto/);
+  });
+});

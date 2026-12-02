@@ -105,7 +105,7 @@ export function TransactionRow({ tx, category, source, selected, active, onToggl
         </span>
       )}
       <span className="flex min-w-0 flex-1 items-baseline gap-2 text-[13px]">
-        <span className="max-w-[60%] shrink-0 truncate">{name}</span>
+        <span className="max-w-[60%] shrink-0 truncate @max-[300px]:min-w-0 @max-[300px]:shrink">{name}</span>
         <TypeBadge tx={tx} />
         {tx.recurringId != null && (
           <span
@@ -117,10 +117,10 @@ export function TransactionRow({ tx, category, source, selected, active, onToggl
             R
           </span>
         )}
-        {source && <span className="min-w-0 shrink truncate" style={{ color: 'var(--muted)' }}>{source.name}</span>}
+        {source && <span className="min-w-0 shrink truncate @max-[300px]:hidden" style={{ color: 'var(--muted)' }}>{source.name}</span>}
         <RowTags tagIds={tx.tagIds} />
       </span>
-      <span className="flex w-[150px] shrink-0 justify-start" onClick={onPickCategory ? (e) => e.stopPropagation() : undefined}>
+      <span data-part="pill" className="flex w-[150px] shrink-0 justify-start @max-[380px]:hidden" onClick={onPickCategory ? (e) => e.stopPropagation() : undefined}>
         {txTypeOf(tx) === 'transfer' ? <TransferPill /> : <CategoryPill category={category} onClick={onPickCategory} />}
       </span>
       <span data-testid="amount" className="w-[78px] shrink-0 text-right text-[13px] font-semibold" style={{ color: txTypeOf(tx) === 'transfer' ? 'var(--muted)' : tx.amountCents > 0 ? 'var(--pos)' : 'var(--text)' }}>

@@ -140,6 +140,7 @@ export function createTauriIpc(): Ipc {
     investmentsHistory: (profileId, from, to, stepDays) => invoke('investments_history', { profileId, from, to, stepDays }),
     holdingDetail: (profileId, key, day) => invoke('holding_detail', { profileId, key, day }),
     applyBudgets: (month, items) => invoke('apply_budgets', { month, items }),
+    applyPastedList: (month, items) => invoke('apply_pasted_list', { month, items }),
     fxUpsertMany: (rates) => invoke('fx_upsert_many', { rates }),
     fxRateOn: (base, quote, on) => invoke('fx_rate_on', { base, quote, on }),
     fxLatest: (base, quote) => invoke('fx_latest', { base, quote }),

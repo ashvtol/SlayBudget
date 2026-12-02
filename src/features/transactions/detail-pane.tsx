@@ -20,7 +20,7 @@ import { displayMerchant, TransactionRow, TransferPill } from './transaction-row
 import { similarTransactions } from './similar';
 import { Modal, RecurringForm } from '@/features/recurrings/recurring-form';
 import { displayName } from '@/features/analytics/recurrings-model';
-import { creditsFrom } from '@/features/recurrings/bill-credits';
+import { creditPaysBack, creditsFrom, sameAmountBill } from '@/features/recurrings/bill-credits';
 import { txTypeOf } from '@/lib/tx-type';
 import type { TxType } from '@/lib/types';
 
@@ -521,13 +521,36 @@ function PriceCheckFor({ tx }: { tx: Transaction }) {
   );
 }
 
+/** "Nov 25". */
+const shortDay = (day: string) => `${SHORT_MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+
 /** Money in: which bill this credit pays back (a card's statement credit for a subscription), or link it to one. */
 function PaysBackField({ tx }: { tx: Transaction }) {
   const recurringsById = useTransactionsStore((s) => s.recurringsById);
   const applyFilter = useTransactionsStore((s) => s.applyFilter);
   const [picking, setPicking] = useState(false);
+  const [find, setFind] = useState('');
   const bills = Object.values(recurringsById).filter((r) => r.saved && r.saved.status !== 'archived');
-  const paysBack = bills.filter((r) => creditsFrom([tx], r.saved!.paidBackBy ?? []).length > 0);
+  // The charges and credits around this credit, to tell which bill it pays back (by amount and day, as Recurrings does).
+  const [near, setNear] = useState<Transaction[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const shift = (days: number) => new Date(Date.parse(`${tx.postedOn}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    void ipc()
+      .listTransactions({ profileId: null, from: shift(-10), to: shift(10) })
+      .then((rows) => live && setNear(rows));
+    return () => {
+      live = false;
+    };
+  }, [tx.postedOn, recurringsById]);
+  const withCharges = bills.map((r) => ({ id: r.saved!.id, names: r.saved!.paidBackBy ?? [], charges: (near ?? []).filter((t) => t.recurringId === r.saved!.id) }));
+  const credits = (near ?? []).filter((t) => t.amountCents > 0 && t.txType !== 'transfer' && t.txType !== 'income');
+  const paysBackIds = near ? creditPaysBack(tx, withCharges, credits) : [];
+  const paysBack = bills.filter((r) => paysBackIds.includes(r.saved!.id));
+  // Only bills never asked about: one you said isn't paid back isn't suggested again.
+  const undecided = new Set(bills.filter((r) => r.saved!.paidBackBy == null).map((r) => r.saved!.id));
+  const likely = near && paysBack.length === 0 ? sameAmountBill(tx, withCharges.filter((b) => undecided.has(b.id)), credits) : null;
+  const likelyBill = likely ? bills.find((r) => r.saved!.id === likely.id) : undefined;
   const name = tx.merchant.trim().toLowerCase();
   const setNames = async (id: number, names: string[]) => {
     await ipc().setRecurringPaidBackBy(id, names);
@@ -547,30 +570,74 @@ function PaysBackField({ tx }: { tx: Transaction }) {
             Not a payback
           </Button>
         </div>
+      ) : likelyBill && likely ? (
+        <div className="flex flex-col gap-2 text-[13px]">
+          <span>
+            Looks like it pays back <span className="font-semibold">{displayName(likelyBill)}</span>: same amount on {shortDay(likely.on)}
+          </span>
+          <span className="flex gap-2">
+            <Button aria-label={`Yes, pays back ${displayName(likelyBill)}`} onClick={() => void setNames(likely.id, [...(likelyBill.saved!.paidBackBy ?? []), name])}>
+              Yes
+            </Button>
+            <Button
+              onClick={() => {
+                setFind('');
+                setPicking(true);
+              }}
+            >
+              Another bill
+            </Button>
+          </span>
+        </div>
       ) : (
-        bills.length > 0 && <Button onClick={() => setPicking(true)}>Pays back a bill</Button>
+        bills.length > 0 && (
+          <Button
+            onClick={() => {
+              setFind('');
+              setPicking(true);
+            }}
+          >
+            Pays back a bill
+          </Button>
+        )
       )}
       {picking && (
         <Modal label="Pays back a bill" onClose={() => setPicking(false)}>
-          <div className="flex flex-col gap-1">
+          <div className="flex min-h-0 flex-col gap-1">
             <p className="m-0 mb-2 text-[12px]" style={{ color: 'var(--muted)' }}>
               Credits named {displayMerchant(tx)} will be shown with this bill's charges.
             </p>
+            <input
+              type="search"
+              aria-label="Find a bill"
+              placeholder="Find a bill"
+              autoFocus
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              className="mb-2 rounded-md border px-2 py-1.5 text-[13px] outline-none"
+              style={{ background: 'var(--bg)', borderColor: 'var(--line)', color: 'var(--text)' }}
+            />
+            {/* A long list scrolls inside the popup, so every bill can be reached. */}
+            <ul aria-label="Bills" className="m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto p-0">
             {bills
-              .sort((a, b) => displayName(a).localeCompare(displayName(b)))
+              .filter((r) => displayName(r).toLowerCase().includes(find.trim().toLowerCase()))
+              // The bill with a charge of the same amount comes first.
+              .sort((a, b) => Number(b.saved!.id === likely?.id) - Number(a.saved!.id === likely?.id) || displayName(a).localeCompare(displayName(b)))
               .map((r) => (
+                <li key={r.saved!.id}>
                 <button
-                  key={r.saved!.id}
                   type="button"
                   onClick={() => {
                     setPicking(false);
                     void setNames(r.saved!.id, [...(r.saved!.paidBackBy ?? []), name]);
                   }}
-                  className="rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-[var(--hover)]"
+                  className="w-full rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-[var(--hover)]"
                 >
                   {displayName(r)}
                 </button>
+                </li>
               ))}
+            </ul>
           </div>
         </Modal>
       )}

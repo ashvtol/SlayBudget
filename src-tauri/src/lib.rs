@@ -132,6 +132,7 @@ pub fn run() {
             commands::investments_history,
             commands::holding_detail,
             commands::apply_budgets,
+            commands::apply_pasted_list,
             commands::fx_upsert_many,
             commands::fx_rate_on,
             commands::fx_latest,

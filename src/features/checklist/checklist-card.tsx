@@ -13,6 +13,7 @@ function opener(id: StepId): () => void {
     case 'other':
       return () => nav.openCleanUpOther();
     case 'budgets':
+      return () => nav.openPasteList();
     case 'budgets-month':
       return () => nav.go('categories');
     case 'bills':

@@ -286,3 +286,14 @@ describe('CashflowPage: clearer when history is short and the month is young', (
     expect(metrics).toHaveTextContent('2025 · from Dec 10');
   });
 });
+
+describe('Cash flow: the current month projected', () => {
+  it('the Spend chart shows where this month is heading above its bar; switching on excluded spend takes it away', async () => {
+    await setup();
+    const spending = await screen.findByRole('region', { name: 'Spend' });
+    await waitFor(() => expect(spending.querySelector('[data-part="projected"]')).not.toBeNull());
+    fireEvent.click(screen.getByRole('switch', { name: 'Show excluded spend' }));
+    await waitFor(() => expect(spending.querySelector('[data-part="projected"]')).toBeNull());
+  });
+});
+

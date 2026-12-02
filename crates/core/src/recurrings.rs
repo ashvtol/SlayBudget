@@ -535,7 +535,7 @@ fn next_due(s: &SavedRecurring, last: NaiveDate) -> NaiveDate {
     due_in(next.with_day(1).unwrap_or(next))
 }
 
-fn rule_of(s: &SavedRecurring) -> NewRecurring {
+pub(crate) fn rule_of(s: &SavedRecurring) -> NewRecurring {
     NewRecurring {
         name: s.name.clone(),
         category_id: s.category_id,

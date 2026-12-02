@@ -91,3 +91,21 @@ describe('StackedBars', () => {
     expect(rows[1].textContent).toBe('Jan 2026$3,559.00');
   });
 });
+
+describe('StackedBars: the current month projected', () => {
+  it('an outlined, dashed part above this month\'s bar up to the estimate, and "Projected" in its card', () => {
+    render(<StackedBars label="Spend by month" labels={labels} titles={titles} series={series} width={480} height={160} nowIndex={3} partialNow projectedNow={400000} />);
+    const svg = screen.getByRole('img', { name: 'Spend by month' });
+    const projected = svg.querySelector('[data-part="projected"]')!;
+    expect(projected.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(projected.getAttribute('fill')).toBe('none');
+    fireEvent.pointerMove(svg, { clientX: plotArea(480, 160).left + (plotArea(480, 160).width / 4) * 3.5 });
+    expect(screen.getByTestId('chart-card')).toHaveTextContent('Projected$4,000.00');
+  });
+
+  it('no projection when the estimate is at or below what is spent, and never on past months', () => {
+    render(<StackedBars label="Spend by month" labels={labels} titles={titles} series={series} width={480} height={160} nowIndex={3} partialNow projectedNow={100000} />);
+    expect(document.querySelector('[data-part="projected"]')).toBeNull();
+  });
+});
+

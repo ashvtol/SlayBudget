@@ -481,8 +481,8 @@ describe('a credit that pays back a bill', () => {
     render(<DetailPane id={2} onClose={() => {}} onPickCategory={() => {}} />);
     const pane = () => screen.getByLabelText('Transaction detail');
     expect(within(pane()).queryByRole('button', { name: 'Make recurring' })).not.toBeInTheDocument();
-    await user.click(within(pane()).getByRole('button', { name: 'Pays back a bill' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Pays back a bill' })).getByRole('button', { name: 'Walmart+' }));
+    // The same amount on the same day: suggested.
+    await user.click(await within(pane()).findByRole('button', { name: 'Yes, pays back Walmart+' }));
     expect(await within(pane()).findByText('Pays back Walmart+')).toBeInTheDocument();
     const bill = async () => (await ipc().listRecurring(null)).find((b) => b.saved?.id === id)!.saved!;
     expect((await bill()).paidBackBy).toEqual(['platinum walmart+']);
@@ -490,4 +490,90 @@ describe('a credit that pays back a bill', () => {
     await waitFor(() => expect(within(pane()).getByRole('button', { name: 'Pays back a bill' })).toBeInTheDocument());
     expect((await bill()).paidBackBy).toEqual([]);
   });
+
+  it('with many bills, the list scrolls inside the popup and a search box finds one', async () => {
+    const user = userEvent.setup();
+    setIpc(createMemoryIpc({
+      sources,
+      transactions: [tx({ id: 2, postedOn: '2026-10-22', description: 'PLATINUM WALMART+ CREDIT', merchant: 'platinum walmart+', amountCents: 1428 })],
+    }));
+    for (let i = 0; i < 30; i++) {
+      await ipc().createRecurring({ name: `Bill ${String(i).padStart(2, '0')}`, categoryId: null, matchKind: 'merchant', pattern: `bill ${i}`, minCents: 900, maxCents: 1900, frequency: 'monthly', dayOfMonth: null });
+    }
+    await ipc().createRecurring({ name: 'Walmart+', categoryId: null, matchKind: 'merchant', pattern: 'walmart+ member', minCents: 900, maxCents: 1900, frequency: 'monthly', dayOfMonth: null });
+    useTransactionsStore.setState({ transactions: [], categoriesById: {}, sourcesById: {}, selected: new Set(), cursor: 0, moveNote: null });
+    await useTransactionsStore.getState().load(null);
+    render(<DetailPane id={2} onClose={() => {}} onPickCategory={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Pays back a bill' }));
+    const dialog = screen.getByRole('dialog', { name: 'Pays back a bill' });
+    // The popup keeps to the window; the list scrolls inside it.
+    expect(dialog.style.maxHeight).toBe('85vh');
+    expect(within(dialog).getByRole('list', { name: 'Bills' }).className).toMatch(/overflow-y-auto/);
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Find a bill' }), 'walm');
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Walmart+']);
+    await user.click(within(dialog).getByRole('button', { name: 'Walmart+' }));
+    expect(await screen.findByText('Pays back Walmart+')).toBeInTheDocument();
+  });
 });
+
+describe('one card credit name shared by several bills (a digital entertainment credit for two subscriptions)', () => {
+  async function shared() {
+    setIpc(createMemoryIpc({
+      sources,
+      transactions: [
+        tx({ id: 1, postedOn: '2026-11-25', description: 'NYTIMES.COM NY', merchant: 'nytimes.com ny', amountCents: -409 }),
+        tx({ id: 2, postedOn: '2026-11-25', description: 'D J*WSJ', merchant: 'd j', amountCents: -884 }),
+        tx({ id: 3, postedOn: '2026-11-25', description: 'PLATINUM DIGITAL ENTERTAINMENT CREDIT', merchant: 'platinum digital', amountCents: 409 }),
+        tx({ id: 4, postedOn: '2026-11-25', description: 'PLATINUM DIGITAL ENTERTAINMENT CREDIT', merchant: 'platinum digital', amountCents: 884 }),
+      ],
+    }));
+    const rule = (name: string, pattern: string) => ({ name, categoryId: null, matchKind: 'merchant' as const, pattern, minCents: 100, maxCents: 2000, frequency: 'monthly' as const, dayOfMonth: null });
+    const nyt = await ipc().createRecurring(rule('NYTimes', 'nytimes.com ny'));
+    const wsj = await ipc().createRecurring(rule('WSJ', 'd j'));
+    await ipc().setRecurringPaidBackBy(wsj, ['platinum digital']);
+    useTransactionsStore.setState({ transactions: [], categoriesById: {}, sourcesById: {}, selected: new Set(), cursor: 0, moveNote: null });
+    await useTransactionsStore.getState().load(null);
+    return { nyt, wsj };
+  }
+  const pane = () => screen.getByLabelText('Transaction detail');
+
+  it('each credit says the bill it pays back by its amount and day, not just its name', async () => {
+    await shared();
+    render(<DetailPane id={4} onClose={() => {}} onPickCategory={() => {}} />);
+    expect(await within(pane()).findByText('Pays back WSJ')).toBeInTheDocument();
+    cleanup();
+    render(<DetailPane id={3} onClose={() => {}} onPickCategory={() => {}} />);
+    await within(pane()).findByRole('button', { name: 'Yes, pays back NYTimes' });
+    expect(within(pane()).queryByText('Pays back WSJ')).not.toBeInTheDocument();
+  });
+
+  it('a bill with a charge of the same amount within 2 days is suggested, and Yes links it', async () => {
+    const user = userEvent.setup();
+    const { nyt } = await shared();
+    render(<DetailPane id={3} onClose={() => {}} onPickCategory={() => {}} />);
+    await waitFor(() => expect(pane()).toHaveTextContent('Looks like it pays back NYTimes: same amount on Nov 25'));
+    await user.click(within(pane()).getByRole('button', { name: 'Yes, pays back NYTimes' }));
+    expect(await within(pane()).findByText('Pays back NYTimes')).toBeInTheDocument();
+    const bill = (await ipc().listRecurring(null)).find((b) => b.saved?.id === nyt)!.saved!;
+    expect(bill.paidBackBy).toEqual(['platinum digital']);
+  });
+
+  it('in the picker, the bill with the same amount comes first', async () => {
+    const user = userEvent.setup();
+    await shared();
+    render(<DetailPane id={3} onClose={() => {}} onPickCategory={() => {}} />);
+    await user.click(await within(pane()).findByRole('button', { name: 'Another bill' }));
+    const dialog = screen.getByRole('dialog', { name: 'Pays back a bill' });
+    expect(within(dialog).getAllByRole('button')[0]).toHaveTextContent('NYTimes');
+  });
+
+  it("a bill you said isn't paid back is not suggested again", async () => {
+    const { nyt } = await shared();
+    await ipc().setRecurringPaidBackBy(nyt, []);
+    await useTransactionsStore.getState().load(null);
+    render(<DetailPane id={3} onClose={() => {}} onPickCategory={() => {}} />);
+    await within(pane()).findByRole('button', { name: 'Pays back a bill' });
+    expect(within(pane()).queryByRole('button', { name: /Yes, pays back/ })).not.toBeInTheDocument();
+  });
+});
+

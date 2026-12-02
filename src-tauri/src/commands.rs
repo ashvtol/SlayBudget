@@ -1921,6 +1921,18 @@ pub fn apply_budgets(
     })
 }
 
+/// Budget from a pasted list: the reviewed lines become budgets, bills and new categories, as one undo step.
+#[tauri::command]
+pub fn apply_pasted_list(
+    state: State<'_, AppState>,
+    month: String,
+    items: Vec<slaybudget_core::paste_budget::PastedItem>,
+) -> IpcResult<usize> {
+    recorded(&state, "Paste a List".to_string(), |c| {
+        slaybudget_core::paste_budget::apply(c, &month, &items)
+    })
+}
+
 #[tauri::command]
 pub fn apply_rebalance(
     state: State<'_, AppState>,

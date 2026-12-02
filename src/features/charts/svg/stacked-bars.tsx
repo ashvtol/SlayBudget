@@ -56,6 +56,7 @@ export function StackedBars({
   width,
   onHover,
   partialNow = false,
+  projectedNow = null,
 }: {
   label: string;
   /** Under the bars ("Jan 2026", "Feb '26"). */
@@ -70,13 +71,17 @@ export function StackedBars({
   onHover?: (index: number | null) => void;
   /** The current slot isn't over yet: drawn lighter, under a "So far" pill. */
   partialNow?: boolean;
+  /** Where the current month is heading (projected month-end): an outlined part above its bar, up to here. */
+  projectedNow?: number | null;
 }) {
   const [ref, w] = useMeasuredWidth(width);
   const area = plotArea(w, height);
   const count = labels.length;
   const totals = labels.map((_, i) => series.reduce((sum, s) => sum + Math.max(0, s.values[i] ?? 0), 0));
   const layout = bandLayout(count, area.width, { barRatio: 0.34 });
-  const scale = valueScale([...totals, ...(previous ?? []).filter((v): v is number => v != null)], area.height);
+  // Only above what's already spent, and only on the current month.
+  const projected = projectedNow != null && nowIndex != null && projectedNow > totals[nowIndex] ? projectedNow : null;
+  const scale = valueScale([...totals, ...(projected != null ? [projected] : []), ...(previous ?? []).filter((v): v is number => v != null)], area.height);
   const hover = useChartHover(count, (px) => indexAt(px, layout), { plotLeft: area.left, onHover });
   const transition = prefersReducedMotion() ? undefined : 'opacity 80ms linear';
   const h = hover.index;
@@ -118,8 +123,24 @@ export function StackedBars({
             </g>
           );
         })}
+        {projected != null && nowIndex != null && layout[nowIndex] && (
+          <rect
+            data-part="projected"
+            x={layout[nowIndex].barX + 0.75}
+            y={scale.y(projected)}
+            width={Math.max(0, layout[nowIndex].barWidth - 1.5)}
+            height={Math.max(0, scale.y(totals[nowIndex]) - scale.y(projected) - 1)}
+            rx={2}
+            fill="none"
+            strokeWidth={1.5}
+            strokeDasharray="3 3"
+            style={{ stroke: 'var(--subtle)' }}
+          />
+        )}
       </ChartFrame>
-      {h != null && layout[h] && <MonthCard title={titles[h]} total={totals[h]} series={series} index={h} left={cardLeft(area.left, layout[h], w)} top={area.top} />}
+      {h != null && layout[h] && (
+        <MonthCard title={titles[h]} total={totals[h]} series={series} index={h} projected={h === nowIndex ? projected : null} left={cardLeft(area.left, layout[h], w)} top={area.top} />
+      )}
     </div>
   );
 }
@@ -130,7 +151,7 @@ function cardLeft(plotLeft: number, slot: { center: number; barWidth: number }, 
   return right + CARD_WIDTH <= width ? right : plotLeft + slot.center - slot.barWidth / 2 - 10 - CARD_WIDTH;
 }
 
-function MonthCard({ title, total, series, index, left, top }: { title: string; total: number; series: StackSeries[]; index: number; left: number; top: number }) {
+function MonthCard({ title, total, series, index, projected, left, top }: { title: string; total: number; series: StackSeries[]; index: number; projected: number | null; left: number; top: number }) {
   const rows = series
     .map((s) => ({ s, cents: Math.max(0, s.values[index] ?? 0) }))
     .filter((r) => r.cents > 0)
@@ -166,6 +187,12 @@ function MonthCard({ title, total, series, index, left, top }: { title: string; 
           </li>
         )}
       </ul>
+      {projected != null && (
+        <div className="mt-2 flex items-center justify-between border-t pt-2" style={{ borderColor: 'var(--line)' }}>
+          <span style={{ color: 'var(--muted)' }}>Projected</span>
+          <span className="tabular-nums">{signedMoney(projected)}</span>
+        </div>
+      )}
     </div>
   );
 }

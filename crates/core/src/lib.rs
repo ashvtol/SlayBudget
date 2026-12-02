@@ -21,6 +21,7 @@ pub mod imports;
 pub mod investments;
 pub mod net_worth;
 pub mod notifications;
+pub mod paste_budget;
 pub mod price_changes;
 pub mod prices;
 pub mod profiles;

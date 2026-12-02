@@ -264,6 +264,18 @@ export interface CashFlow {
 }
 
 /** biennial, triennial, quadrennial: every 2, 3 and 4 years (multi-year subscriptions). */
+/** Budget from a pasted list: one reviewed line (amounts in the display currency). */
+export interface PastedItem {
+  name: string;
+  cents: number;
+  cadence: Cadence;
+  /** A bill (else a monthly budget). */
+  asBill: boolean;
+  categoryId: number | null;
+  newCategory: { groupId: number; emoji: string | null; color: string | null } | null;
+  billId: number | null;
+}
+
 export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'biennial' | 'triennial' | 'quadrennial' | 'once';
 /** "Spread bills that aren't monthly over the year" in Free to spend: absent or '1' on, '0' off. */
 export const SPREAD_BILLS_SETTING = 'spread_bills';

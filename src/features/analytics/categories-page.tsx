@@ -1,4 +1,5 @@
 import { useScreen } from '@/app/shell/screen';
+import { PasteReview } from '@/features/paste-budget/paste-review';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SplitPage } from '@/app/shell/page';
 import { Money } from '@/components/money';
@@ -73,6 +74,20 @@ export function CategoriesPage() {
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [editing, setEditing] = useState(false);
   const [rebalancing, setRebalancing] = useState(false);
+  // Paste a list: from the header, or asked by another screen (Get started's Set budgets).
+  const [pasting, setPasting] = useState(() => useNavStore.getState().pasteList);
+  const askedToPaste = useNavStore((s) => s.pasteList);
+  const clearPaste = useNavStore((s) => s.clearPasteList);
+  if (askedToPaste && !pasting) setPasting(true);
+  useEffect(() => {
+    if (askedToPaste) clearPaste();
+  }, [askedToPaste, clearPaste]);
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pasteNotice) return;
+    const t = setTimeout(() => setPasteNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [pasteNotice]);
   // A month picked on the detail's history chart ('YYYY-MM'); null shows this month.
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
   // A transaction opened from a category's list, shown in a side pane.
@@ -159,6 +174,7 @@ export function CategoriesPage() {
           >
             Rebalance
           </ToolbarButton>
+          <ToolbarButton onClick={() => setPasting(true)}>Paste a list</ToolbarButton>
           <AddCategoryMenu
             groups={realGroups(src.groups, src.categories)}
             existingNames={src.categories.map((c) => c.name)}
@@ -168,6 +184,11 @@ export function CategoriesPage() {
               setSelection({ kind: 'category', id });
             }}
           />
+          {pasteNotice && (
+            <span role="status" className="text-[12px]" style={{ color: 'var(--pos)' }}>
+              {pasteNotice}
+            </span>
+          )}
           </>
         )
       }
@@ -357,7 +378,17 @@ export function CategoriesPage() {
         )
       }
       overlay={
-        rebalancing && model && src ? (
+        pasting ? (
+          <PasteReview
+            open
+            onClose={() => setPasting(false)}
+            onDone={(n) => {
+              setPasting(false);
+              setPasteNotice(`Added ${n} ${n === 1 ? 'item' : 'items'}. ⌘Z takes ${n === 1 ? 'it' : 'them'} back.`);
+              reload();
+            }}
+          />
+        ) : rebalancing && model && src ? (
           <RebalanceDialog
             lines={model.rebalanceLines}
             categories={src.categories}

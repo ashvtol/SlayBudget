@@ -977,20 +977,20 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
         <thead>
           <tr style={{ color: 'var(--muted)' }}>
             <th className="pb-2 pt-5 text-left font-semibold" style={{ color: 'var(--text)' }}>Key metrics</th>
-            <th className="pb-2 pt-5 text-right font-medium">Spent per year</th>
-            <th className="pb-2 pt-5 text-right font-medium">Avg transaction</th>
-            {item.credits.size > 0 && <th className="pb-2 pt-5 text-right font-medium">Credited</th>}
-            {item.credits.size > 0 && <th className="pb-2 pt-5 text-right font-medium">Cost you</th>}
+            <th className="pb-2 pl-4 pt-5 text-right font-medium">Spent per year</th>
+            <th className="pb-2 pl-4 pt-5 text-right font-medium">Avg charge</th>
+            {item.credits.size > 0 && <th className="pb-2 pl-4 pt-5 text-right font-medium">Credited</th>}
+            {item.credits.size > 0 && <th className="pb-2 pl-4 pt-5 text-right font-medium">Cost you</th>}
           </tr>
         </thead>
         <tbody>
           {item.years.map((y) => (
             <tr key={y.year}>
               <td className="py-1.5" style={{ color: 'var(--accent)' }}>{y.year}</td>
-              <td className="py-1.5 text-right font-semibold"><Money cents={y.spendCents} /></td>
-              <td className="py-1.5 text-right font-semibold"><Money cents={y.avgChargeCents} /></td>
-              {item.credits.size > 0 && <td className="py-1.5 text-right font-semibold" style={{ color: 'var(--pos)' }}><Money cents={y.creditedCents} /></td>}
-              {item.credits.size > 0 && <td className="py-1.5 text-right font-semibold"><Money cents={y.spendCents - y.creditedCents} /></td>}
+              <td className="py-1.5 pl-4 text-right font-semibold"><Money cents={y.spendCents} /></td>
+              <td className="py-1.5 pl-4 text-right font-semibold"><Money cents={y.avgChargeCents} /></td>
+              {item.credits.size > 0 && <td className="py-1.5 pl-4 text-right font-semibold" style={{ color: 'var(--pos)' }}><Money cents={y.creditedCents} /></td>}
+              {item.credits.size > 0 && <td className="py-1.5 pl-4 text-right font-semibold"><Money cents={y.spendCents - y.creditedCents} /></td>}
             </tr>
           ))}
         </tbody>
@@ -1040,7 +1040,9 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
                 className="group flex cursor-pointer items-center rounded-md hover:bg-[var(--hover)]"
               >
                 <span className="w-[112px] shrink-0 whitespace-nowrap pl-8 text-[12px]" style={{ color: 'var(--muted)' }}>{longDay(t.postedOn)}</span>
-                <div className="min-w-0 flex-1">
+                {/* A container: when the pane is narrow the row lets its pill (then its account) step aside, never
+                    the amount. */}
+                <div className="@container min-w-0 flex-1">
                   <TransactionRow
                     tx={t}
                     category={t.categoryId != null ? src.categoriesById[t.categoryId] : undefined}

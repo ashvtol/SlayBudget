@@ -99,12 +99,13 @@ export function SplitPage({
   const [width, setWidth] = useListWidth(title, listWidth);
   return (
     <main aria-label={title} className="flex min-w-0 flex-1" style={{ background: 'var(--bg)' }}>
-      <section className="relative flex min-h-0 shrink-0 flex-col border-r" style={{ width, borderColor: 'var(--line)' }}>
+      {/* In a narrow window the list gives way (down to its minimum) so the details keep room to read. */}
+      <section className="relative flex min-h-0 flex-col border-r" style={{ width, flexShrink: 1, minWidth: MIN_LIST, borderColor: 'var(--line)' }}>
         <PaneHeader title={title} leading={leading} toolbar={toolbar} />
         <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
         <Divider width={width} onChange={setWidth} />
       </section>
-      <section aria-label="Details" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section aria-label="Details" className="flex min-h-0 flex-1 flex-col" style={{ minWidth: MIN_DETAIL }}>
         <PaneHeader title={detailTitle ?? ''} level={2} actions={<TopBarActions>{detailActions}</TopBarActions>} />
         <div className="min-h-0 flex-1 overflow-y-auto">{detail}</div>
       </section>
@@ -114,6 +115,7 @@ export function SplitPage({
 }
 
 const MIN_LIST = 360;
+const MIN_DETAIL = 360;
 const MAX_LIST = 900;
 const STEP = 16;
 const clampWidth = (w: number) => Math.round(Math.min(MAX_LIST, Math.max(MIN_LIST, w)));

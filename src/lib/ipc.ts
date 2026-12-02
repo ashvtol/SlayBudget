@@ -277,6 +277,9 @@ export interface Ipc {
   setRollover(categoryId: number, since: string | null): Promise<void>;
   /** Save a rebalance; the total budget must not change. */
   applyRebalance(changes: { categoryId: number; amountCents: number }[], scope: RebalanceScope, month: string): Promise<void>;
+  /** Change budgets in one undo step named `label`, the total free to change: this month's or from `month` on (covering
+   *  an overrun, or raising a budget to what it usually costs). */
+  coverBudgets(label: string, changes: { categoryId: number; amountCents: number }[], scope: RebalanceScope, month: string): Promise<void>;
   // ----- net worth (crates/core/src/net_worth) -----
   /** Where you stand on `today`: accounts, assets, loans, totals and what was paid down this month. */
   netWorth(profileId: number | null, today: string): Promise<NetWorth>;
@@ -605,6 +608,16 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     plan.months = plan.months.filter((m) => !(m.categoryId === id && m.month === month));
     if (amount != null) plan.months.push({ categoryId: id, month, amountCents: amount });
     plan.months.sort((a, b) => a.categoryId - b.categoryId || a.month.localeCompare(b.month));
+  };
+  /** Mirrors `budgets::set_budgets`: this month's overrides, or from `month` on (the default, later overrides gone). */
+  const setBudgets = (changes: { categoryId: number; amountCents: number }[], scope: RebalanceScope, month: string) => {
+    for (const c of changes) {
+      if (scope === 'thisMonth') setOverride(c.categoryId, month, c.amountCents);
+      else {
+        categoryById(c.categoryId).budgetCents = c.amountCents;
+        plan.months = plan.months.filter((m) => !(m.categoryId === c.categoryId && m.month >= month));
+      }
+    }
   };
 
   // ----- tags (mirror `tags.rs`) -----
@@ -1064,8 +1077,9 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     id: c.id, txId: c.txId, recurringId: c.recurringId, oldCents: c.oldCents, newCents: c.newCents,
     direction: c.newCents >= c.oldCents ? 'up' : 'down', answered: c.answer != null,
   });
+  // Detection runs when the data loads and after an import (as `recurrings::after_import`), never on a read: a read that
+  // marked a charge to review would change counts already shown (the sidebar read 12, then 13 after a refresh).
   const openChecks = () => {
-    detectPrices();
     return checks
       .filter((c) => c.answer == null && transactions.find((t) => t.id === c.txId)?.recurringId == null)
       .sort((a, b) => b.id - a.id);
@@ -1884,13 +1898,12 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const before = changes.reduce((s, c) => s + budgetIn(c.categoryId, month), 0);
       const after = changes.reduce((s, c) => s + c.amountCents, 0);
       if (before !== after) throw new Error(`a rebalance must keep the total budget (${before} before, ${after} after)`);
-      for (const c of changes) {
-        if (scope === 'thisMonth') setOverride(c.categoryId, month, c.amountCents);
-        else {
-          categoryById(c.categoryId).budgetCents = c.amountCents;
-          plan.months = plan.months.filter((m) => !(m.categoryId === c.categoryId && m.month >= month));
-        }
-      }
+      setBudgets(changes, scope, month);
+    },
+    async coverBudgets(_label, changes, scope, month) {
+      checkMonth(month);
+      for (const c of changes) checkAmount(c.amountCents);
+      setBudgets(changes, scope, month);
     },
     async statementInfo(id) {
       const t = transactions.find((x) => x.id === id);
@@ -2311,8 +2324,12 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       // The statement's closing balance, when it has a balance column (mirrors import/balance.rs); net worth reads it.
       const closing = csvBalance(lines);
       importsLog.push({ id: Math.max(0, ...importsLog.map((i) => i.id)) + 1, sourceId: target.id, sourceName: target.name, fileName: name, importedAt: new Date().toISOString(), importedRows: added.length, skippedRows: duplicates, transactionIds: added, balanceCents: closing?.cents ?? null, balanceOn: closing?.on ?? null });
-      // Mirrors `recurrings::after_import`: a payment plan that says "N OF M" becomes a bill.
-      if (seeded) planBills();
+      // Mirrors `recurrings::after_import`: a payment plan that says "N OF M" becomes a bill, and a bill's charge at a new
+      // price is asked about.
+      if (seeded) {
+        planBills();
+        detectPrices();
+      }
       return { sourceId: target.id, sourceName: target.name, inserted: added.length, duplicates, skipped: 0, alreadyImported: false };
     },
     async importOfxText() {
@@ -2487,6 +2504,10 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     adoptDisplayCurrency();
     return f(...a);
   });
+  wrap('coverBudgets', (f) => async (...a) => {
+    adoptDisplayCurrency();
+    return f(...a);
+  });
   wrap('updateCategory', (f) => async (id, patch) => {
     if (patch.budgetCents !== undefined) adoptDisplayCurrency();
     return f(id, patch);
@@ -2561,5 +2582,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   // Undo Import names the file, as the app does.
   const undoImport = ipc.undoImport;
   ipc.undoImport = (id) => history.record(`Undo Import ${importsLog.find((i) => i.id === id)?.fileName ?? 'import'}`, () => undoImport.call(ipc, id));
+  // The seed is data already imported: its new prices are asked about from the start.
+  detectPrices();
   return ipc;
 }

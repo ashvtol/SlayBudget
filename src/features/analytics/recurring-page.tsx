@@ -396,7 +396,7 @@ function PriceAsks({ asks, currency, onOpen }: { asks: { check: PriceCheck; item
               <span style={{ color: 'var(--muted)' }}>
                 <span style={{ color: 'var(--warn)' }}>New price?</span> {formatMoney(c.newCents, currency)}, usually {formatMoney(c.oldCents, currency)}
               </span>
-              <span className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
+              <span className="ml-auto shrink-0 whitespace-nowrap text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
                 Answer <span aria-hidden="true">›</span>
               </span>
             </button>
@@ -1040,9 +1040,7 @@ function BillDetail({ item, src, today, onChanged }: { item: RecurringItem; src:
                 className="group flex cursor-pointer items-center rounded-md hover:bg-[var(--hover)]"
               >
                 <span className="w-[112px] shrink-0 whitespace-nowrap pl-8 text-[12px]" style={{ color: 'var(--muted)' }}>{longDay(t.postedOn)}</span>
-                {/* A container: when the pane is narrow the row lets its pill (then its account) step aside, never
-                    the amount. */}
-                <div className="@container min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
                   <TransactionRow
                     tx={t}
                     category={t.categoryId != null ? src.categoriesById[t.categoryId] : undefined}

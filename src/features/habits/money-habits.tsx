@@ -73,6 +73,7 @@ export function useHabitsContext(): HabitsContext | null {
     startDay: s.startDay,
     bills: s.bills,
     unwatched: new Set(s.unwatched),
+    cover: s.cover ?? undefined,
   };
 }
 
@@ -477,6 +478,21 @@ function ChangeMark({ row }: { row: SuggestionRow }) {
 
 // ---------- Tips ----------
 
+/** "Took $80 from Fun for Dining. Undo": after covering an overrun from a card. */
+export function CoveredNote() {
+  const covered = useHabitsStore((s) => s.covered);
+  const undoCover = useHabitsStore((s) => s.undoCover);
+  if (!covered) return null;
+  return (
+    <p className="m-0 flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--muted)' }}>
+      <span>{covered}</span>
+      <button type="button" onClick={() => void undoCover()} className="font-semibold" style={{ color: 'var(--accent)' }}>
+        Undo
+      </button>
+    </p>
+  );
+}
+
 /** "Stopped watching Dining. Undo": after Stop watching in a card's why. */
 export function StoppedNote() {
   const stopped = useHabitsStore((s) => s.stopped);
@@ -505,6 +521,7 @@ function TipsList({ ctx }: { ctx: HabitsContext }) {
         <span className="text-[11.5px]" style={{ color: 'var(--subtle)' }}>Updated after every import</span>
       </div>
       <StoppedNote />
+      <CoveredNote />
       {shown.length === 0 && <p className="m-0 text-sm" style={{ color: 'var(--muted)' }}>No tips right now.</p>}
       <div className="grid grid-cols-2 gap-3">
         {shown.map((t) => (
@@ -540,7 +557,8 @@ export function useTipAction() {
   const go = useNavStore((s) => s.go);
   const openIntent = useNavStore((s) => s.openIntent);
   return (a: TipAction) => {
-    if (a.to === 'category') openIntent({ kind: 'category', id: a.categoryId, month: a.month });
+    if (a.to === 'cover') void useHabitsStore.getState().applyCover(a);
+    else if (a.to === 'category') openIntent({ kind: 'category', id: a.categoryId, month: a.month });
     else if (a.to === 'transactions') {
       go('transactions');
       void useTransactionsStore.getState().applyFilter({ ...clearAllPatch(), categoryIds: [a.categoryId], months: [a.month] });
@@ -548,10 +566,8 @@ export function useTipAction() {
   };
 }
 
-/** "Why am I seeing this?": the facts behind a card, floating under its link (it moves nothing on the page). Escape
- *  or a click outside closes it. */
-function WhyPopover({ lines, onClose, stop }: { lines: string[]; onClose: () => void; stop?: { label: string; onClick: () => void } }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Closes a floating panel on Escape or a click outside it. */
+function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
@@ -561,7 +577,38 @@ function WhyPopover({ lines, onClose, stop }: { lines: string[]; onClose: () => 
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('mousedown', onDown);
     };
-  }, [onClose]);
+  }, [ref, onClose]);
+}
+
+/** "Other ways": every way to act on a card, in a menu floating under its link (it moves nothing on the page). */
+function OtherWaysMenu({ ways, onPick, onClose }: { ways: TipAction[]; onPick: (a: TipAction) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, onClose);
+  return (
+    <div ref={ref} role="menu" aria-label="Other ways" className="absolute left-0 top-full z-30 mt-1 flex w-[280px] flex-col rounded-lg border py-1 text-[12.5px] shadow-2xl" style={{ background: 'var(--panel)', borderColor: 'var(--line-strong)' }}>
+      {ways.map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            onClose();
+            onPick(a);
+          }}
+          className="px-3.5 py-1.5 text-left hover:bg-[var(--hover)]"
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Why am I seeing this?": the facts behind a card, floating under its link (it moves nothing on the page). Escape
+ *  or a click outside closes it. */
+function WhyPopover({ lines, onClose, stop }: { lines: string[]; onClose: () => void; stop?: { label: string; onClick: () => void } }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, onClose);
   return (
     <div
       ref={ref}
@@ -589,7 +636,9 @@ export function TipCard({ tip: t, onHide, compact = false }: { tip: Tip; onHide?
   const act = useTipAction();
   const stopWatching = useHabitsStore((s) => s.stopWatching);
   const [why, setWhy] = useState(false);
+  const [ways, setWays] = useState(false);
   const close = useCallback(() => setWhy(false), []);
+  const closeWays = useCallback(() => setWays(false), []);
   return (
     <article aria-label={t.title} className={compact ? 'flex gap-2.5' : 'flex gap-3 rounded-xl border p-4'} style={compact ? undefined : { borderColor: 'var(--line)', background: 'var(--panel)' }}>
       <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[t.tone] }} />
@@ -604,6 +653,12 @@ export function TipCard({ tip: t, onHide, compact = false }: { tip: Tip; onHide?
                 {t.action.label} <span aria-hidden="true">›</span>
               </button>
             )}
+            {!!t.otherWays?.length && (
+              <button type="button" aria-haspopup="menu" aria-expanded={ways} onClick={() => setWays(!ways)} className="hover:text-[var(--text)]" style={{ color: 'var(--muted)' }}>
+                Other ways
+              </button>
+            )}
+            {ways && t.otherWays && <OtherWaysMenu ways={t.otherWays} onPick={act} onClose={closeWays} />}
             {!!t.why?.length && (
               <button type="button" aria-expanded={why} onClick={() => setWhy(!why)} className="hover:text-[var(--text)]" style={{ color: 'var(--muted)' }}>
                 Why am I seeing this?

@@ -42,16 +42,19 @@ export function DashboardPage() {
     <Page title="Dashboard">
       {ready && <ChecklistCard />}
       {ready && data && (
-        <div className="grid grid-cols-2 items-start gap-8">
-          <div className="flex flex-col gap-8">
-            <MonthlySpending month={data.model.month} usualEverydayCents={data.usualEverydayCents} onLink={() => go('transactions')} />
-            <ToReview data={data} onLink={() => go('transactions')} />
-            <NetThisMonth net={data.model.net} onLink={() => go('cashflow')} />
-            <NextTwoWeeks upcoming={data.model.upcoming} categoriesById={data.categoriesById} onLink={() => go('recurring')} />
-          </div>
-          <div className="flex flex-col gap-8">
-            <DashboardTips />
-            <TopCategories groups={data.model.topCategories} onLink={() => go('categories')} />
+        // Two columns when there's room for two readable cards; in a narrow window, one.
+        <div className="@container">
+          <div className="grid grid-cols-1 items-start gap-8 @[800px]:grid-cols-2">
+            <div className="flex flex-col gap-8">
+              <MonthlySpending month={data.model.month} usualEverydayCents={data.usualEverydayCents} onLink={() => go('transactions')} />
+              <ToReview data={data} onLink={() => go('transactions')} />
+              <NetThisMonth net={data.model.net} onLink={() => go('cashflow')} />
+              <NextTwoWeeks upcoming={data.model.upcoming} categoriesById={data.categoriesById} onLink={() => go('recurring')} />
+            </div>
+            <div className="flex flex-col gap-8">
+              <DashboardTips />
+              <TopCategories groups={data.model.topCategories} onLink={() => go('categories')} />
+            </div>
           </div>
         </div>
       )}

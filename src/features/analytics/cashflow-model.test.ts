@@ -84,6 +84,15 @@ describe('buildCashflow chart months', () => {
     expect(c.months[0].previous).toMatchObject({ spendCents: 300, netCents: -300 });
   });
 
+  it('the month still going is paired with the same days a year earlier, not the whole month', () => {
+    const t = [tx('2025-12-01', -1000), tx('2025-12-20', -50000), tx('2026-12-02', -900)];
+    const c = buildCashflow({ transactions: t, categories, groups, today: '2026-12-02', period: 'last12', compare: 'previousPeriod', includeExcluded: false });
+    expect(c.months[11].previous).toMatchObject({ spendCents: 1000 }); // Dec 1-2, 2025
+    expect(c.months[11].previousRange).toEqual({ from: '2025-12-01', to: '2025-12-02' });
+    expect(c.months[0].previousRange).toBeUndefined();
+    expect(c.months[0].previous).toMatchObject({ spendCents: 0 }); // a whole month (Jan '26 vs Jan '25) stays whole
+  });
+
   it('last 12 months ends on the current month', () => {
     const c = buildCashflow({ transactions: txs, categories, groups, today: TODAY, period: 'last12', compare: 'previousPeriod', includeExcluded: false });
     expect(c.months[0].month).toBe('2025-12');

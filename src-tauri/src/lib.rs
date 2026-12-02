@@ -108,6 +108,7 @@ pub fn run() {
             commands::set_group_budget,
             commands::set_rollover,
             commands::apply_rebalance,
+            commands::cover_budgets,
             commands::net_worth,
             commands::net_worth_history,
             commands::set_account_balance,

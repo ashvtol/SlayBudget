@@ -26,6 +26,15 @@ describe('SplitPage divider', () => {
     expect(listWidth()).toBe('564px');
   });
 
+  it('gives way in a narrow window so the details keep room (the list shrinks to its minimum first)', () => {
+    page();
+    const list = screen.getByText('list').closest('section') as HTMLElement;
+    const details = screen.getByRole('region', { name: 'Details' });
+    expect(list.style.flexShrink).toBe('1');
+    expect(list.style.minWidth).toBe('360px');
+    expect(details.style.minWidth).toBe('360px');
+  });
+
   it('keeps the list between its limits', () => {
     page();
     fireEvent.pointerDown(divider(), { clientX: 564, pointerId: 1 });

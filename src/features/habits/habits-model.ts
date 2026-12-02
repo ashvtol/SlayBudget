@@ -30,6 +30,8 @@ export interface Tip {
   why?: string[];
   /** Its one next step. */
   action?: TipAction;
+  /** Every way to act on it, in a menu ("Other ways"); the over-budget card's covers. */
+  otherWays?: TipAction[];
   /** A "higher than usual" card's category, for "Stop watching" in its why. */
   watch?: { categoryId: number; name: string };
 }
@@ -39,7 +41,10 @@ export type TipAction =
   | { label: string; to: 'category'; categoryId: number; month: string }
   | { label: string; to: 'transactions'; categoryId: number; month: string }
   | { label: string; to: 'recurrings' }
-  | { label: string; to: 'categories' };
+  | { label: string; to: 'categories' }
+  /** Change budgets in one undo step: this month's (`thisMonth`) or from `month` on (`fromNowOn`). `done` is the note
+   *  shown after, with Undo. */
+  | { label: string; to: 'cover'; changes: { categoryId: number; amountCents: number }[]; scope: 'thisMonth' | 'fromNowOn'; month: string; undoLabel: string; done: string };
 
 export interface HiddenTip {
   id: string;
@@ -70,6 +75,8 @@ export interface HabitsContext {
   bills?: OutlookBill[];
   /** Categories switched off in What to watch. */
   unwatched?: Set<number>;
+  /** Past months, usual months and rollovers, for covering an overrun. */
+  cover?: { past?: Map<number, { budgetCents: number; spentCents: number }[]>; usual?: Map<number, number>; rollovers?: Set<number> };
 }
 
 export interface SuggestionRow {
@@ -413,7 +420,7 @@ export function buildTips(c: HabitsContext): Tip[] {
 
   // Things that need attention this month come first: budgets, higher than usual, overlapping services.
   const names = new Map(c.categories.map((x) => [x.id, x.name]));
-  const budget = budgetCards({ budgets: c.statuses ?? [], names, today: c.today, currency: c.currency, spending: d.spending, startDay: c.startDay });
+  const budget = budgetCards({ budgets: c.statuses ?? [], names, today: c.today, currency: c.currency, spending: d.spending, startDay: c.startDay, cover: c.cover });
   // One card per category: one with a budget card doesn't also get "higher than usual".
   const carded = new Set(budget.flatMap((t) => (t.action && 'categoryId' in t.action ? [t.action.categoryId] : [])));
   const cards = [

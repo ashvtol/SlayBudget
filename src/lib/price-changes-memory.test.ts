@@ -17,6 +17,15 @@ const setup = (...extra: [string, number][]) => {
 };
 
 describe('memory IPC price changes', () => {
+  it('a new price is marked to review as the data loads, so reading the checks later changes no count', async () => {
+    // Mirrors the app, where detection runs with the import: the sidebar's first count already includes it (it read 12,
+    // then 13 after a refresh, once Recurrings had read the checks).
+    const { ipc } = setup(['2026-11-21', 10018]);
+    expect(await ipc.countTransactions({ reviewed: false })).toBe(1);
+    await ipc.priceChecks();
+    expect(await ipc.countTransactions({ reviewed: false })).toBe(1);
+  });
+
   it('asks once about a charge outside the bill range, up or down, and marks it to review', async () => {
     const { ipc, ids } = setup(['2026-11-21', 10018]);
     const [bill] = await ipc.listRecurring(null);

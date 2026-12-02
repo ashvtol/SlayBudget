@@ -75,6 +75,17 @@ describe('CashflowPage', () => {
     expect(card('Net income')).toHaveTextContent('$3,880.00');
   });
 
+  it('hovering the month still going compares it with the same days a year earlier, and says which days', async () => {
+    await setup();
+    await waitFor(() => expect(card('Net income')).toHaveTextContent('$3,880.00'));
+    const chart = within(card('Net income')).getByRole('img', { name: 'Net income by month' });
+    const area = plotArea(560, 150);
+    const months = within(card('Net income')).getAllByRole('row').length - 1;
+    fireEvent.pointerMove(chart, { clientX: area.left + (area.width / months) * 10.5 }); // November, so far
+    expect(card('Net income')).toHaveTextContent('Nov 2026');
+    expect(card('Net income')).toHaveTextContent('in Nov 1, 2025 - Nov 21, 2025');
+  });
+
   it('Income scrubs the same way', async () => {
     await setup();
     await waitFor(() => expect(card('Income')).toHaveTextContent('$4,000.00'));

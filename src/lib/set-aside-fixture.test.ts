@@ -80,8 +80,11 @@ describe('set-aside bills: memory IPC and Rust agree', () => {
     await paid.createRecurring(irs);
     expect(await paid.priceChecks()).toEqual([]);
 
-    const unpaid = createMemoryIpc({ settings: { recurrings_seeded: '1' }, transactions: [charge(1, '2027-04-10', -150000)] });
+    // As in Rust: the payment arrives after the bill is saved, with an import, which asks about its price.
+    const unpaid = createMemoryIpc({ settings: { recurrings_seeded: '1' }, transactions: [] });
     const id = await unpaid.createRecurring(irs);
+    const csv = 'Transaction Date,Description,Amount\n2027-04-10,IRS USATAXPYMT,-1500.00\n';
+    await unpaid.importCsvText(1, 'checking.csv', csv, { kind: 'existing', sourceId: 1, remember: false }, { review: 'never' });
     const [check] = await unpaid.priceChecks();
     await unpaid.answerPriceCheck(check.id, 'new_price');
     const bill = (await unpaid.listRecurring(null)).find((r) => r.saved?.id === id)!;

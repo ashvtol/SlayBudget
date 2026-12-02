@@ -1950,6 +1950,25 @@ pub fn apply_rebalance(
     })
 }
 
+/// Change budgets as one undo step named `label`, the total free to change (covering an overrun from the Dashboard).
+#[tauri::command]
+pub fn cover_budgets(
+    state: State<'_, AppState>,
+    label: String,
+    changes: Vec<RebalanceChangeDto>,
+    scope: RebalanceScope,
+    month: String,
+) -> IpcResult<()> {
+    let pairs: Vec<(i64, i64)> = changes
+        .iter()
+        .map(|c| (c.category_id, c.amount_cents))
+        .collect();
+    recorded(&state, label, |c| {
+        budget_plan_core::adopt_display_currency(c)?;
+        budget_plan_core::set_budgets(c, &pairs, scope, &month)
+    })
+}
+
 // ----- notification center -----
 
 fn now_utc() -> String {

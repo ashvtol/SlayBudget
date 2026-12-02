@@ -9,6 +9,8 @@ import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { DashboardTips } from './dashboard-tips';
 import { useHabitsStore } from './habits-store';
 import { useTransactionsStore } from '@/features/transactions/transactions-store';
+import { setFormatAmountsHidden } from '@/lib/format';
+
 
 afterEach(() => cleanup());
 
@@ -69,7 +71,7 @@ describe('Dashboard Insights card', () => {
     }));
     render(<DashboardTips />);
     const card = await screen.findByRole('region', { name: 'Insights' });
-    await waitFor(() => expect(within(card).getAllByRole('article')[0]).toHaveAccessibleName('Restaurants is $100 over budget'));
+    await waitFor(() => expect(within(card).getAllByRole('article')[0]).toHaveAccessibleName('Restaurants is $100 over this month'));
   });
 
   it('14. "Why am I seeing this?" shows the facts over the page, and Escape or a click outside closes it', async () => {
@@ -89,18 +91,71 @@ describe('Dashboard Insights card', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('15. a budget card\'s action opens that category in Categories for this month', async () => {
+  // Restaurants: $1,600 spent of $1,500 by Nov 21 ($700 + $900). Shopping: a $1,000 budget, nothing spent.
+  const overSetup = async () => {
     setIpc(createMemoryIpc({
-      categories: [cat(1, 'Rent'), cat(2, 'Restaurants', { budgetCents: 150000 }), cat(4, 'Salary', { kind: 'income' })],
+      categories: [cat(1, 'Rent'), cat(2, 'Restaurants', { budgetCents: 150000 }), cat(3, 'Shopping', { budgetCents: 100000 }), cat(4, 'Salary', { kind: 'income' })],
       transactions: [...(await ipc().listTransactions({})), tx('2026-11-10', -90000, 2)],
     }));
+  };
+
+  it('8. Take $100 from Shopping covers it in one click; a note says so and Undo brings the card back', async () => {
+    await overSetup();
     const user = userEvent.setup();
     render(<DashboardTips />);
     const card = await screen.findByRole('region', { name: 'Insights' });
-    const over = await within(card).findByRole('article', { name: 'Restaurants is $100 over budget' });
-    await user.click(within(over).getByRole('button', { name: 'Review budget' }));
+    const over = await within(card).findByRole('article', { name: 'Restaurants is $100 over this month' });
+    expect(over).toHaveTextContent('Shopping can spare $1,000 this month.');
+    await user.click(within(over).getByRole('button', { name: 'Take $100 from Shopping' }));
+    await waitFor(() => expect(within(card).queryByRole('article', { name: 'Restaurants is $100 over this month' })).not.toBeInTheDocument());
+    const plan = await ipc().getBudgetPlan();
+    expect(plan.months).toEqual(expect.arrayContaining([
+      { categoryId: 2, month: '2026-11', amountCents: 160000 },
+      { categoryId: 3, month: '2026-11', amountCents: 90000 },
+    ]));
+    expect((await ipc().undoState()).undo).toBe('Cover Restaurants from Shopping');
+    expect(card).toHaveTextContent('Took $100 from Shopping for Restaurants.');
+    await user.click(within(card).getByRole('button', { name: 'Undo' }));
+    await within(card).findByRole('article', { name: 'Restaurants is $100 over this month' });
+    expect(card).not.toHaveTextContent('Took $100 from Shopping');
+  });
+
+  it('12. Other ways lists every cover, and Review budget opens that category in Categories', async () => {
+    await overSetup();
+    const user = userEvent.setup();
+    render(<DashboardTips />);
+    const card = await screen.findByRole('region', { name: 'Insights' });
+    const over = await within(card).findByRole('article', { name: 'Restaurants is $100 over this month' });
+    await user.click(within(over).getByRole('button', { name: 'Other ways' }));
+    const menu = screen.getByRole('menu', { name: 'Other ways' });
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Take from Shopping · can spare $1,000', 'Cover from savings', 'Review budget']);
+    // 14. It floats over the card: opening it moves nothing.
+    expect(menu.className).toContain('absolute');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Review budget' }));
     expect(useNavStore.getState().section).toBe('categories');
     expect(useNavStore.getState().intent?.target).toEqual({ kind: 'category', id: 2, month: '2026-11' });
+  });
+
+  it('Other ways closes on Escape', async () => {
+    await overSetup();
+    const user = userEvent.setup();
+    render(<DashboardTips />);
+    const over = await screen.findByRole('article', { name: 'Restaurants is $100 over this month' });
+    await user.click(within(over).getByRole('button', { name: 'Other ways' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Other ways' })).not.toBeInTheDocument();
+  });
+
+  it('15. Hide amounts masks the amounts on the cover button', async () => {
+    await overSetup();
+    setFormatAmountsHidden(true);
+    try {
+      render(<DashboardTips />);
+      const over = await screen.findByRole('article', { name: 'Restaurants is ••• over this month' });
+      expect(within(over).getByRole('button', { name: 'Take ••• from Shopping' })).toBeInTheDocument();
+    } finally {
+      setFormatAmountsHidden(false);
+    }
   });
 
   it('15. a higher-than-usual card\'s action opens its transactions this month', async () => {

@@ -43,6 +43,13 @@ async function setup(before?: () => Promise<void>) {
 const card = (name: string) => screen.getByRole('region', { name });
 
 describe('DashboardPage', () => {
+  it('stacks its cards in one column when its area is too narrow for two (a container query, about 800px)', async () => {
+    await setup();
+    const grid = card('Monthly spending').closest('.grid') as HTMLElement;
+    expect(grid).toHaveClass('grid-cols-1', '@[800px]:grid-cols-2');
+    expect(grid.parentElement).toHaveClass('@container');
+  });
+
   it('shows what is left of the monthly budget', async () => {
     await setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();

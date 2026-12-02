@@ -265,3 +265,57 @@ fn rebalance_must_keep_the_total() {
         Some(40000)
     );
 }
+
+#[test]
+fn set_budgets_may_change_the_total_this_month_or_from_now_on() {
+    // Covering an overrun from savings raises one budget this month; raising it to the usual spend sets it from now on.
+    let db = setup();
+    let food = cat(&db, "Restaurants");
+    budgets::set_budget(&db.conn, food, None, Some(40000)).unwrap();
+    budgets::set_budget(&db.conn, food, Some("2026-12"), Some(1000)).unwrap();
+
+    budgets::set_budgets(
+        &db.conn,
+        &[(food, 48000)],
+        RebalanceScope::ThisMonth,
+        "2026-11",
+    )
+    .unwrap();
+    assert_eq!(
+        budgets::budget_for(&db.conn, food, "2026-11").unwrap(),
+        Some(48000)
+    );
+    assert_eq!(default_budget(&db, food), Some(40000));
+
+    budgets::set_budgets(
+        &db.conn,
+        &[(food, 52000)],
+        RebalanceScope::FromNowOn,
+        "2026-11",
+    )
+    .unwrap();
+    assert_eq!(default_budget(&db, food), Some(52000));
+    assert_eq!(
+        budgets::budget_for(&db.conn, food, "2026-12").unwrap(),
+        Some(52000)
+    );
+}
+
+#[test]
+fn set_budgets_refuses_a_bad_amount_and_changes_nothing() {
+    let db = setup();
+    let food = cat(&db, "Restaurants");
+    let fuel = cat(&db, "Fuel");
+    budgets::set_budget(&db.conn, food, None, Some(40000)).unwrap();
+    let r = budgets::set_budgets(
+        &db.conn,
+        &[(food, 48000), (fuel, -1)],
+        RebalanceScope::ThisMonth,
+        "2026-11",
+    );
+    assert!(matches!(r, Err(CoreError::Invalid(_))));
+    assert_eq!(
+        budgets::budget_for(&db.conn, food, "2026-11").unwrap(),
+        Some(40000)
+    );
+}

@@ -23,6 +23,14 @@ setIpc(isTauri() ? createTauriIpc() : createMemoryIpc(bench === 'S' || bench ===
 // ?start=15 starts the preview's months on payday ("Month starts on"), for the pay-cycle benchmarks.
 const start = new URLSearchParams(location.search).get('start');
 if (start && !isTauri()) void ipc().setSetting(MONTH_START_SETTING, start);
+// ?over=Groceries sets that category's budget to $1 (or ?over=Groceries:40 to $40), so the Dashboard has a budget gone
+// over (the cover benchmark and its screenshots).
+const [overName, overDollars] = (new URLSearchParams(location.search).get('over') ?? '').split(':');
+if (overName && !isTauri())
+  void ipc()
+    .listCategories()
+    .then((cs) => cs.find((c) => c.name === overName))
+    .then((c) => c && ipc().setBudget(c.id, null, Math.round(Number(overDollars || 1) * 100)));
 applyPlatform(document.documentElement, { tauri: isTauri(), mac: isMac() });
 
 // Secondary windows load the same bundle with ?view=… and render a single view.

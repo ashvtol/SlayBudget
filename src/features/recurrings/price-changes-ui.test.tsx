@@ -328,6 +328,13 @@ describe('an open "New price?" is easy to find in Recurrings', () => {
     await user.click(ask);
     expect(await screen.findByRole('region', { name: 'Possible new price' })).toBeInTheDocument();
   });
+
+  it('"Answer ›" stays on one line when the list is narrow', async () => {
+    seed();
+    await renderRecurrings();
+    const review = await screen.findByRole('region', { name: 'To review' });
+    expect(within(review).getByText('Answer')).toHaveClass('whitespace-nowrap');
+  });
 });
 
 describe("a bill's details in a narrow window", () => {

@@ -1,7 +1,8 @@
 // Your money style, targets and hidden tips (saved in settings), and the history they're worked out from. Shared by
 // Insights and the Dashboard so a choice made on one shows on the other.
 
-import { MONTH_START_SETTING, readStartDay } from '@/lib/cycle';
+import { MONTH_START_SETTING, cycleOf, readStartDay } from '@/lib/cycle';
+import { coverHistory } from './insight-cards';
 import { cashOf, spendingOf } from './plan-grades';
 import { useEffect } from 'react';
 import { create } from 'zustand';
@@ -14,7 +15,9 @@ import type { OutlookBill } from '@/features/analytics/recurring-outlook';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import { useScreen } from '@/app/shell/screen';
 import { useAnalyticsStore } from '@/features/analytics/analytics-store';
-import { MAX_TARGET, MIN_TARGET, type HiddenTip, type Style, type Tip } from './habits-model';
+import { MAX_TARGET, MIN_TARGET, type HiddenTip, type Style, type Tip, type TipAction } from './habits-model';
+import { useNavStore } from '@/lib/stores/nav-store';
+import { useUndoStore } from '@/features/undo/undo-store';
 
 export const KEYS = {
   style: 'money_style',
@@ -41,6 +44,8 @@ interface HabitsState {
   data: HabitsData | null;
   /** This month against each budget, for the budget cards. */
   statuses: BudgetStatus[];
+  /** Past months for covering an overrun (see coverHistory). */
+  cover: ReturnType<typeof coverHistory> | null;
   /** "Month starts on" (1 is calendar months). */
   startDay: number;
   /** Every bill with its usual charge and credit, for the overlapping-services card. */
@@ -64,6 +69,12 @@ interface HabitsState {
   setIgnored(tagId: number, on: boolean): Promise<void>;
   stopWatching(categoryId: number, name: string): Promise<void>;
   undoStop(): Promise<void>;
+  /** What the last cover did ("Took $80 from Fun for Dining."), for its Undo. */
+  covered: string | null;
+  /** Cover an overrun from a card: change the budgets as one named undo step, then re-read. */
+  applyCover(a: Extract<TipAction, { to: 'cover' }>): Promise<void>;
+  /** Undo the last cover (the app's ⌘Z) and re-read. */
+  undoCover(): Promise<void>;
   loadSettings(): Promise<void>;
   loadData(profileId: number | null, today: string): Promise<void>;
   setStyle(style: Style): Promise<void>;
@@ -117,6 +128,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   budgets: {},
   data: null,
   statuses: [],
+  cover: null,
   startDay: 1,
   bills: [],
   categories: [],
@@ -128,6 +140,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   unwatched: [],
   ignored: [],
   stopped: null,
+  covered: null,
   loadedFor: null,
 
   async setWatched(categoryId, on) {
@@ -151,6 +164,19 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
     if (!s) return;
     set({ stopped: null });
     await get().setWatched(s.categoryId, true);
+  },
+  async applyCover(a) {
+    await ipc().coverBudgets(a.undoLabel, a.changes, a.scope, a.month);
+    set({ covered: a.done });
+    const at = get().loadedFor;
+    if (at) await get().loadData(at.profileId, at.today);
+    useNavStore.getState().refresh();
+  },
+  async undoCover() {
+    set({ covered: null });
+    await useUndoStore.getState().undo();
+    const at = get().loadedFor;
+    if (at) await get().loadData(at.profileId, at.today);
   },
 
   async loadSettings() {
@@ -192,7 +218,9 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
     // Each category's budget this month, as Categories shows it (overrides and shared group budgets included).
     const month = budgetsForMonth(plan, categories, data.currentMonth).categories;
     const budgets = Object.fromEntries(month.filter((c) => c.budgetCents != null).map((c) => [c.id, c.budgetCents]));
-    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, startDay: readStartDay(start), bills,
+    const startDay = readStartDay(start);
+    const cover = coverHistory({ plan, categories, spending: data.spending ?? [], month: cycleOf(today, startDay), startDay, rows });
+    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, cover, startDay, bills,
       hasSavings: sources.some((s) => s.accountType === 'savings'),
       cashCents: cashOf(worth),
       gradeSpending: spendingOf(rows, categories, data.currentMonth),

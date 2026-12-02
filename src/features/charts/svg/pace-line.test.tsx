@@ -61,6 +61,24 @@ describe('PaceLine', () => {
     expect(screen.getByText('$20 over')).toBeInTheDocument();
   });
 
+  it('early in the month the pill sits above the ring, clear of the day labels; later it sits below', () => {
+    const pillBox = () => {
+      const pill = svg().querySelector('[data-part="pill"]')!;
+      const [, y] = pill.getAttribute('transform')!.match(/translate\(([-\d.]+),([-\d.]+)\)/)!.slice(1).map(Number);
+      const ring = Number(svg().querySelector('[data-part="ring"]')!.getAttribute('cy'));
+      return { top: y, bottom: y + 26, ring };
+    };
+    draw([500, 900]); // $9 by Nov 2: the ring sits on the bottom edge
+    const early = pillBox();
+    expect(early.bottom).toBeLessThanOrEqual(early.ring - 6);
+    expect(early.bottom).toBeLessThanOrEqual(area().height);
+    cleanup();
+    draw([50000, 100000, 150000]); // $1,500 by Nov 3: the ring is halfway up, room below
+    const later = pillBox();
+    expect(later.top).toBeGreaterThan(later.ring);
+    expect(later.bottom).toBeLessThanOrEqual(area().height);
+  });
+
   it('has axes: money on the left with dotted gridlines, days of the month along the bottom', () => {
     draw(crossing);
     for (const label of ['$0', '$1K', '$2K', '$3K']) expect(within(svg()).getByText(label)).toBeInTheDocument();

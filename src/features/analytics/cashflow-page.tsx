@@ -173,7 +173,7 @@ function FlowCard({ kind, cf, onMore, compare, projectedNow = null }: { kind: Ki
   }
   const month = hovered != null ? cf.months[hovered] : undefined;
   const header = month
-    ? { label: monthTitle(month.month), current: valueOf(kind, month), previous: valueOf(kind, month.previous), previousLabel: monthTitle(yearBefore(month.month)), covered: covers(cf, `${yearBefore(month.month)}-01`) }
+    ? { label: monthTitle(month.month), current: valueOf(kind, month), previous: valueOf(kind, month.previous), previousLabel: month.previousRange ? `${longDay(month.previousRange.from)} - ${longDay(month.previousRange.to)}` : monthTitle(yearBefore(month.month)), covered: covers(cf, `${yearBefore(month.month)}-01`) }
     : { label: cf.range.label, current: valueOf(kind, cf.current), previous: valueOf(kind, cf.previous), previousLabel: cf.previousRange.label, covered: covers(cf, cf.previousRange.from) };
   // Last year's dashed line only where your history reaches.
   const prev = compare ? cf.months.map((m) => (covers(cf, `${yearBefore(m.month)}-01`) ? valueOf(kind, m.previous) : null)) : undefined;

@@ -5,7 +5,7 @@ import { Card } from '@/components/card';
 import { useNavStore } from '@/lib/stores/nav-store';
 import { buildTips, completeMonths, savingsRate, visibleTips } from './habits-model';
 import { useHabitsStore } from './habits-store';
-import { StoppedNote, TipCard, useHabitsContext } from './money-habits';
+import { CoveredNote, StoppedNote, TipCard, useHabitsContext } from './money-habits';
 
 export function DashboardTips() {
   const ctx = useHabitsContext();
@@ -28,6 +28,7 @@ export function DashboardTips() {
         </div>
       )}
       <StoppedNote />
+      <CoveredNote />
       <div className="flex flex-col gap-3">
         {top.map((t) => (
           <TipCard key={t.id} tip={t} compact />

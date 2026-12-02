@@ -79,56 +79,59 @@ const shortDay = (day: string) => `${SHORT[Number(day.slice(5, 7)) - 1]} ${Numbe
 export function TransactionRow({ tx, category, source, selected, active, onToggleSelect, onOpen, onPickCategory, selectable = true, showDate = false }: Props) {
   const name = displayMerchant(tx);
   const signs = useDisplayStore((s) => s.signs);
+  // The row is its own container: in a narrow list its pill (then its account) steps aside, never the name or amount.
   return (
-    <div
-      role="row"
-      aria-selected={selected}
-      aria-current={active ? 'true' : undefined}
-      onClick={onOpen}
-      className="flex h-[24px] cursor-default items-center gap-3 border-l-2 pl-[14px] pr-5"
-      style={{
-        background: active ? 'var(--hover)' : 'transparent',
-        borderColor: active ? 'var(--accent)' : 'transparent',
-      }}
-    >
-      {selectable && <input
-        type="checkbox"
-        checked={selected}
-        aria-label={`Select ${name}`}
-        onClick={(e) => e.stopPropagation()}
-        onChange={onToggleSelect}
-        className="h-[13px] w-[13px] shrink-0 accent-[var(--accent)]"
-      />}
-      {showDate && (
-        <span data-testid="row-date" className="w-[44px] shrink-0 text-[13px]" style={{ color: 'var(--muted)' }}>
-          {shortDay(tx.postedOn)}
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 items-baseline gap-2 text-[13px]">
-        <span className="max-w-[60%] shrink-0 truncate @max-[300px]:min-w-0 @max-[300px]:shrink">{name}</span>
-        <TypeBadge tx={tx} />
-        {tx.recurringId != null && (
-          <span
-            role="img"
-            aria-label="Recurring"
-            className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[3px] text-[9px] font-bold"
-            style={{ background: 'var(--hover)', color: 'var(--accent)', border: '1px solid var(--line-strong)' }}
-          >
-            R
+    <div className="@container">
+      <div
+        role="row"
+        aria-selected={selected}
+        aria-current={active ? 'true' : undefined}
+        onClick={onOpen}
+        className="flex h-[24px] cursor-default items-center gap-3 border-l-2 pl-[14px] pr-5"
+        style={{
+          background: active ? 'var(--hover)' : 'transparent',
+          borderColor: active ? 'var(--accent)' : 'transparent',
+        }}
+      >
+        {selectable && <input
+          type="checkbox"
+          checked={selected}
+          aria-label={`Select ${name}`}
+          onClick={(e) => e.stopPropagation()}
+          onChange={onToggleSelect}
+          className="h-[13px] w-[13px] shrink-0 accent-[var(--accent)]"
+        />}
+        {showDate && (
+          <span data-testid="row-date" className="w-[44px] shrink-0 text-[13px]" style={{ color: 'var(--muted)' }}>
+            {shortDay(tx.postedOn)}
           </span>
         )}
-        {source && <span className="min-w-0 shrink truncate @max-[300px]:hidden" style={{ color: 'var(--muted)' }}>{source.name}</span>}
-        <RowTags tagIds={tx.tagIds} />
-      </span>
-      <span data-part="pill" className="flex w-[150px] shrink-0 justify-start @max-[380px]:hidden" onClick={onPickCategory ? (e) => e.stopPropagation() : undefined}>
-        {txTypeOf(tx) === 'transfer' ? <TransferPill /> : <CategoryPill category={category} onClick={onPickCategory} />}
-      </span>
-      <span data-testid="amount" className="w-[78px] shrink-0 text-right text-[13px] font-semibold" style={{ color: txTypeOf(tx) === 'transfer' ? 'var(--muted)' : tx.amountCents > 0 ? 'var(--pos)' : 'var(--text)' }}>
-        <Money cents={tx.amountCents} tone={tx.amountCents > 0 && txTypeOf(tx) !== 'transfer' ? 'pos' : 'default'} currency={tx.currency} sign={signs ? 'always' : 'none'} />
-      </span>
-      <span className="flex w-2 shrink-0 justify-center">
-        {!tx.reviewed && <span aria-label="Needs review" role="img" className="h-[5px] w-[5px] rounded-full" style={{ background: 'var(--accent)' }} />}
-      </span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-2 text-[13px]">
+          <span className="max-w-[60%] shrink-0 truncate @max-[300px]:min-w-0 @max-[300px]:shrink">{name}</span>
+          <TypeBadge tx={tx} />
+          {tx.recurringId != null && (
+            <span
+              role="img"
+              aria-label="Recurring"
+              className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[3px] text-[9px] font-bold"
+              style={{ background: 'var(--hover)', color: 'var(--accent)', border: '1px solid var(--line-strong)' }}
+            >
+              R
+            </span>
+          )}
+          {source && <span className="min-w-0 shrink truncate @max-[300px]:hidden" style={{ color: 'var(--muted)' }}>{source.name}</span>}
+          <RowTags tagIds={tx.tagIds} />
+        </span>
+        <span data-part="pill" className="flex w-[150px] shrink-0 justify-start @max-[380px]:hidden" onClick={onPickCategory ? (e) => e.stopPropagation() : undefined}>
+          {txTypeOf(tx) === 'transfer' ? <TransferPill /> : <CategoryPill category={category} onClick={onPickCategory} />}
+        </span>
+        <span data-testid="amount" className="w-[78px] shrink-0 text-right text-[13px] font-semibold" style={{ color: txTypeOf(tx) === 'transfer' ? 'var(--muted)' : tx.amountCents > 0 ? 'var(--pos)' : 'var(--text)' }}>
+          <Money cents={tx.amountCents} tone={tx.amountCents > 0 && txTypeOf(tx) !== 'transfer' ? 'pos' : 'default'} currency={tx.currency} sign={signs ? 'always' : 'none'} />
+        </span>
+        <span className="flex w-2 shrink-0 justify-center">
+          {!tx.reviewed && <span aria-label="Needs review" role="img" className="h-[5px] w-[5px] rounded-full" style={{ background: 'var(--accent)' }} />}
+        </span>
+      </div>
     </div>
   );
 }

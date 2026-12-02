@@ -233,6 +233,22 @@ pub fn apply_rebalance(
             "a rebalance must keep the total budget ({before} before, {after} after)"
         )));
     }
+    set_budgets(conn, changes, scope, month)
+}
+
+/// Set several budgets at once, all or nothing: this month's (`ThisMonth`, an override) or from `month` on
+/// (`FromNowOn`: the default, with overrides from that month on removed). Unlike a rebalance, the total may change
+/// (covering an overrun from savings, or raising a budget to what it usually costs).
+pub fn set_budgets(
+    conn: &Connection,
+    changes: &[(CategoryId, i64)],
+    scope: RebalanceScope,
+    month: &str,
+) -> Result<()> {
+    check_month(month)?;
+    for &(_, amount) in changes {
+        check_amount(Some(amount))?;
+    }
     let tx = conn.unchecked_transaction()?;
     for &(id, amount) in changes {
         match scope {

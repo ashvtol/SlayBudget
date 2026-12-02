@@ -116,6 +116,7 @@ export function createTauriIpc(): Ipc {
     setGroupBudget: (groupId, amountCents) => invoke('set_group_budget', { groupId, amountCents }),
     setRollover: (categoryId, since) => invoke('set_rollover', { categoryId, since }),
     applyRebalance: (changes, scope, month) => invoke('apply_rebalance', { changes, scope, month }),
+    coverBudgets: (label, changes, scope, month) => invoke('cover_budgets', { label, changes, scope, month }),
     netWorth: (profileId, today) => invoke('net_worth', { profileId, today }),
     netWorthHistory: (profileId, from, to, stepDays) => invoke('net_worth_history', { profileId, from, to, stepDays }),
     setAccountBalance: (sourceId, cents, on) => invoke('set_account_balance', { sourceId, cents, on }),

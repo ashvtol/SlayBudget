@@ -5,6 +5,24 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-02
+### Added
+- **Overspending without shame**: a budget gone over says how to cover it and does it in one click, in neutral words
+  and color. **Take $80 from Fun** moves budget from the category that can spare the most this month (counting where it
+  is heading, so it won't run short later), keeping your total; **Cover from savings** raises this month's budget to the
+  spend when none can; and when the category went over in one of the last 2 months too, **Set the budget to $520** (the
+  middle of the last 3 months) from now on. **Other ways** lists them all. A note says what changed, with Undo, and
+  the Edit menu names the step ("Undo Cover Dining from Fun"). Only budgets change; no money moves.
+
+### Fixed
+- **A narrow window**: Transactions, Categories and Recurrings keep their details readable (the list gives way, down
+  to its minimum, so the details keep at least 360px); a transaction row lets its category pill, then its account,
+  step aside before a merchant's name is cut, in every list; and the Dashboard stacks its cards in one column when two
+  wouldn't fit.
+- **Monthly spending**: early in the month the "$9 under" pill sits above today's ring instead of over the day labels.
+- **Cash flow**: hovering the month still going compares it with the same days a year earlier ("vs $2,342 in Dec 1,
+  2025 - Dec 2, 2025"), not the whole month, so 2 days of December no longer read as spending 41% less.
+
 ## [0.23.0] - 2026-12-01
 ### Added
 - **Projected month-end**: the Dashboard's Monthly spending says where the month is heading ("On track to end around

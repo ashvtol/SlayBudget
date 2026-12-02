@@ -181,6 +181,18 @@ const BENCHES: Bench[] = [
     },
   })),
   {
+    // Covering a budget gone over from its Dashboard card: from the click to the re-read Dashboard (the card gone and the
+    // note shown). Sample data with Groceries' budget at $1 (?over=Groceries), since only it has spending this month.
+    id: 'screen.cover_overrun',
+    run: async () => {
+      await fresh(`http://localhost:${PORT}/?over=Groceries`);
+      const card = 'article[aria-label^="Groceries is"]';
+      const t = await timed(() => click(`${card} button`));
+      if (await js<boolean>(`!!document.querySelector(${JSON.stringify(card)})`)) throw new Error('the card is still there');
+      return t;
+    },
+  },
+  {
     id: 'screen.search_type',
     run: async () => {
       await fresh();

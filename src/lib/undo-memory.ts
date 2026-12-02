@@ -85,6 +85,7 @@ export const UNDO_LABELS: Record<string, (args: Args) => string> = {
   setGroupBudget: () => 'Change Budget',
   setRollover: () => 'Change Rollover',
   applyRebalance: () => 'Rebalance Budgets',
+  coverBudgets: (a) => a[0] as string,
   applyBudgets: () => 'Use Suggested Budgets',
   applyPastedList: () => 'Paste a List',
   deleteTransactions: (a) => ((a[0] as number[]).length === 1 ? 'Delete Transaction' : `Delete ${(a[0] as number[]).length} Transactions`),

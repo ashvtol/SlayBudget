@@ -28,6 +28,12 @@ describe('displayMerchant', () => {
 });
 
 describe('TransactionRow', () => {
+  it('brings its own container, so in any narrow list the pill (then the account) steps aside before the name is cut', () => {
+    renderRow();
+    expect(screen.getByRole('row').parentElement).toHaveClass('@container');
+    expect(screen.getByRole('row').querySelector('[data-part="pill"]')).toHaveClass('@max-[380px]:hidden');
+  });
+
   it('a click on the category pill picks a category, and does not open the row', async () => {
     const user = userEvent.setup();
     const p = renderRow();

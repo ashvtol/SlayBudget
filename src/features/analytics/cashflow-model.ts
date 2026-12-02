@@ -24,6 +24,8 @@ export interface MonthPoint extends Totals {
   label: string;
   /** Same month one year earlier, for the dashed comparison line. */
   previous: Totals;
+  /** For the month still going: the days a year earlier that `previous` counts (its first day to today's date). */
+  previousRange?: { from: string; to: string };
 }
 export interface SpendSeries {
   name: string;
@@ -200,6 +202,12 @@ export function buildCashflow(input: {
     if (list) list.push(t);
     else byMonth.set(k, [t]);
   }
+  // The same month a year earlier; for the month still going, only its days so far (like with like).
+  const sameDayLastYear = shiftMonths(today, -12);
+  const lastYearOf = (month: string) => {
+    const list = byMonth.get(shiftMonthKey(month, -12)) ?? [];
+    return month === thisMonth ? list.filter((t) => t.postedOn <= sameDayLastYear) : list;
+  };
   // One label style: the year on the first month, the last one and each January ("Jan '26, Feb … Dec '26").
   const point = (month: string, withYear: boolean): MonthPoint => {
     const [my, mm] = month.split('-').map(Number);
@@ -207,7 +215,10 @@ export function buildCashflow(input: {
       month,
       label: withYear || mm === 1 ? `${MONTHS[mm - 1]} '${String(my).slice(2)}` : MONTHS[mm - 1],
       ...totalsOf(byMonth.get(month) ?? []),
-      previous: totalsOf(byMonth.get(shiftMonthKey(month, -12)) ?? []),
+      previous: totalsOf(lastYearOf(month)),
+      ...(month === thisMonth
+        ? { previousRange: { from: addDays(`${shiftMonthKey(month, -12)}-01`, startDay - 1), to: sameDayLastYear } }
+        : {}),
     };
   };
   const firstChartMonth = period === 'ytd' ? `${cy}-01` : shiftMonthKey(thisMonth, -11);

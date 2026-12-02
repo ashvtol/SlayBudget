@@ -46,6 +46,8 @@ export function pacePill(daily: number[], daysInMonth: number, budgetCents: numb
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const CARD_WIDTH = 150;
+/** The pill with its pointer. */
+const PILL_HEIGHT = 26;
 
 /** Where the line goes: room for money labels on the left and day labels below. */
 export function paceArea(width: number, height: number): PlotArea {
@@ -179,15 +181,21 @@ export function PaceLine({
           {ringValue != null && (
             <circle data-part="ring" cx={x(ringDay)} cy={scale.y(ringValue)} r={5} strokeWidth={2.5} style={{ fill: 'var(--panel)', stroke: ringColor }} />
           )}
-          {pill && h == null && (
-            <g data-part="pill" transform={`translate(${Math.min(x(last), area.width - 70)},${scale.y(daily[last]) + 12})`}>
-              <path d="M0,0 L6,6 L0,6 Z" style={{ fill: pill.color }} />
-              <rect x={0} y={6} width={pill.text.length * 7 + 14} height={20} rx={4} style={{ fill: pill.color }} />
-              <text x={7} y={20} fontSize={12} fontWeight={700} style={{ fill: 'var(--bg)' }}>
-                {pill.text}
-              </text>
-            </g>
-          )}
+          {pill && h == null && (() => {
+            // Below the ring when it fits inside the chart; else (early in the month, the ring on the bottom edge)
+            // above it, so it never covers the day labels.
+            const ringY = scale.y(daily[last]);
+            const below = ringY + 12 + PILL_HEIGHT <= area.height;
+            return (
+              <g data-part="pill" transform={`translate(${Math.min(x(last), area.width - 70)},${below ? ringY + 12 : ringY - 12 - PILL_HEIGHT})`}>
+                <path d={below ? 'M0,0 L6,6 L0,6 Z' : 'M0,26 L6,20 L0,20 Z'} style={{ fill: pill.color }} />
+                <rect x={0} y={below ? 6 : 0} width={pill.text.length * 7 + 14} height={20} rx={4} style={{ fill: pill.color }} />
+                <text x={7} y={below ? 20 : 14} fontSize={12} fontWeight={700} style={{ fill: 'var(--bg)' }}>
+                  {pill.text}
+                </text>
+              </g>
+            );
+          })()}
         </g>
       </svg>
       {h != null && (

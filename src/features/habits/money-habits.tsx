@@ -2,6 +2,8 @@
 // a savings target, and tips, all from every month of history. The time range at the top of the page doesn't apply.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { planGrades } from './plan-grades';
+import { PlanGradesCard } from './plan-grades-card';
 import { formatCurrency } from '@/lib/format';
 import { Card } from '@/components/card';
 import { Money } from '@/components/money';
@@ -91,9 +93,12 @@ export function MoneyHabits() {
         loaded && <p className="m-0 text-sm" style={{ color: 'var(--muted)' }}>Import a few months of statements to see your money habits.</p>
       ) : (
         <>
+          <PlanGrades ctx={ctx} />
           <div className="grid grid-cols-2 items-start gap-6">
             <StyleCard ctx={ctx} />
-            <SuggestedBudget ctx={ctx} />
+            <div id="suggested-budget" className="scroll-mt-4">
+              <SuggestedBudget ctx={ctx} />
+            </div>
           </div>
           <TipsList ctx={ctx} />
           <WatchSettings />
@@ -101,6 +106,16 @@ export function MoneyHabits() {
       )}
     </section>
   );
+}
+
+// ---------- Plan grades ----------
+
+function PlanGrades({ ctx }: { ctx: HabitsContext }) {
+  const cashCents = useHabitsStore((s) => s.cashCents);
+  const spending = useHabitsStore((s) => s.gradeSpending);
+  // Hide amounts redraws the card through the app's subscription.
+  const grades = planGrades({ data: ctx.data, cashCents, ...spending, currency: ctx.currency, today: ctx.today });
+  return <PlanGradesCard grades={grades} />;
 }
 
 // ---------- Your money style ----------

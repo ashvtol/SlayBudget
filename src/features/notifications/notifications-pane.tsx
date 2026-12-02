@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChecklistSettings } from '@/features/checklist/checklist-settings';
 import { ipc } from '@/lib/ipc';
 import { isTauri } from '@/lib/tauri-ipc';
 import type { NotificationKind } from '@/lib/types';
@@ -158,6 +159,7 @@ export function NotificationsPane() {
         status={allowed}
         onAllow={() => void requestPermission().then(setAllowed)}
       />
+      <ChecklistSettings />
 
       <div role="group" aria-label="Quiet hours" className="flex flex-wrap items-center justify-between gap-3 py-3" style={{ borderTop: '1px solid var(--line)' }}>
         <span className="flex flex-col">

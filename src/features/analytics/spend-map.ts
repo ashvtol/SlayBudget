@@ -96,20 +96,27 @@ export function buildSpendMap(input: {
   const prev = new Map<string, number>();
   const prevMerchant = new Map<string, number>();
   const key = (t: Transaction) => (t.categoryId == null ? 'none' : String(t.categoryId));
+  // Merchants by the name you see: two statement spellings of one merchant ("AMAZON.COM", "AMZN MKTP") are one.
+  const shown = new Map<string, string>();
+  const nameOf = (t: Transaction) => {
+    let n = shown.get(t.merchant);
+    if (n == null) shown.set(t.merchant, (n = cleanMerchant(t.merchant)));
+    return n;
+  };
   for (const t of input.transactions) {
     if (!counts(t)) continue;
     if (inWindow(t, input.window)) {
       const e = cur.get(key(t)) ?? { cents: 0, count: 0, merchants: new Map<string, { cents: number; count: number }>() };
       e.cents += spendOf(t);
       e.count += 1;
-      const m = e.merchants.get(t.merchant) ?? { cents: 0, count: 0 };
+      const m = e.merchants.get(nameOf(t)) ?? { cents: 0, count: 0 };
       m.cents += spendOf(t);
       m.count += 1;
-      e.merchants.set(t.merchant, m);
+      e.merchants.set(nameOf(t), m);
       cur.set(key(t), e);
     } else if (previous && inWindow(t, previous)) {
       prev.set(key(t), (prev.get(key(t)) ?? 0) + spendOf(t));
-      const mk = `${key(t)}|${t.merchant}`;
+      const mk = `${key(t)}|${nameOf(t)}`;
       prevMerchant.set(mk, (prevMerchant.get(mk) ?? 0) + spendOf(t));
     }
   }
@@ -145,12 +152,12 @@ export function buildSpendMap(input: {
       topMerchants: [...e.merchants.entries()]
         .sort((a, b) => b[1].cents - a[1].cents)
         .slice(0, 3)
-        .map(([m, v]) => ({ name: cleanMerchant(m), cents: Math.max(0, v.cents) })),
+        .map(([m, v]) => ({ name: m, cents: Math.max(0, v.cents) })),
       merchants: [...e.merchants.entries()]
         .sort((a, b) => b[1].cents - a[1].cents)
         .map(([m, v]) => {
           const before = Math.max(0, prevMerchant.get(`${k}|${m}`) ?? 0);
-          return { name: cleanMerchant(m), cents: Math.max(0, v.cents), count: v.count, previousCents: before, changePct: change(v.cents, before) };
+          return { name: m, cents: Math.max(0, v.cents), count: v.count, previousCents: before, changePct: change(v.cents, before) };
         }),
     });
   }

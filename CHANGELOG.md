@@ -5,6 +5,25 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-01
+### Added
+- **Get started and monthly check-in** at the top of the Dashboard: five setup steps that tick themselves ("3 of 5
+  done"), then a short check-in on each month's first 7 days (new transactions, last month's Other, bill questions,
+  last month, this month's budgets). Each row opens its screen; hide either in a click, and Settings → Notifications
+  and reminders turns the check-in off.
+- **Plan grades** at the top of Your money habits (Insights): Weak, Fair, Good or Excellent on your savings rate, needs,
+  emergency fund (checking and savings over a month of essentials) and how much is categorized, each with why, what the
+  next level takes in money, and a link to act on it. The thresholds are in the FAQ.
+### Fixed
+- A charge waiting on "New price?" is easy to find in Recurrings: its bill's row says **⚠ New price?** in amber, and
+  To review lists it with the two prices and opens the bill to answer (it was only asked inside the bill's page).
+- The Dashboard's bill count matches Recurrings' To review, including "Do they pay it back?" questions.
+- Recurrings' look-alike check in the browser preview groups each bill's charges once instead of once per pair of
+  bills (141 ms to 6 ms on the medium benchmark data).
+- A bill's history includes the months before its current price: earlier charges with its name, one per period on its
+  rhythm, at up to twice or half the price that followed, join the bill and add their price steps (a gym membership
+  that changed plans showed only the months since).
+
 ## [0.21.0] - 2026-12-01
 ### Added
 - **Copy for AI**: on the Dashboard's Monthly spending card (or "copy" in ⌘K), copies this month so far or last month

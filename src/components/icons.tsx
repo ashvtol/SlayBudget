@@ -44,6 +44,7 @@ export const IconEqual = make('Equal', <path d="M4 6.5h8M4 9.5h8" />);
 export const IconChevronDown = make('ChevronDown', <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />);
 export const IconChevronRight = make('ChevronRight', <path d="m6.5 4.5 3.5 3.5-3.5 3.5" />);
 export const IconChevronLeft = make('ChevronLeft', <path d="m9.5 4.5-3.5 3.5 3.5 3.5" />);
+export const IconWarning = make('Warning', <><path d="M8 2.2 14.3 13H1.7z" strokeLinejoin="round" /><path d="M8 6.4v3.2" /><circle cx="8" cy="11.4" r=".45" fill="currentColor" /></>);
 export const IconTriangleDown = make('TriangleDown', <path d="M4.5 6h7L8 10.5z" fill="currentColor" stroke="none" />);
 export const IconTriangleRight = make('TriangleRight', <path d="M6 4.5v7L10.5 8z" fill="currentColor" stroke="none" />);
 export const IconClose = make('Close', <path d="m4 4 8 8M12 4l-8 8" />);

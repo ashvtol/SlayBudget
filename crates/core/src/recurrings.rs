@@ -867,7 +867,9 @@ pub fn link_unlinked(conn: &Connection) -> Result<usize> {
         .filter(|c| c.recurring_id.is_none())
         .map(|c| c.id)
         .collect();
-    match_new(conn, &ids)
+    let linked = match_new(conn, &ids)?;
+    // Then charges from before a bill's first one, at an older price.
+    Ok(linked + crate::price_changes::join_earlier_prices(conn)?)
 }
 
 fn title_case(key: &str) -> String {

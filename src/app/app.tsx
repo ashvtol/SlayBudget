@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { trackCheckInVisits } from '@/features/checklist/checklist-store';
 import { usePriceStore } from '@/features/prices/price-store';
 import { KeptScreen } from './shell/screen';
 import type { SectionId } from '@/lib/stores/nav-store';
@@ -62,6 +63,8 @@ export function App() {
     void loadTheme();
     void useDisplayStore.getState().load();
     const stopHideShortcut = toggleAmountsOnShortcut();
+    // Opening Cash flow or Categories ticks this month's check-in.
+    const stopCheckIn = trackCheckInVisits();
     // Statements in the watched folder (and Downloads, if on): imported in the background now and every few minutes,
     // through the same import as a file you drop in. Then reminders.
     const background = useBackgroundImports;
@@ -84,6 +87,7 @@ export function App() {
     return () => {
       clearInterval(timer);
       stopHideShortcut();
+      stopCheckIn();
     };
   }, [loadTheme, loadProfiles]);
 

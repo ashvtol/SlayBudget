@@ -1922,10 +1922,18 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       const words = (b: SavedRecurring) => `${b.name} ${b.pattern}`.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !GENERIC.has(w));
       const related = (a: SavedRecurring, b: SavedRecurring) =>
         words(a).some((x) => words(b).some((y) => x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x)))));
+      // Each bill's charges, oldest first: grouped once, not once per pair of bills.
+      const charges = new Map<number, Transaction[]>();
+      for (const t of transactions) {
+        if (t.recurringId == null || !isCandidate(t)) continue;
+        const list = charges.get(t.recurringId) ?? [];
+        list.push(t);
+        charges.set(t.recurringId, list);
+      }
+      for (const list of charges.values()) list.sort((x, y) => x.postedOn.localeCompare(y.postedOn));
       const renamed = (a: SavedRecurring, b: SavedRecurring) => {
         if (a.frequency !== b.frequency) return false;
-        const of = (id: number) => transactions.filter((t) => t.recurringId === id && isCandidate(t)).sort((x, y) => x.postedOn.localeCompare(y.postedOn));
-        const [ca, cb] = [of(a.id), of(b.id)];
+        const [ca, cb] = [charges.get(a.id) ?? [], charges.get(b.id) ?? []];
         if (!ca.length || !cb.length) return false;
         const [aFirst, aLast, bFirst, bLast] = [ca[0].postedOn, ca.at(-1)!.postedOn, cb[0].postedOn, cb.at(-1)!.postedOn];
         const gap = aLast < bFirst ? [aLast, bFirst] : bLast < aFirst ? [bLast, aFirst] : null;
@@ -1944,7 +1952,7 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
         return related(a, b) || (samePrice && sameDay);
       };
       const fitsChargesOf = (rule: SavedRecurring, other: SavedRecurring) =>
-        transactions.some((t) => t.recurringId === other.id && isCandidate(t) && nameFits(rule, t));
+        (charges.get(other.id) ?? []).some((t) => nameFits(rule, t));
       const out: [number, number][] = [];
       bills.forEach((a, i) => {
         for (const b of bills.slice(i + 1)) {

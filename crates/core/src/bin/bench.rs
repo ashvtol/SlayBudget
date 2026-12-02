@@ -227,6 +227,16 @@ fn main() {
                 }),
             ),
             (
+                // Charges from before a bill's first one at an older price (runs each time the app opens).
+                "core.join_earlier_prices",
+                Box::new(|| {
+                    read(&base, |c| {
+                        price_changes::join_earlier_prices(c)?;
+                        Ok(())
+                    })
+                }),
+            ),
+            (
                 "core.net_worth",
                 Box::new(|| {
                     read(&base, |c| {

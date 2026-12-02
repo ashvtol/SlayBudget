@@ -1,10 +1,10 @@
 // Everything the Copilot-style Recurrings screen shows: this month vs future
 // bills, what is left to pay, and per-bill rules, timeline and history.
 
-import type { Recurring, Transaction } from '@/lib/types';
+import type { PriceCheck, Recurring, Transaction } from '@/lib/types';
 import { cleanMerchant } from '@/lib/merchant';
 import { countsOn } from '@/lib/analytics';
-import { pairAcrossBills } from '@/features/recurrings/bill-credits';
+import { pairAcrossBills, suggestPayback, type PaybackSuggestion } from '@/features/recurrings/bill-credits';
 import { trendFrom, type SpendTrend } from './spend-trend';
 import { buildOutlook, type Outlook, type OutlookBill } from './recurring-outlook';
 import { isEnded, isSpread, monthlyShareCents, paymentsLeft, savedByNowCents, setAsideBill } from './set-aside';
@@ -271,3 +271,63 @@ export function buildRecurrings(input: {
     statementsEndOn: newest != null && newest < monthStart ? newest : null,
   };
 }
+
+/** Look-alike pairs joined into groups: three copies of one bill are one suggestion, not three. Each group lists its
+ *  bills oldest first (pairs come older first), with the pairs that made it. */
+export function groupLookAlikes(pairs: [number, number][]): { ids: number[]; pairs: [number, number][] }[] {
+  const groupOf = new Map<number, { ids: number[]; pairs: [number, number][] }>();
+  const groups: { ids: number[]; pairs: [number, number][] }[] = [];
+  for (const [a, b] of pairs) {
+    let g = groupOf.get(a) ?? groupOf.get(b);
+    const h = groupOf.get(b);
+    if (!g) {
+      g = { ids: [], pairs: [] };
+      groups.push(g);
+    } else if (h && h !== g) {
+      for (const id of h.ids) {
+        g.ids.push(id);
+        groupOf.set(id, g);
+      }
+      g.pairs.push(...h.pairs);
+      groups.splice(groups.indexOf(h), 1);
+    }
+    for (const id of [a, b]) {
+      if (!groupOf.has(id) || groupOf.get(id) !== g) {
+        if (!g.ids.includes(id)) g.ids.push(id);
+        groupOf.set(id, g);
+      }
+    }
+    g.pairs.push([a, b]);
+  }
+  return groups;
+}
+
+/** What Recurrings' To review asks: look-alike bills to merge (one question per group), "Do they pay it back?" for bills
+ *  whose charges keep getting matching credits, and "New price?" for charges waiting on their bill. The Dashboard counts
+ *  the same, so the two never disagree. */
+export interface ReviewItems {
+  lookAlikes: number;
+  paybacks: ({ item: RecurringItem; id: number } & PaybackSuggestion)[];
+  asks: { check: PriceCheck; item: RecurringItem }[];
+}
+
+export function reviewItems(
+  model: RecurringsModel,
+  src: { recurring: Recurring[]; transactions: Transaction[]; lookAlikes: [number, number][]; checks: PriceCheck[] },
+): ReviewItems {
+  const all = [...model.thisMonth, ...model.future, ...model.stale, ...model.paused, ...model.archived];
+  const paybacks = all.flatMap((i) => {
+    const s = i.recurring.saved;
+    if (!s || s.paidBackBy != null || s.status === 'archived') return [];
+    const hit = suggestPayback(i.charges, src.transactions);
+    return hit ? [{ item: i, id: s.id, ...hit }] : [];
+  });
+  const lookAlikes = groupLookAlikes(src.lookAlikes).filter((g) => g.ids.every((id) => src.recurring.some((r) => r.saved?.id === id))).length;
+  const asks = src.checks.flatMap((c) => {
+    const item = all.find((i) => i.recurring.saved?.id === c.recurringId);
+    return item ? [{ check: c, item }] : [];
+  });
+  return { lookAlikes, paybacks, asks };
+}
+
+export const reviewCount = (r: ReviewItems) => r.lookAlikes + r.paybacks.length + r.asks.length;

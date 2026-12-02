@@ -171,3 +171,17 @@ describe('groupLabelFits', () => {
     expect(groupLabelFits(60, 'Transportation')).toBe(false);
   });
 });
+
+describe('merchants by the name you see', () => {
+  it('two statement spellings of one merchant are one merchant in the map and its top merchants', () => {
+    const rows = [
+      tx('2026-11-03', -2000, 11, 'amazon.com'),
+      tx('2026-11-04', -3000, 11, 'amzn mktp us'),
+      tx('2026-10-05', -1000, 11, 'amzn mktp us'), // previous period
+    ];
+    const m = buildSpendMap({ transactions: rows, categories, groups, window, previous: previousWindow(window) });
+    const tile = m.groups.flatMap((g) => g.children).find((c) => c.name === 'Groceries')!;
+    expect(tile.topMerchants).toEqual([{ name: 'Amazon', cents: 5000 }]);
+    expect(tile.merchants.map((x) => [x.name, x.cents, x.count, x.previousCents])).toEqual([['Amazon', 5000, 2, 1000]]);
+  });
+});

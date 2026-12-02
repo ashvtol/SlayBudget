@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { markLookedBack } from '@/features/checklist/checklist-store';
 import { ipc } from '@/lib/ipc';
 import { MONTH_START_SETTING, readStartDay } from '@/lib/cycle';
 import { SPREAD_BILLS_SETTING } from '@/lib/types';
@@ -49,6 +50,8 @@ export async function copyMonthForAI(which: AIMonth): Promise<string> {
     useCurrencyStore.getState().displayCurrency,
   );
   await copyText(text);
+  // Copying a month for AI counts as this month's look back.
+  void markLookedBack();
   return month;
 }
 

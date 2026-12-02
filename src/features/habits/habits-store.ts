@@ -2,6 +2,7 @@
 // Insights and the Dashboard so a choice made on one shows on the other.
 
 import { MONTH_START_SETTING, readStartDay } from '@/lib/cycle';
+import { cashOf, spendingOf } from './plan-grades';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { ipc } from '@/lib/ipc';
@@ -47,6 +48,10 @@ interface HabitsState {
   categories: Category[];
   recurring: Recurring[];
   hasSavings: boolean;
+  /** For Plan grades: checking and savings balances plus Cash assets (null: none), and the last 12 complete months'
+   *  spending with the part in Other. */
+  cashCents: number | null;
+  gradeSpending: { spendingCents: number; otherCents: number };
   tags: Tag[];
   /** What to watch: categories switched off, and tags ignored. */
   unwatched: number[];
@@ -117,6 +122,8 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   categories: [],
   recurring: [],
   hasSavings: false,
+  cashCents: null,
+  gradeSpending: { spendingCents: 0, otherCents: 0 },
   tags: [],
   unwatched: [],
   ignored: [],
@@ -163,7 +170,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
   async loadData(profileId, today) {
     // A year and a month of rows is enough for each bill's latest charge and the credit paired with it.
     const from = `${Number(today.slice(0, 4)) - 1}-${today.slice(5, 7)}-01`;
-    const [data, categories, recurring, sources, plan, statuses, saved, rows, tags, start] = await Promise.all([
+    const [data, categories, recurring, sources, plan, statuses, saved, rows, tags, start, worth] = await Promise.all([
       ipc().moneyHabits(profileId, today),
       ipc().listCategories(),
       ipc().analyticsRecurring(profileId, today),
@@ -174,6 +181,7 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
       ipc().listTransactions({ profileId, from, to: today }),
       ipc().listTags(),
       ipc().getSetting(MONTH_START_SETTING),
+      ipc().netWorth(profileId, today),
     ]);
     const bills = buildRecurrings({
       recurring: saved,
@@ -184,7 +192,11 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
     // Each category's budget this month, as Categories shows it (overrides and shared group budgets included).
     const month = budgetsForMonth(plan, categories, data.currentMonth).categories;
     const budgets = Object.fromEntries(month.filter((c) => c.budgetCents != null).map((c) => [c.id, c.budgetCents]));
-    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, startDay: readStartDay(start), bills, hasSavings: sources.some((s) => s.accountType === 'savings') });
+    set({ loadedFor: { profileId, today }, tags, data, categories, recurring, budgets, statuses, startDay: readStartDay(start), bills,
+      hasSavings: sources.some((s) => s.accountType === 'savings'),
+      cashCents: cashOf(worth),
+      gradeSpending: spendingOf(rows, categories, data.currentMonth),
+    });
   },
   async setStyle(style) {
     set({ style });

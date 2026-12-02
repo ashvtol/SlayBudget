@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupLookAlikes } from './recurring-page';
+import { groupLookAlikes } from './recurrings-model';
 
 describe('groupLookAlikes', () => {
   it('joins pairs that share a bill into one group, oldest first', () => {

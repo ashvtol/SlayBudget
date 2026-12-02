@@ -29,8 +29,8 @@ Build order:
 3. `brokerage-import`
 4. `price-updates`, then `investments-view`
 5. `ask-local`: Copy for AI only (built); the question box is parked
-6. The picks from the backlog (yes, 2026-12-01), each with a short spec when its turn comes: FX tolerance check first,
-   then Plan grades, Get started checklist, Budget from a pasted list, Projected month-end, Overspending without shame
+6. The picks from the backlog (yes, 2026-12-01), each with a short spec when its turn comes (the FX tolerance check is
+   done, no change needed): Plan grades, Get started checklist, Budget from a pasted list, Projected month-end, Overspending without shame
 
 `set-aside` (added 2026-11-29, approved in another chat): its approved design is
 [docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md](../docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md);
@@ -39,8 +39,10 @@ converted to [SPEC-set-aside.md](SPEC-set-aside.md), approved and built; shipped
 Anytime (small jobs, no spec needed):
 
 - **Hide amounts:** one switch and a shortcut that mask every amount as "•••". Shipped in 0.20.0.
-- **FX tolerance in bill matching:** first check on real data that foreign-currency subscriptions still join their bill
-  when the converted amount moves; only if they don't, allow a range (Liquify uses −2% to +12%).
+- **FX tolerance in bill matching:** checked on real data 2026-12-01, no change needed. A saved bill takes charges within
+  ±35% of its usual amount (at least $5), so a foreign subscription whose converted amount drifts (a CAD plan moving
+  by cents) joins every month, and "New price?" only asks outside that range. Only a range narrowed by hand could miss
+  one.
 
 Later or maybe (moved into the build order as step 6, 2026-12-01):
 

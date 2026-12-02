@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ChecklistCard } from '@/features/checklist/checklist-card';
+import { useChecklistStore } from '@/features/checklist/checklist-store';
+import { useProfileStore } from '@/lib/stores/profile-store';
+import { useScreen } from '@/app/shell/screen';
 import { CopyForAI } from './copy-for-ai-button';
 import { CategoryIcon } from '@/components/category-icon';
 import { Page } from '@/app/shell/page';
@@ -22,10 +26,21 @@ import { openTarget } from '@/features/notifications/route';
 export function DashboardPage() {
   const data = useDashboardData();
   const go = useNavStore((s) => s.go);
+  // Get started or this month's check-in: recounted each time the Dashboard is shown.
+  const profileId = useProfileStore((s) => s.activeProfileId);
+  const today = useAnalyticsStore((s) => s.today);
+  const { activation } = useScreen();
+  useEffect(() => {
+    void useChecklistStore.getState().load(profileId, today);
+  }, [profileId, today, activation]);
+  // Drawn when both are in, so the cards never move down when the checklist arrives.
+  const checklistLoaded = useChecklistStore((s) => s.loaded);
+  const ready = data != null && checklistLoaded;
 
   return (
     <Page title="Dashboard">
-      {data && (
+      {ready && <ChecklistCard />}
+      {ready && data && (
         <div className="grid grid-cols-2 items-start gap-8">
           <div className="flex flex-col gap-8">
             <MonthlySpending month={data.model.month} onLink={() => go('transactions')} />

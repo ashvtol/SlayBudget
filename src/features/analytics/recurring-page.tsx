@@ -5,7 +5,7 @@ import { SplitPage } from '@/app/shell/page';
 import { useNavStore } from '@/lib/stores/nav-store';
 import { CategoryPill } from '@/components/category-pill';
 import { Money } from '@/components/money';
-import { IconCheck, IconMore, IconPlus, IconTriangleDown, IconTriangleRight } from '@/components/icons';
+import { IconCheck, IconMore, IconPlus, IconTriangleDown, IconTriangleRight, IconWarning } from '@/components/icons';
 import { ToolbarButton } from '@/components/toolbar-button';
 import { Button } from '@/components/button';
 import { Modal, NewRecurringDialog, RecurringForm } from '@/features/recurrings/recurring-form';
@@ -18,13 +18,13 @@ import type { BillPriceChange, Category, NewRecurring, PriceChange, PriceCheck, 
 import { PriceCheckBox } from '@/features/recurrings/price-check-box';
 import { InfoButton } from '@/features/transactions/statement-box';
 import { openTarget } from '@/features/notifications/route';
-import { suggestPayback, type PaybackSuggestion } from '@/features/recurrings/bill-credits';
+import type { PaybackSuggestion } from '@/features/recurrings/bill-credits';
 import { formatMoney, formatWholeMoney } from '@/lib/format';
 import { useCurrencyStore } from '@/features/currency/currency-store';
 import { RecurringOutlookStrip } from './recurring-outlook-strip';
 import { useAnalyticsStore } from './analytics-store';
 import { RecurringSummary } from './recurring-summary';
-import { buildRecurrings, ordinalDay, type RecurringItem } from './recurrings-model';
+import { buildRecurrings, groupLookAlikes, ordinalDay, reviewItems, type RecurringItem } from './recurrings-model';
 
 const CADENCE_LABEL: Record<Recurring['cadence'], string> = {
   weekly: 'Weekly',
@@ -200,17 +200,11 @@ export function RecurringPage() {
   useEffect(() => {
     if (intent?.target.kind === 'recurring' && intent.seq === handledIntent) clearIntent();
   }, [intent, handledIntent, clearIntent]);
-  // Bills nobody has said are or aren't paid back, whose charges keep getting matching credits.
-  const paybacks = src
-    ? all.flatMap((i) => {
-        const s = i.recurring.saved;
-        if (!s || s.paidBackBy != null || s.status === 'archived') return [];
-        const hit = suggestPayback(i.charges, src.transactions);
-        return hit ? [{ item: i, id: s.id, ...hit }] : [];
-      })
-    : [];
-  // Look-alike bills to merge, as LookAlikes shows them (one question per group of copies).
-  const lookAlikeCount = src ? groupLookAlikes(src.lookAlikes).filter((g) => g.ids.every((id) => src.recurring.some((r) => r.saved?.id === id))).length : 0;
+  // To review: look-alikes, "Do they pay it back?" and "New price?" (the Dashboard counts the same).
+  const review = useMemo(() => (src && model ? reviewItems(model, src) : null), [src, model]);
+  const paybacks = review?.paybacks ?? [];
+  const lookAlikeCount = review?.lookAlikes ?? 0;
+  const asks = review?.asks ?? [];
   const current = all.find((i) => i.key === selected) ?? all[0];
   const saved = current?.recurring.saved ?? null;
 
@@ -261,9 +255,10 @@ export function RecurringPage() {
             ) : (
               <>
                 <RecurringSummary model={model} today={today} />
-                {(lookAlikeCount > 0 || paybacks.length > 0) && (
+                {(lookAlikeCount > 0 || paybacks.length > 0 || asks.length > 0) && (
                   <section aria-label="To review" className="flex flex-col gap-3 rounded-[10px] border px-5 py-4" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-                    <h2 className="label-caps m-0" style={{ color: 'var(--muted)' }}>{`To review · ${lookAlikeCount + paybacks.length}`}</h2>
+                    <h2 className="label-caps m-0" style={{ color: 'var(--muted)' }}>{`To review · ${lookAlikeCount + paybacks.length + asks.length}`}</h2>
+                {asks.length > 0 && <PriceAsks asks={asks} currency={displayCurrency} onOpen={setSelected} />}
                 {src.lookAlikes.length > 0 && (
                   <LookAlikes
                     pairs={src.lookAlikes}
@@ -385,6 +380,33 @@ export function RecurringPage() {
   );
 }
 
+/** "New price?" questions in To review: one line each, opening the bill where it's asked. */
+function PriceAsks({ asks, currency, onOpen }: { asks: { check: PriceCheck; item: RecurringItem }[]; currency: string; onOpen: (key: string) => void }) {
+  return (
+    <ul aria-label="New price?" className="m-0 flex list-none flex-col gap-1.5 p-0">
+      {asks.map(({ check: c, item }) => {
+        const text = `${item.rules.name}: ${formatMoney(c.newCents, currency)}, usually ${formatMoney(c.oldCents, currency)}`;
+        return (
+          <li key={c.id} className="flex items-center gap-2 text-[13px]">
+            <span className="flex shrink-0" style={{ color: 'var(--warn)' }}>
+              <IconWarning size={13} aria-hidden="true" />
+            </span>
+            <button type="button" aria-label={text} onClick={() => onOpen(item.key)} className="flex flex-1 items-center gap-2 text-left hover:opacity-80">
+              <span className="font-semibold">{item.rules.name}</span>
+              <span style={{ color: 'var(--muted)' }}>
+                <span style={{ color: 'var(--warn)' }}>New price?</span> {formatMoney(c.newCents, currency)}, usually {formatMoney(c.oldCents, currency)}
+              </span>
+              <span className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
+                Answer <span aria-hidden="true">›</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MenuItem({ children, onClick, danger = false }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
   return (
     <button type="button" role="menuitem" onClick={onClick} className="flex h-[28px] w-full items-center rounded-md px-2 text-left text-[13px] hover:bg-[var(--hover)]" style={{ color: danger ? 'var(--neg)' : 'var(--text)' }}>
@@ -416,35 +438,6 @@ function Suggestions({ items, onAdd, onDismiss }: { items: Recurring[]; onAdd: (
   );
 }
 
-/** Look-alike pairs joined into groups: three copies of one bill are one suggestion, not three. Each group lists its
- *  bills oldest first (pairs come older first), with the pairs that made it. */
-export function groupLookAlikes(pairs: [number, number][]): { ids: number[]; pairs: [number, number][] }[] {
-  const groupOf = new Map<number, { ids: number[]; pairs: [number, number][] }>();
-  const groups: { ids: number[]; pairs: [number, number][] }[] = [];
-  for (const [a, b] of pairs) {
-    let g = groupOf.get(a) ?? groupOf.get(b);
-    const h = groupOf.get(b);
-    if (!g) {
-      g = { ids: [], pairs: [] };
-      groups.push(g);
-    } else if (h && h !== g) {
-      for (const id of h.ids) {
-        g.ids.push(id);
-        groupOf.set(id, g);
-      }
-      g.pairs.push(...h.pairs);
-      groups.splice(groups.indexOf(h), 1);
-    }
-    for (const id of [a, b]) {
-      if (!groupOf.has(id) || groupOf.get(id) !== g) {
-        if (!g.ids.includes(id)) g.ids.push(id);
-        groupOf.set(id, g);
-      }
-    }
-    g.pairs.push([a, b]);
-  }
-  return groups;
-}
 
 /** "A, B and C". */
 const listNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
@@ -826,6 +819,12 @@ function BillList({
                     ? ` · ${i.left} left`
                     : yearly?.has(i.key) && ` · ${formatWholeMoney(yearly.get(i.key) ?? 0, currency)} a year`}
               </span>
+              {src.checks.some((c) => c.recurringId === i.recurring.saved?.id) && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--warn)' }} title="A charge is waiting: is it this bill at a new price? Open the bill to answer.">
+                  <IconWarning size={12} aria-hidden="true" />
+                  New price?
+                </span>
+              )}
               {i.ended ? (
                 <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--muted)' }} title="Past its last payment">
                   Ended

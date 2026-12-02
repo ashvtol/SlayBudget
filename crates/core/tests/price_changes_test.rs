@@ -816,3 +816,81 @@ fn confirming_a_charge_that_is_not_a_bills_or_has_no_charge_before_says_why() {
         .unwrap();
     assert!(price_changes::confirm_charge_price(&db.conn, first.id).is_err());
 }
+
+// ---- Earlier prices: charges from before a bill's first one, at an older price (a plan you were on before). ----
+
+#[test]
+fn earlier_charges_on_the_bills_rhythm_at_an_older_price_join_it_with_their_price_history() {
+    let db = Db::setup();
+    // $30.00 in January to March, $35.00 in April and May (both outside today's $14.41 to $29.81), then $22.11.
+    let mut earlier = Vec::new();
+    for m in 1..=3 {
+        earlier.push(db.charge(&format!("2026-{m:02}-05"), CLAUDE, 3000));
+    }
+    for m in 4..=5 {
+        earlier.push(db.charge(&format!("2026-{m:02}-06"), CLAUDE, 3500));
+    }
+    let bill = db.anthropic();
+    db.import_done();
+    for tx in &earlier {
+        assert_eq!(
+            db.linked(*tx),
+            Some(bill),
+            "each earlier month joins the bill"
+        );
+    }
+    assert_eq!(
+        price_changes::history(&db.conn, bill).unwrap(),
+        vec![
+            PriceChange {
+                changed_on: "2026-06-05".into(),
+                from_cents: 3500,
+                to_cents: 2211
+            },
+            PriceChange {
+                changed_on: "2026-04-06".into(),
+                from_cents: 3000,
+                to_cents: 3500
+            },
+        ]
+    );
+    assert!(db.open().is_empty(), "nothing to ask: these are history");
+    // Opening the app again changes nothing.
+    recurrings::link_unlinked(&db.conn).unwrap();
+    assert_eq!(price_changes::history(&db.conn, bill).unwrap().len(), 2);
+}
+
+#[test]
+fn earlier_charges_off_the_rhythm_far_from_the_price_or_after_a_long_gap_stay_out() {
+    let db = Db::setup();
+    let one_off = db.charge("2026-05-19", CLAUDE, 3000); // mid-month, between two periods' charges
+    let on_rhythm = db.charge("2026-05-05", CLAUDE, 3000);
+    let far_price = db.charge("2026-04-05", CLAUDE, 9000); // four times the price after it
+    let after_gap = db.charge("2025-10-05", CLAUDE, 3000); // months before anything else
+    let bill = db.anthropic();
+    db.import_done();
+    assert_eq!(db.linked(on_rhythm), Some(bill));
+    assert_eq!(db.linked(one_off), None);
+    assert_eq!(
+        db.linked(far_price),
+        None,
+        "too far from the price that followed"
+    );
+    assert_eq!(
+        db.linked(after_gap),
+        None,
+        "the run stops at the first break"
+    );
+}
+
+#[test]
+fn an_earlier_charge_you_took_off_the_bill_stays_off() {
+    let db = Db::setup();
+    let earlier = db.charge("2026-05-05", CLAUDE, 3000);
+    let bill = db.anthropic();
+    db.import_done();
+    assert_eq!(db.linked(earlier), Some(bill));
+    recurrings::unlink(&db.conn, earlier).unwrap();
+    db.import_done();
+    assert_eq!(db.linked(earlier), None);
+}

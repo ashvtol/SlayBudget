@@ -314,3 +314,18 @@ describe('price changes on the Recurrings page', () => {
     expect(up.style.color).toBe('var(--pos)');
   });
 });
+
+describe('an open "New price?" is easy to find in Recurrings', () => {
+  it('the bill row says "New price?" (a dot and the words), and To review lists it and opens the bill', async () => {
+    const user = userEvent.setup();
+    seed();
+    await renderRecurrings();
+    const row = await screen.findByRole('listitem', { name: 'Anthropic Claude' });
+    expect(within(row).getByText('New price?')).toBeInTheDocument();
+    const review = screen.getByRole('region', { name: 'To review' });
+    expect(within(review).getByRole('heading')).toHaveTextContent('To review · 1');
+    const ask = within(review).getByRole('button', { name: /Anthropic Claude: \$100\.18, usually \$22\.11/ });
+    await user.click(ask);
+    expect(await screen.findByRole('region', { name: 'Possible new price' })).toBeInTheDocument();
+  });
+});

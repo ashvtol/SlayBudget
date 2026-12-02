@@ -1,6 +1,9 @@
 //! Recurring bills that change price. After an import, a charge whose name fits a bill but whose amount is outside the
 //! bill's range (higher or lower) is asked about once: "Is this the same subscription at a new price?". Answers move
 //! the bill to the new price (with a price history), note a one-off, or start a separate bill.
+//!
+//! Charges from before a bill's first one, at an older price (the plan you were on before), join it without asking
+//! when they keep the bill's rhythm: see `join_earlier_prices`.
 
 use crate::analytics::recurring::Cadence;
 use crate::error::{CoreError, Result};
@@ -556,4 +559,104 @@ pub fn confirm_charge_price(conn: &Connection, tx_id: TransactionId) -> Result<(
         )?;
         Ok(())
     })
+}
+
+/// How far an earlier price may be from the one after it: up to twice, or down to half.
+const EARLIER_PRICE_FACTOR: i64 = 2;
+
+/// Charges from before each bill's first one, at an older price, join it with their price history: walking back from
+/// the bill's first charge, a charge with the bill's name one period earlier (give or take a quarter of a period; or
+/// two periods, for a missed statement) at up to twice or down to half the price after it continues the bill. The run
+/// stops at the first break. Each change of price becomes a step in the bill's history. Charges you took off a bill
+/// are never candidates. Returns how many charges joined.
+pub fn join_earlier_prices(conn: &Connection) -> Result<usize> {
+    let bills: Vec<SavedRecurring> = recurrings::list(conn)?
+        .into_iter()
+        .filter(|s| s.status != Status::Archived && s.frequency != Cadence::Once)
+        .collect();
+    let all = recurrings::candidates(conn, None)?;
+    let mut joined = 0;
+    for bill in &bills {
+        let Some(first) = all
+            .iter()
+            .filter(|c| c.recurring_id == Some(bill.id))
+            .min_by_key(|c| (c.posted_on, c.id))
+        else {
+            continue;
+        };
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap_or_default();
+        let period = (bill.frequency.next_after(start) - start).num_days();
+        let slack = (period / 4).max(2);
+        let pool: Vec<&recurrings::Candidate> = all
+            .iter()
+            .filter(|c| {
+                c.recurring_id.is_none()
+                    && c.posted_on < first.posted_on
+                    && recurrings::name_fits(bill, c)
+                    && recurrings::payee_fits(bill, c)
+            })
+            .collect();
+        // Walk back one period at a time from the first charge.
+        let mut run: Vec<(&recurrings::Candidate, i64)> = Vec::new();
+        let (mut date, mut cents) = (first.posted_on, -first.amount_cents);
+        loop {
+            let price_ok = |c: &recurrings::Candidate| {
+                let size = -c.amount_cents;
+                size * EARLIER_PRICE_FACTOR >= cents && size <= cents * EARLIER_PRICE_FACTOR
+            };
+            let found = [1, 2].iter().find_map(|n| {
+                let target = date - chrono::Duration::days(period * n);
+                pool.iter()
+                    .filter(|c| (c.posted_on - target).num_days().abs() <= slack && price_ok(c))
+                    .min_by_key(|c| ((c.posted_on - target).num_days().abs(), c.id))
+            });
+            let Some(c) = found else { break };
+            if run.iter().any(|(r, _)| r.id == c.id) {
+                break;
+            }
+            date = c.posted_on;
+            cents = -c.amount_cents;
+            run.push((c, cents));
+        }
+        if run.is_empty() {
+            continue;
+        }
+        // Oldest first: each change of price, up to the bill's first charge.
+        run.reverse();
+        let mut steps: Vec<(String, i64, i64)> = Vec::new();
+        let prices: Vec<(chrono::NaiveDate, i64)> = run
+            .iter()
+            .map(|(c, cents)| (c.posted_on, *cents))
+            .chain(std::iter::once((first.posted_on, -first.amount_cents)))
+            .collect();
+        for w in prices.windows(2) {
+            if !same_amount(w[0].1, w[1].1) {
+                steps.push((w[1].0.to_string(), w[0].1, w[1].1));
+            }
+        }
+        crate::db::atomically(conn, |tx| {
+            for (c, _) in &run {
+                tx.execute(
+                    "UPDATE transactions SET recurring_id = ?1 WHERE id = ?2 AND recurring_id IS NULL",
+                    params![bill.id, c.id],
+                )?;
+            }
+            for (on, from, to) in &steps {
+                tx.execute(
+                    "INSERT INTO recurring_prices (recurring_id, changed_on, from_cents, to_cents)
+                     SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS
+                       (SELECT 1 FROM recurring_prices WHERE recurring_id = ?1 AND changed_on = ?2)",
+                    params![bill.id, on, from, to],
+                )?;
+            }
+            Ok(())
+        })?;
+        joined += run.len();
+    }
+    Ok(joined)
+}
+
+/// The same price, give or take tax rounding (a cent or two, or 1%).
+fn same_amount(a: i64, b: i64) -> bool {
+    (a - b).abs() <= (a.abs() / 100).max(2)
 }

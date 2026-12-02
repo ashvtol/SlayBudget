@@ -162,3 +162,18 @@ describe('a paid-back bill in the This month list', () => {
     expect(r).not.toHaveTextContent('back');
   });
 });
+
+describe('the Dashboard counts what Recurrings asks', () => {
+  it('"Do they pay it back?" counts in Confirm your bills, the same number To review shows', async () => {
+    await seed(false);
+    const { useChecklistStore } = await import('@/features/checklist/checklist-store');
+    await useChecklistStore.getState().load(null, '2026-11-15');
+    const bills = useChecklistStore.getState().card!.steps.find((s) => s.id === 'bills')!;
+    await renderRecurrings();
+    const review = await screen.findByRole('region', { name: 'To review' });
+    const shown = Number(within(review).getByRole('heading').textContent!.match(/\d+/)![0]);
+    const suggested = (await ipc().recurringSuggestions(null)).length;
+    expect(shown).toBeGreaterThan(0);
+    expect(bills.count).toBe(`${shown + suggested} to review`);
+  });
+});

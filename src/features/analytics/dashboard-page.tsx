@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyForAI } from './copy-for-ai-button';
 import { CategoryIcon } from '@/components/category-icon';
 import { Page } from '@/app/shell/page';
 import { Card } from '@/components/card';
@@ -68,6 +69,9 @@ function MonthlySpending({ month, onLink }: { month: DashboardModel['month']; on
       </div>
       <div className="mt-2">
         <PaceLine daily={month.daily} daysInMonth={month.daysInMonth} budgetCents={month.freeBudgetCents} month={month.firstDay.slice(0, 7)} firstDay={month.firstDay} height={170} />
+      </div>
+      <div className="mt-3 flex justify-end">
+        <CopyForAI />
       </div>
     </Card>
   );

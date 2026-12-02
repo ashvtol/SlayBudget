@@ -6,6 +6,7 @@ import type { Category, Source, Transaction } from '@/lib/types';
 import { SearchResults } from './search-results';
 import { useSearchStore } from './search-store';
 import { openSearchWindow } from './open-window';
+import { copyMonthForAI, meansCopyForAI } from '@/features/analytics/copy-for-ai-button';
 
 /** Command-palette search overlay. Opens on Cmd/Ctrl+K or Cmd/Ctrl+F. */
 export function SearchPalette() {
@@ -83,6 +84,30 @@ export function SearchPalette() {
           </button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
+          {meansCopyForAI(query) && (
+            <div className="py-1" style={{ borderBottom: '1px solid var(--line)' }}>
+              {(
+                [
+                  ['last', 'Copy last month for AI'],
+                  ['this', 'Copy this month so far for AI'],
+                ] as const
+              ).map(([which, label]) => (
+                <button
+                  key={which}
+                  type="button"
+                  aria-label={label}
+                  onClick={() => void copyMonthForAI(which).then(closePalette)}
+                  className="flex w-full items-center justify-between px-4 py-2 text-left text-[13px] hover:bg-[var(--hover)]"
+                  style={{ color: 'var(--text)' }}
+                >
+                  {label}
+                  <span className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
+                    Plain text for any chatbot · sends nothing
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <SearchResults results={results} categoriesById={categoriesById} sourcesById={sourcesById} query={query} onPick={pick} />
         </div>
       </div>

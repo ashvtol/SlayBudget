@@ -19,6 +19,14 @@ export function formatCurrency(value: number, currency: string, opts: Intl.Numbe
   return new Intl.NumberFormat(locale ?? localeFor(currency), { ...opts, style: 'currency', currency }).format(value);
 }
 
+/** An amount for text copied out of the app (Copy for AI): always the real amount, since Hide amounts only covers the
+ *  screen. Whole units unless `cents` is set; always positive (callers add any sign). */
+export function formatCopiedMoney(cents: number, currency: string, opts: { cents?: boolean } = {}): string {
+  const digits = opts.cents ? 2 : 0;
+  const units = opts.cents ? Math.abs(cents) / 100 : Math.abs(Math.round(cents / 100));
+  return new Intl.NumberFormat(localeFor(currency), { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(units);
+}
+
 /** A formatted amount in parts (its symbol, its number), hidden as no symbol and •••. */
 export function currencyParts(value: number, currency: string, opts: Intl.NumberFormatOptions = {}): Intl.NumberFormatPart[] {
   if (amountsHidden) return [{ type: 'integer', value: HIDDEN_AMOUNT }];

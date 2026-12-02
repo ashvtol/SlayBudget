@@ -18,7 +18,7 @@ unless you turn on daily prices, which sends ticker symbols only.
 | `brokerage-import` | ([spec](SPEC-brokerage-import.md), [more sources](SPEC-brokerage-import-more.md)) Shipped in 0.15.0. Holdings from brokerage and crypto files: Fidelity, Schwab, Vanguard, E*TRADE and Merrill CSVs, Kraken and Coinbase, OFX/QFX investment statements (positions), Robinhood statements; quantity, price, value, cost basis, as-of date; funds without a ticker keep their statement value | `net-worth-core`, `import-review` |
 | `price-updates` | ([spec](SPEC-price-updates.md)) Shipped in 0.16.0. Opt-in (off by default) daily closing prices for held tickers; sends ticker symbols only; values shown with their price date; never blocks or fails the app when offline | `brokerage-import` |
 | `investments-view` | ([spec](SPEC-investments-view.md)) Shipped in 0.16.0. An Investments page: total and day change, a chart, allocation by type, holdings combined across accounts, top movers, and a page per holding with its price chart and changes since the previous file; fetches and sends nothing new | `brokerage-import`, `price-updates` |
-| `ask-local` | A question box answering a fixed set of questions from the local database ("spend on X in a month", "compare two months", "my subscriptions", "biggest categories", later "my net worth"), with a chart and "Show the N transactions"; **"Copy for AI"**: one button copies a month's summary as plain text (categories, bills, budgets, biggest changes) to paste into any chatbot, the app sends nothing; later an opt-in local stdio MCP server reading the database, no network | none (gains net worth questions after `net-worth-core`) |
+| `ask-local` | **Copy for AI** built (2026-12-01): one button on the Dashboard (and "copy" in ⌘K) copies this month so far or last month as plain text (totals, categories against budgets, bills, biggest changes, top merchants) to paste into any chatbot; the app sends nothing. **The question box is parked** (later or maybe): not sure it serves what's wanted. Later, maybe, an opt-in local stdio MCP server reading the database, no network | none |
 
 Build order:
 
@@ -28,7 +28,9 @@ Build order:
 2. `net-worth-core`
 3. `brokerage-import`
 4. `price-updates`, then `investments-view`
-5. `ask-local` (independent of 2 to 4; can move earlier)
+5. `ask-local`: Copy for AI only (built); the question box is parked
+6. The picks from the backlog (yes, 2026-12-01), each with a short spec when its turn comes: FX tolerance check first,
+   then Plan grades, Get started checklist, Budget from a pasted list, Projected month-end, Overspending without shame
 
 `set-aside` (added 2026-11-29, approved in another chat): its approved design is
 [docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md](../docs/superpowers/specs/2026-11-29-set-aside-for-bills-design.md);
@@ -36,11 +38,11 @@ converted to [SPEC-set-aside.md](SPEC-set-aside.md), approved and built; shipped
 
 Anytime (small jobs, no spec needed):
 
-- **Hide amounts:** one switch and a shortcut that mask every amount as "•••".
+- **Hide amounts:** one switch and a shortcut that mask every amount as "•••". Shipped in 0.20.0.
 - **FX tolerance in bill matching:** first check on real data that foreign-currency subscriptions still join their bill
   when the converted amount moves; only if they don't, allow a range (Liquify uses −2% to +12%).
 
-Later or maybe (backlog, not in the build order):
+Later or maybe (moved into the build order as step 6, 2026-12-01):
 
 - **Plan grades:** Weak, Fair, Good or Excellent on each Money habits number, with a why and a next step.
 - **Get started and Monthly tasks checklist:** "3 of 5 done", then a monthly list; each row opens the right screen.

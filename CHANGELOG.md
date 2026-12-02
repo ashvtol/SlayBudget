@@ -5,6 +5,12 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-01
+### Added
+- **Copy for AI**: on the Dashboard's Monthly spending card (or "copy" in ⌘K), copies this month so far or last month
+  as plain text for any chatbot: totals against the month before, categories against budgets, bills, biggest changes
+  and top merchants. The app sends nothing, and the text has no account names, numbers or notes.
+
 ## [0.20.0] - 2026-12-01
 ### Added
 - **Hide amounts**: the eye beside Settings in the sidebar, ⌘⇧H (View › Hide Amounts), or Settings → Privacy shows every amount as ••• (totals,

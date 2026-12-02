@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** Small right-aligned menu under a header button; Escape or an outside click closes it. */
-export function ActionsPopover({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+/** `above` opens it upward, for a button at the bottom of a card. */
+export function ActionsPopover({ label, onClose, children, above = false }: { label: string; onClose: () => void; children: ReactNode; above?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -14,7 +15,7 @@ export function ActionsPopover({ label, onClose, children }: { label: string; on
     };
   }, [onClose]);
   return (
-    <div ref={ref} role="menu" aria-label={label} className="absolute right-0 top-[34px] z-30 w-[230px] rounded-lg border p-1.5 shadow-2xl" style={{ background: 'var(--panel)', borderColor: 'var(--line-strong)' }}>
+    <div ref={ref} role="menu" aria-label={label} className={`absolute right-0 ${above ? 'bottom-[26px]' : 'top-[34px]'} z-30 w-[230px] rounded-lg border p-1.5 shadow-2xl`} style={{ background: 'var(--panel)', borderColor: 'var(--line-strong)' }}>
       {children}
     </div>
   );

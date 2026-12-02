@@ -191,6 +191,18 @@ const BENCHES: Bench[] = [
     },
   },
   {
+    // Copy for AI, last month: from the menu click to "Copied <month>" (two months of the data built into text).
+    id: 'screen.copy_for_ai',
+    run: async () => {
+      await fresh();
+      await click('button[aria-label="Copy for AI"]');
+      await js('__bench.settled()');
+      const t = await timed(() => click('[role=menuitem]', 'Last month'));
+      if (!(await js<boolean>('/Copied/.test(document.querySelector(\'button[aria-label="Copy for AI"]\')?.textContent ?? "")'))) throw new Error('nothing was copied');
+      return t;
+    },
+  },
+  {
     // The slowest frame while scrolling Transactions top to bottom.
     id: 'screen.transactions_scroll',
     run: async () => {

@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach } from 'vitest';
+import { useAnalyticsStore } from '@/features/analytics/analytics-store';
 import { createMemoryIpc, setIpc } from '@/lib/ipc';
 import type { Source, Transaction } from '@/lib/types';
 import { useProfileStore } from '@/lib/stores/profile-store';
@@ -97,5 +98,18 @@ describe('SearchPalette', () => {
     const account = await screen.findByText('Amex');
     expect(account.getAttribute('style')).toContain('var(--muted)');
     expect(account.closest('button')).toHaveTextContent('STARBUCKS');
+  });
+
+  it('typing "copy" or "ai" offers Copy for AI: last month or this month so far, copied and closed', async () => {
+    useAnalyticsStore.setState({ today: '2026-11-05' });
+    // user-event brings its own clipboard; read what was copied from it.
+    const user = userEvent.setup();
+    await setup();
+    expect(screen.queryByRole('button', { name: /for AI/ })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search query'), 'copy');
+    expect(screen.getByRole('button', { name: 'Copy this month so far for AI' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy last month for AI' }));
+    await waitFor(() => expect(useSearchStore.getState().open).toBe(false));
+    expect(await navigator.clipboard.readText()).toContain('My spending for October 2026');
   });
 });

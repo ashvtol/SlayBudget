@@ -188,6 +188,7 @@ pub fn run() {
             commands::undo,
             commands::redo,
             commands::undo_state,
+            commands::set_typing,
             notify_native::notify_banner,
             notify_native::open_notification_settings,
             notify_native::notification_permission,

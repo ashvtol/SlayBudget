@@ -5,6 +5,14 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-06
+### Fixed
+- **Escape keeps your place**: typing in a field (a transaction's notes, a category's name), opening quick search with ⌘K
+  and pressing Escape puts you back in that field with the cursor where it was, so the next key isn't lost. The same goes
+  for every menu, list and dialog that Escape closes.
+- **The Edit menu follows the cursor** (Mac): while you're typing in a field, Undo and Redo say just "Undo" and "Redo",
+  since ⌘Z undoes your typing there; anywhere else they still name your last change ("Undo Change Category").
+
 ## [0.24.0] - 2026-12-02
 ### Added
 - **Overspending without shame**: a budget gone over says how to cover it and does it in one click, in neutral words

@@ -2347,6 +2347,14 @@ pub fn undo_state(state: State<'_, AppState>) -> IpcResult<slaybudget_core::undo
     Ok(state.undo.lock().unwrap_or_else(|p| p.into_inner()).state())
 }
 
+/// A text field gained or lost focus: while you type, the Edit menu says plain "Undo" and "Redo".
+#[tauri::command]
+pub fn set_typing(state: State<'_, AppState>, typing: bool) {
+    if let Some(menu) = &state.edit_menu {
+        menu.set_typing(typing);
+    }
+}
+
 #[cfg(test)]
 mod undo_tests {
     use super::*;

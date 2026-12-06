@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryIpc, ipc, setIpc } from '@/lib/ipc';
 import { useNavStore } from '@/lib/stores/nav-store';
 import type { Transaction } from '@/lib/types';
-import { UndoToast, menuStep, useUndoKeys } from './undo';
+import { UndoToast, installMenuFollowsFocus, menuStep, useUndoKeys } from './undo';
 import { useUndoStore } from './undo-store';
 
 const tx: Transaction = {
@@ -88,5 +88,34 @@ describe('undo and redo from the keyboard', () => {
     await user.keyboard('{Control>}z{/Control}');
     await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
     await waitFor(async () => expect(await category()).toBe(11));
+  });
+});
+
+describe('the Edit menu follows focus', () => {
+  it('tells the menu when a text field gains or loses focus, once per change, so Undo stops naming the app’s step', async () => {
+    document.body.innerHTML = '<textarea id="notes"></textarea><input id="name"><button id="save">Save</button>';
+    const sent: boolean[] = [];
+    const stop = installMenuFollowsFocus(document, (typing) => sent.push(typing));
+    document.getElementById('notes')!.focus();
+    document.getElementById('name')!.focus(); // still typing: nothing new to say
+    document.getElementById('save')!.focus();
+    document.getElementById('notes')!.focus();
+    document.getElementById('notes')!.blur();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([true, false, true, false]);
+    stop();
+    document.body.innerHTML = '';
+  });
+
+  it('a field removed while focused (a popup closing) counts as leaving it', async () => {
+    document.body.innerHTML = '<div id="popup"><input id="q"></div>';
+    const sent: boolean[] = [];
+    const stop = installMenuFollowsFocus(document, (typing) => sent.push(typing));
+    document.getElementById('q')!.focus();
+    document.getElementById('popup')!.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([true, false]);
+    stop();
+    document.body.innerHTML = '';
   });
 });

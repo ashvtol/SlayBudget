@@ -10,11 +10,14 @@ import { MONTH_START_SETTING } from './lib/cycle';
 import { applyPlatform, isMac } from './lib/platform';
 import { useThemeStore } from './lib/stores/theme-store';
 import { installNoAutocorrect } from './lib/no-autocorrect';
+import { installReturnFocus } from './lib/return-focus';
 import '@fontsource-variable/figtree';
 import './app/styles.css';
 
 // No macOS autocorrect bubbles on names, amounts and searches (they swallowed the first click).
 installNoAutocorrect(document);
+// Escape closing a popup (⌘K search, a menu, a dialog) puts focus back in the field you were typing in.
+installReturnFocus(document);
 
 // Outside Tauri (plain browser) the app runs on sample data so every screen has content.
 // The web preview: sample data, or generated data at a benchmark size with ?bench=S|M|L (npm run bench:screen).

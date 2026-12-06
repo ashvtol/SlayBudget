@@ -9,6 +9,7 @@ import { useNavStore } from '@/lib/stores/nav-store';
 import { useTransactionsStore } from '@/features/transactions/transactions-store';
 import { useSearchStore } from './search-store';
 import { SearchPalette } from './search-palette';
+import { installReturnFocus } from '@/lib/return-focus';
 
 afterEach(() => cleanup());
 
@@ -27,6 +28,30 @@ async function setup() {
 }
 
 describe('SearchPalette', () => {
+  it('Escape closes it and puts you back in the field you were typing in, caret and all', async () => {
+    const stop = installReturnFocus(document);
+    const user = userEvent.setup();
+    setIpc(createMemoryIpc({ sources, transactions }));
+    useSearchStore.setState({ open: false, query: '', results: [], loading: false });
+    render(
+      <>
+        <textarea aria-label="Notes" defaultValue="Lunch with Sam" />
+        <SearchPalette />
+      </>,
+    );
+    const notes = screen.getByLabelText('Notes') as HTMLTextAreaElement;
+    await user.click(notes);
+    notes.setSelectionRange(5, 5);
+    useSearchStore.getState().openPalette();
+    await waitFor(() => expect(screen.getByLabelText('Search query')).toHaveFocus());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(notes).toHaveFocus());
+    expect(notes.selectionStart).toBe(5);
+    await user.keyboard('!');
+    expect(notes.value).toBe('Lunch! with Sam');
+    stop();
+  });
+
   it('searches as you type and navigates on pick', async () => {
     const user = userEvent.setup();
     await setup();

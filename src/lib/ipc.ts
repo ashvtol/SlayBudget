@@ -11,8 +11,9 @@ import { planEnd, planNumbers } from './plan-end';
 
 import type { BillPriceChange, HoldingDetail, Investments, InvestmentsPoint, PastedItem, PriceAnswer, PriceChange, PriceCheck, PriceDue } from './types';
 import { holdingDetail, investmentsHistory, investmentsSummary } from './investments';
-import type { CategoryChange, AccountChoice, AccountClue, AccountPatch, AppNotification, StatementCandidate, MoveReport, DuplicateFlag, DuplicateResolution, ImportRecord, NewNotification, UndoState } from './types';
+import type { CategoryChange, AccountChoice, AccountClue, AccountPatch, AppNotification, StatementCandidate, MergeReport, MoveReport, TypeGuess, DuplicateFlag, DuplicateResolution, ImportRecord, NewNotification, UndoState } from './types';
 import { UNDO_LABELS, createUndoStack, fileName } from './undo-memory';
+import { typeGuesses } from './account-types';
 import { builtinRates, shownFor, type Shown } from './fx';
 import { DUPLICATE_TAG_NAME, duplicatesBeforeDelete, openFlagFor, settle, stillFlagged } from './duplicates-memory';
 import type {
@@ -169,6 +170,14 @@ export interface Ipc {
   resolveDuplicate(flagId: number, resolution: DuplicateResolution): Promise<void>;
   /** Move what an import brought in to another account (rows it already has are dropped). */
   moveImport(importId: number, sourceId: number): Promise<MoveReport>;
+  /** What merging one account into another would do (nothing changes). */
+  previewMergeAccounts(from: number, into: number): Promise<MergeReport>;
+  /** Merge one account into another (Settings › Accounts): one undo step, "Merge A into B". */
+  mergeAccounts(from: number, into: number): Promise<MergeReport>;
+  /** What each account with no type looks like, and why (nothing changes). */
+  accountTypeGuesses(profileId: number | null): Promise<TypeGuess[]>;
+  /** Set every guessed type: one undo step ("Set Account Types"). Returns how many. */
+  applyTypeGuesses(profileId: number | null): Promise<number>;
   /** Set or clear an account's default tag; returns how many existing transactions were tagged. */
   setAccountDefaultTag(sourceId: number, tagId: number | null, alsoExisting: boolean): Promise<number>;
   accountClues(sourceId: number): Promise<AccountClue[]>;
@@ -624,6 +633,74 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
   const tags: Omit<Tag, 'count'>[] = (seed.tags ?? []).map((t) => ({ ...t }));
   const duplicateFlags: DuplicateFlag[] = (seed.duplicateFlags ?? []).map((f) => ({ ...f }));
   const accountClues = (seed.accountClues ?? []).map((c) => ({ ...c }));
+  /** Merge account `from` into `into` (crates/core/src/sources_merge.rs): identical rows combine (one to one, the copy's
+   *  category, notes, review and tags carried over), the rest move, and so do clues, balances, holdings and goals; then
+   *  `from` is removed. A dry run only counts. */
+  const guessTypes = (profile: number | null) => typeGuesses(sources, transactions, (id) => worth.snapshots.some((x) => x.sourceId === id), profile);
+  const mergeAccountsInto = (from: number, into: number, dry: boolean): MergeReport => {
+    const a = sources.find((s) => s.id === from);
+    const b = sources.find((s) => s.id === into);
+    if (!a || !b) throw new Error('not_found');
+    if (from === into) throw new Error("an account can't be merged into itself");
+    if (a.profileId !== b.profileId) throw new Error(`${a.name} and ${b.name} belong to different profiles`);
+    if (a.currency !== b.currency)
+      throw new Error(`${a.name} is in ${a.currency} and ${b.name} in ${b.currency}; only accounts in the same currency can be merged`);
+    const key = (t: Transaction) => `${t.profileId}|${t.postedOn}|${t.amountCents}|${t.description.trim().toLowerCase().split(/\s+/).join(' ')}`;
+    const twins = new Map<string, Transaction[]>();
+    for (const t of transactions) if (t.sourceId === into) twins.set(key(t), [...(twins.get(key(t)) ?? []), t]);
+    const report: MergeReport = { merged: 0, moved: 0, sourceDeleted: true, clues: 0, balances: 0, holdings: 0, goals: 0, rules: 0 };
+    const gone = new Set<number>();
+    for (const copy of transactions.filter((t) => t.sourceId === from)) {
+      const twin = twins.get(key(copy))?.shift();
+      if (!twin) {
+        report.moved++;
+        if (!dry) copy.sourceId = into;
+        continue;
+      }
+      report.merged++;
+      if (dry) continue;
+      if (!twin.categoryLocked && copy.categoryId != null && (copy.categoryLocked || twin.categoryId == null)) {
+        twin.categoryId = copy.categoryId;
+        twin.categoryLocked = copy.categoryLocked;
+      }
+      if (!twin.notes?.trim() && copy.notes?.trim()) twin.notes = copy.notes;
+      if (copy.reviewed) twin.reviewed = true;
+      if (copy.tagIds?.length) twin.tagIds = [...new Set([...(twin.tagIds ?? []), ...copy.tagIds])].sort((x, y) => x - y);
+      for (const t of transactions) if (t.refundOf === copy.id) t.refundOf = twin.id;
+      gone.add(copy.id);
+    }
+    const intoClues = new Set(accountClues.filter((c) => c.sourceId === into).map((c) => `${c.kind}|${c.value}`));
+    const movingClues = accountClues.filter((c) => c.sourceId === from && !intoClues.has(`${c.kind}|${c.value}`));
+    report.clues = movingClues.length;
+    const intoDays = new Set(worth.setBalances.filter((x) => x.sourceId === into).map((x) => x.on));
+    const movingBalances = worth.setBalances.filter((x) => x.sourceId === from && !intoDays.has(x.on));
+    report.balances = movingBalances.length;
+    const intoAsOf = new Set(worth.snapshots.filter((x) => x.sourceId === into).map((x) => x.asOf));
+    const movingSnapshots = worth.snapshots.filter((x) => x.sourceId === from && !intoAsOf.has(x.asOf));
+    report.holdings = movingSnapshots.length;
+    const movingGoals = worth.goals.filter((g) => g.sourceId === from);
+    report.goals = movingGoals.length;
+    if (dry) return report;
+    for (let i = transactions.length - 1; i >= 0; i--) if (gone.has(transactions[i].id)) transactions.splice(i, 1);
+    for (const c of movingClues) c.sourceId = into;
+    for (const x of movingBalances) x.sourceId = into;
+    for (const x of movingSnapshots) x.sourceId = into;
+    for (const g of movingGoals) g.sourceId = into;
+    const keep = <T extends { sourceId: number }>(list: T[]) => {
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].sourceId === from) list.splice(i, 1);
+    };
+    keep(accountClues);
+    keep(worth.setBalances);
+    keep(worth.snapshots);
+    for (const imp of importsLog) {
+      if (imp.sourceId !== from) continue;
+      imp.sourceId = into;
+      imp.sourceName = b.name;
+      imp.transactionIds = imp.transactionIds.filter((id) => !gone.has(id));
+    }
+    sources.splice(sources.indexOf(a), 1);
+    return report;
+  };
   /** Take "Possible duplicate" off a row once no open flag needs it. */
   const untagDuplicate = (txId: number) => {
     if (stillFlagged(duplicateFlags, txId)) return;
@@ -2361,6 +2438,23 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
       imp.sourceName = target.name;
       return report;
     },
+    async previewMergeAccounts(from, into) {
+      return mergeAccountsInto(from, into, true);
+    },
+    async mergeAccounts(from, into) {
+      return mergeAccountsInto(from, into, false);
+    },
+    async accountTypeGuesses(profileId) {
+      return guessTypes(profileId);
+    },
+    async applyTypeGuesses(profileId) {
+      const guesses = guessTypes(profileId);
+      for (const g of guesses) {
+        const s = sources.find((x) => x.id === g.sourceId);
+        if (s && s.accountType == null) s.accountType = g.accountType;
+      }
+      return guesses.length;
+    },
     async setAccountDefaultTag(sourceId, tagId, alsoExisting) {
       const account = sources.find((s) => s.id === sourceId);
       if (!account) throw new Error('not_found');
@@ -2578,6 +2672,13 @@ export function createMemoryIpc(seed: MemoryIpcSeed = {}): Ipc {
     history.record(
       `Move ${importsLog.find((i) => i.id === importId)?.fileName ?? 'import'} to ${sources.find((s) => s.id === sourceId)?.name ?? 'account'}`,
       () => moveImport.call(ipc, importId, sourceId),
+    );
+  // Merging names both accounts, as the app does.
+  const mergeAccounts = ipc.mergeAccounts;
+  ipc.mergeAccounts = (from, into) =>
+    history.record(
+      `Merge ${sources.find((s) => s.id === from)?.name ?? 'account'} into ${sources.find((s) => s.id === into)?.name ?? 'account'}`,
+      () => mergeAccounts.call(ipc, from, into),
     );
   // Undo Import names the file, as the app does.
   const undoImport = ipc.undoImport;

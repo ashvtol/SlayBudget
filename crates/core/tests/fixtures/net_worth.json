@@ -30,9 +30,9 @@
     "debtsCents": 31022583,
     "paidDownCents": 31417,
     "history": [
-      { "on": "2026-11-12", "assetsCents": 42431239, "debtsCents": 124000 },
-      { "on": "2026-11-22", "assetsCents": 42431239, "debtsCents": 31054000 },
-      { "on": "2026-12-02", "assetsCents": 42327240, "debtsCents": 31022583 }
+      { "on": "2026-11-12", "assetsCents": 42431239, "debtsCents": 31124000, "estimated": true },
+      { "on": "2026-11-22", "assetsCents": 42431239, "debtsCents": 31054000, "estimated": false },
+      { "on": "2026-12-02", "assetsCents": 42327240, "debtsCents": 31022583, "estimated": false }
     ]
   }
 }

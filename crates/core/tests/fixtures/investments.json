@@ -309,108 +309,134 @@
     "history:off": [
       {
         "cents": 0,
+        "estimated": false,
         "on": "2026-10-30"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-02"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-05"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-08"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-11"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-14"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-17"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-20"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-23"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-26"
       },
       {
-        "cents": 1100000,
+        "cents": 2750355,
+        "estimated": true,
         "on": "2026-11-29"
       },
       {
         "cents": 2919265,
+        "estimated": false,
         "on": "2026-12-02"
       },
       {
         "cents": 2919265,
+        "estimated": false,
         "on": "2026-12-03"
       }
     ],
     "history:on": [
       {
         "cents": 0,
+        "estimated": false,
         "on": "2026-10-30"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-02"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-05"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-08"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-11"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-14"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-17"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-20"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-23"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-26"
       },
       {
-        "cents": 1100000,
+        "cents": 2362665,
+        "estimated": true,
         "on": "2026-11-29"
       },
       {
         "cents": 2540505,
+        "estimated": false,
         "on": "2026-12-02"
       },
       {
         "cents": 2540505,
+        "estimated": false,
         "on": "2026-12-03"
       }
     ],

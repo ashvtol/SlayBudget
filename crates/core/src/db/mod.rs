@@ -64,12 +64,17 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../migrations/0027_crypto_holdings.sql"),
     ),
     (28, include_str!("../../migrations/0028_prices.sql")),
+    (
+        29,
+        include_str!("../../migrations/0029_investment_type.sql"),
+    ),
 ];
 
 /// Migration 16 rewrites how every category is tracked, 17 and 18 change the recurrings table, and with 19 credits
-/// move to their charges' categories; 20, 21 and 24 add columns and 25 and 26 add net worth's tables: the database is copied
+/// move to their charges' categories; 20, 21 and 24 add columns, 25 and 26 add net worth's tables, 27 rebuilds holdings and
+/// 29 rebuilds sources (an investment type): the database is copied
 /// beside itself first.
-const BACKUP_BEFORE: i64 = 27;
+const BACKUP_BEFORE: i64 = 29;
 
 /// Open (or create) the database at `path` and bring it up to the latest schema.
 pub fn open_db(path: &Path) -> Result<Connection> {
@@ -99,8 +104,10 @@ pub fn open_db(path: &Path) -> Result<Connection> {
             "net-worth"
         } else if current < 26 {
             "holdings"
-        } else {
+        } else if current < 28 {
             "crypto"
+        } else {
+            "investment-type"
         };
         backup_before(&conn, label, &stamp)?;
     }
@@ -179,19 +186,54 @@ fn migrate(conn: &Connection, up_to: i64) -> Result<()> {
     let current = schema_version(conn)?;
     for (version, sql) in MIGRATIONS {
         if *version > current && *version <= up_to {
-            conn.execute_batch("BEGIN")?;
-            if let Err(e) = conn.execute_batch(sql) {
-                conn.execute_batch("ROLLBACK")?;
-                return Err(e.into());
+            // A migration that rebuilds a table others point at runs with foreign keys off (they can't change inside
+            // a transaction), so dropping the old table doesn't cascade; they're checked before it commits.
+            let rebuild = sql.starts_with("-- foreign_keys: off");
+            if rebuild {
+                conn.pragma_update(None, "foreign_keys", "OFF")?;
             }
-            conn.execute(
-                "INSERT INTO schema_migrations (version) VALUES (?1)",
-                [version],
-            )?;
-            conn.execute_batch("COMMIT")?;
+            let applied = apply(conn, *version, sql, rebuild);
+            if rebuild {
+                conn.pragma_update(None, "foreign_keys", "ON")?;
+            }
+            applied?;
         }
     }
     Ok(())
+}
+
+/// One migration in one transaction; with `check_keys`, it commits only when every reference still points somewhere.
+fn apply(conn: &Connection, version: i64, sql: &str, check_keys: bool) -> Result<()> {
+    conn.execute_batch("BEGIN")?;
+    let run = || -> Result<()> {
+        conn.execute_batch(sql)?;
+        if check_keys {
+            let broken: i64 =
+                conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+                    r.get(0)
+                })?;
+            if broken > 0 {
+                return Err(crate::CoreError::Invalid(format!(
+                    "migration {version} would leave {broken} rows pointing nowhere"
+                )));
+            }
+        }
+        conn.execute(
+            "INSERT INTO schema_migrations (version) VALUES (?1)",
+            [version],
+        )?;
+        Ok(())
+    };
+    match run() {
+        Ok(()) => {
+            conn.execute_batch("COMMIT")?;
+            Ok(())
+        }
+        Err(e) => {
+            conn.execute_batch("ROLLBACK")?;
+            Err(e)
+        }
+    }
 }
 
 /// Write a consistent copy of the open database to `path` (which must not exist).

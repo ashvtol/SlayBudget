@@ -20,6 +20,20 @@ describe('LineChart', () => {
     expect(rows.map((r) => r.textContent)).toEqual(['Sep 1, 2026$10,000', 'Oct 1, 2026$12,000', 'Nov 1, 2026$11,500']);
   });
 
+  it('estimated points are drawn dashed, say so on hover, and are marked in the table', () => {
+    const marked = [{ ...points[0], estimated: true }, { ...points[1], estimated: true }, points[2]];
+    render(<LineChart points={marked} label="Net worth over time" width={480} height={140} estimateNote="Estimated" />);
+    const chart = screen.getByRole('img', { name: 'Net worth over time' });
+    const estimate = chart.querySelector('[data-part="estimate"]')!;
+    expect(estimate.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(estimate.getAttribute('d')!.match(/[ML]/g)).toHaveLength(3);
+    expect(estimate.querySelector('title')?.textContent).toBe('Estimated');
+    // The solid line starts at the first known point, where the dashed one ends.
+    expect(chart.querySelector('[data-part="line"]')!.getAttribute('d')!.match(/[ML]/g)).toHaveLength(1);
+    const rows = screen.getAllByRole('row', { hidden: true }).slice(1);
+    expect(rows[0].textContent).toBe('Sep 1, 2026$10,000 (estimated)');
+  });
+
   it('a single point is a dot, not an empty chart', () => {
     render(<LineChart points={points.slice(0, 1)} label="Net worth over time" width={480} height={140} />);
     expect(screen.getByRole('img', { name: 'Net worth over time' }).querySelector('[data-part="dot"]')).not.toBeNull();

@@ -119,7 +119,7 @@ export function investmentOn(data: NetWorthData, sourceId: number, day: string):
 
 /** What an account is worth on a day: its latest snapshot, or its rolled balance; null when nothing tells it. */
 function accountValue(data: NetWorthData, sourceId: number, day: string): number | null {
-  if (isInvestment(data, sourceId)) return investmentOn(data, sourceId, day)?.displayCents ?? 0;
+  if (isInvestment(data, sourceId)) return investmentOn(data, sourceId, day)?.displayCents ?? null;
   return accountBalance(data, sourceId, day)?.displayCents ?? null;
 }
 
@@ -185,14 +185,52 @@ export function netWorthSummary(data: NetWorthData, profile: number | null, toda
   return { accounts, assets, debts, missingBalances: accounts.filter((a) => a.balance == null && !isInvestment(data, a.sourceId)).length, assetsCents, debtsCents, paidDownCents: paidDown };
 }
 
+/** Every `stepDays` from `from`, and `to`. */
+export function daysOf(from: string, to: string, stepDays: number): string[] {
+  const days: string[] = [];
+  for (let day = from; day < to; day = addDays(day, Math.max(1, stepDays))) days.push(day);
+  days.push(to);
+  return days;
+}
+
+/** Totals per day, each thing not known yet on a day counted at its first known value (an estimate), so a new account
+ *  isn't growth. A day nothing at all is known stays empty (see net_worth::carried_back). */
+export function carriedBack(days: string[], rows: (number | null)[][]): NetWorthPoint[] {
+  const width = rows[0]?.length ?? 0;
+  const first = Array.from({ length: width }, (_, i) => rows.find((r) => r[i] != null)?.[i] ?? null);
+  return days.map((on, d) => {
+    const row = rows[d];
+    const known = row.some((v) => v != null);
+    let assetsCents = 0;
+    let debtsCents = 0;
+    let estimated = false;
+    row.forEach((v, i) => {
+      let c = 0;
+      if (v != null) c = v;
+      else if (known && first[i] != null) {
+        c = first[i];
+        estimated = true;
+      }
+      if (c >= 0) assetsCents += c;
+      else debtsCents -= c;
+    });
+    return { on, assetsCents, debtsCents, estimated };
+  });
+}
+
 /** Assets and debts every `stepDays` from `from`, and on `to`. */
 export function netWorthHistory(data: NetWorthData, profile: number | null, from: string, to: string, stepDays: number): NetWorthPoint[] {
-  const out: NetWorthPoint[] = [];
-  const point = (on: string) => {
-    const t = totalsOn(data, profile, on);
-    out.push({ on, assetsCents: t.assets, debtsCents: t.debts });
-  };
-  for (let day = from; day < to; day = addDays(day, Math.max(1, stepDays))) point(day);
-  point(to);
-  return out;
+  const days = daysOf(from, to, stepDays);
+  const accounts = accountsOf(data, profile);
+  const assets = data.store.assets.filter((a) => inView(profile, a.profileId));
+  const debts = data.store.debts.filter((d) => inView(profile, d.profileId));
+  const rows = days.map((day) => [
+    ...accounts.map((s) => accountValue(data, s.id, day)),
+    ...assets.map((a) => valueOn(a.values, day)?.cents ?? null),
+    ...debts.map((d) => {
+      const b = debtBalance(data, d, day);
+      return b ? -b.cents : null;
+    }),
+  ]);
+  return carriedBack(days, rows);
 }

@@ -5,6 +5,24 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-06
+### Added
+- **Merge accounts**: the same card as two accounts (a CSV under one name, its PDFs under another) can be put back
+  together. In Settings → Accounts, **⋯ › Merge into** shows what will happen first ("98 are already in Amex Gold and are
+  combined, 14 move over"), then combines the transactions both have (keeping your categories, notes and tags), moves
+  the rest along with the account's balances, holdings, statement clues and goals, and removes it. One step; ⌘Z undoes
+  it.
+- **Investment accounts and guessed types**: an account can be an Investment account, and brokerage files make them. An
+  account with no type says what it looks like and why, "Looks like a card: it gets card payments ("PAYMENT THANK
+  YOU")", from what it holds, its name, or what comes into it, with **Set as Card**; **Set all** takes every guess in
+  one undo step. Nothing is set until you click. The database is copied beside itself before this update.
+
+### Fixed
+- **A new account isn't growth**: adding an account (importing a brokerage statement, say) no longer reads as a jump in
+  net worth. Before an account's first value, the Net worth and Investments charts count it at that first value, drawn
+  dashed as an estimate, and the change compares like with like: "Fidelity is new since Oct 31, 2026, so it isn't counted as
+  growth." Before, the account counted as $0 until it was added, so the change read +999%.
+
 ## [0.25.0] - 2026-12-06
 ### Fixed
 - **Escape keeps your place**: typing in a field (a transaction's notes, a category's name), opening quick search with ⌘K

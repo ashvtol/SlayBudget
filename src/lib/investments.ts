@@ -1,7 +1,7 @@
 // Investments for the in-memory IPC (tests and the browser preview): mirrors crates/core/src/investments.rs, checked by
 // the shared fixture (crates/core/tests/fixtures/investments.json).
 
-import { accountsOf, investmentOn, isInvestment, type NetWorthData } from './net-worth-memory';
+import { accountsOf, carriedBack, daysOf, investmentOn, isInvestment, type NetWorthData } from './net-worth-memory';
 import { emptyPriceStore, valueOn, type PricedHolding } from './prices';
 import type { AccountValue, AllocationSlice, AssetType, CombinedHolding, Holding, HoldingChange, HoldingDetail, Investments, InvestmentsPoint, Mover, SavedSnapshot } from './types';
 
@@ -115,20 +115,12 @@ export function investmentsSummary(data: NetWorthData, profile: number | null, d
   return { accounts: accounts.length, accountValues, totalCents: total, dayChangeCents: dayChange, pricedOn, asOf, allocation, holdings: rows, gainers, losers };
 }
 
-const addDays = (day: string, n: number) => {
-  const t = new Date(`${day}T00:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
-};
-
 /** The total every `stepDays` from `from` to `to` (and on `to`), as Net worth's history counts it. */
 export function investmentsHistory(data: NetWorthData, profile: number | null, from: string, to: string, stepDays: number): InvestmentsPoint[] {
   const accounts = investmentAccounts(data, profile);
-  const totalOn = (day: string) => accounts.reduce((t, s) => t + (investmentOn(data, s.id, day)?.displayCents ?? 0), 0);
-  const out: InvestmentsPoint[] = [];
-  for (let day = from; day < to; day = addDays(day, Math.max(1, stepDays))) out.push({ on: day, cents: totalOn(day) });
-  out.push({ on: to, cents: totalOn(to) });
-  return out;
+  const days = daysOf(from, to, stepDays);
+  const rows = days.map((day) => accounts.map((s) => investmentOn(data, s.id, day)?.displayCents ?? null));
+  return carriedBack(days, rows).map((p) => ({ on: p.on, cents: p.assetsCents - p.debtsCents, estimated: p.estimated }));
 }
 
 function held(holdings: Holding[], key: string): [number | null, number] | null {

@@ -85,7 +85,7 @@ export function PositionsReview({ fileName, preview, sources, today, onImport, o
                 number: a.number,
                 choice:
                   picks[i] === 'new'
-                    ? { kind: 'new', account: { name: names[i].trim(), institution: preview.broker, accountType: null, color: null, defaultTagId: null }, remember: true }
+                    ? { kind: 'new', account: { name: names[i].trim(), institution: preview.broker, accountType: 'investment', color: null, defaultTagId: null }, remember: true }
                     : { kind: 'existing', sourceId: Number(picks[i]), remember: true },
               })),
             })

@@ -126,3 +126,25 @@ export function lineChanges(now: NetWorth, then: NetWorth): Map<string, number> 
     }
   return out;
 }
+
+/** What's in `now` that wasn't known at the start of the range (`then`): the chart counts it at its first value before
+ *  then, so it isn't growth. */
+export function newSince(now: NetWorth, then: NetWorth): string[] {
+  const known = new Set<string>();
+  const g = groups(then);
+  for (const grp of [...g.assets, ...g.debts]) for (const l of grp.lines) known.add(l.key);
+  const n = groups(now);
+  return [...n.assets, ...n.debts].flatMap((grp) => grp.lines).filter((l) => !known.has(l.key)).map((l) => l.name);
+}
+
+const listed = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** "Fidelity is new since Oct 31, 2026, so it isn't counted as growth." */
+export function newSinceWords(names: string[], since: string): string | null {
+  if (!names.length) return null;
+  return `${listed(names)} ${names.length === 1 ? 'is' : 'are'} new since ${short(since)}, ${since.slice(0, 4)}, so ${names.length === 1 ? "it isn't" : "they aren't"} counted as growth.`;
+}
+
+/** The dashed part of the chart, on hover. */
+export const estimateNote = (names: string[]) =>
+  names.length ? `Estimated: ${listed(names)} counted at ${names.length === 1 ? 'its' : 'their'} first value before ${names.length === 1 ? 'it was' : 'they were'} added` : 'Estimated';

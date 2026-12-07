@@ -7,7 +7,7 @@
 
 use chrono::NaiveDate;
 use rusqlite::Connection;
-use slaybudget_core::accounts::Choice;
+use slaybudget_core::accounts::{self, Choice};
 use slaybudget_core::analytics::{aggregate, budgets, cashflow, recurring};
 use slaybudget_core::bench_data::{self, Size};
 use slaybudget_core::bench_stats::{line, time_runs_limited, Outcome};
@@ -15,6 +15,7 @@ use slaybudget_core::categorize::recategorize;
 use slaybudget_core::import::pipeline::{import_file, StatementFile};
 use slaybudget_core::import::review::{import_with, ImportOptions, ReviewMode};
 use slaybudget_core::net_worth;
+use slaybudget_core::sources_merge;
 use slaybudget_core::transactions::{self, TransactionFilter};
 use slaybudget_core::{db, habits, import, notifications, price_changes, recurrings, search};
 use std::path::{Path, PathBuf};
@@ -258,6 +259,36 @@ fn main() {
                 Box::new(|| {
                     read(&base, |c| {
                         habits::money_habits(c, None, "2026-11-28").map(|_| ())
+                    })
+                }),
+            ),
+            (
+                // Settings › Accounts › Merge into…: the generated Checking account into Visa (every row moves, the
+                // slowest case: nothing combines).
+                "core.merge_accounts",
+                Box::new(|| {
+                    write(&base, &scratch, |c| {
+                        let checking: i64 = c.query_row(
+                            "SELECT id FROM sources WHERE name = 'Checking'",
+                            [],
+                            |r| r.get(0),
+                        )?;
+                        sources_merge::merge_source_into(c, checking, card(c), false)?;
+                        Ok(())
+                    })
+                }),
+            ),
+            (
+                // Settings › Accounts: what each account with no type looks like. Types and telling names cleared, so
+                // every rule runs, down to reading each account's credits (the slowest case).
+                "core.type_guesses",
+                Box::new(|| {
+                    write(&base, &scratch, |c| {
+                        c.execute_batch(
+                            "UPDATE sources SET account_type = NULL, institution = NULL, name = 'Account ' || id",
+                        )?;
+                        accounts::type_guesses(c, None)?;
+                        Ok(())
                     })
                 }),
             ),

@@ -94,6 +94,9 @@ pub struct Point {
     pub on: NaiveDate,
     pub assets_cents: i64,
     pub debts_cents: i64,
+    /// Something here isn't known yet on this day (it was added later): its first value is carried back, so a new
+    /// account doesn't read as growth. Drawn as an estimate.
+    pub estimated: bool,
 }
 
 /// Everything in this view: a profile's own (sources are always someone's), or all of it for the combined view.
@@ -157,9 +160,7 @@ pub(crate) fn investment_on(
 /// rolled balance; None when nothing tells it.
 fn account_value(conn: &Connection, source_id: i64, day: NaiveDate) -> Result<Option<i64>> {
     if holdings::is_investment(conn, source_id)? {
-        return Ok(Some(
-            investment_on(conn, source_id, day, false)?.map_or(0, |v| v.display_cents),
-        ));
+        return Ok(investment_on(conn, source_id, day, false)?.map(|v| v.display_cents));
     }
     Ok(account_balance(conn, source_id, day)?.map(|b| b.display_cents))
 }
@@ -300,22 +301,80 @@ pub fn history(
     to: NaiveDate,
     step_days: i64,
 ) -> Result<Vec<Point>> {
-    let mut out = Vec::new();
+    let days = days_of(from, to, step_days);
+    let accounts = accounts_of(conn, profile)?;
+    let assets: Vec<_> = storage::assets(conn)?
+        .into_iter()
+        .filter(|a| in_view(profile, a.profile_id))
+        .collect();
+    let debts: Vec<_> = storage::debts(conn)?
+        .into_iter()
+        .filter(|d| in_view(profile, d.details.profile_id))
+        .collect();
+    // Each thing's value on each day (owed is negative); None before it's known.
+    let mut rows: Vec<Vec<Option<i64>>> = Vec::new();
+    for &day in &days {
+        let mut row = Vec::with_capacity(accounts.len() + assets.len() + debts.len());
+        for (id, ..) in &accounts {
+            row.push(account_value(conn, *id, day)?);
+        }
+        for a in &assets {
+            row.push(value_on(&a.values, day).map(|v| v.cents));
+        }
+        for d in &debts {
+            row.push(debt_balance(conn, d.id, day)?.map(|b| -b.cents));
+        }
+        rows.push(row);
+    }
+    Ok(carried_back(&days, &rows))
+}
+
+/// Every `step_days` from `from`, and `to`.
+pub(crate) fn days_of(from: NaiveDate, to: NaiveDate, step_days: i64) -> Vec<NaiveDate> {
+    let mut days = Vec::new();
     let mut day = from;
     while day < to {
-        let (assets_cents, debts_cents) = totals_on(conn, profile, day)?;
-        out.push(Point {
-            on: day,
-            assets_cents,
-            debts_cents,
-        });
+        days.push(day);
         day += Duration::days(step_days.max(1));
     }
-    let (assets_cents, debts_cents) = totals_on(conn, profile, to)?;
-    out.push(Point {
-        on: to,
-        assets_cents,
-        debts_cents,
-    });
-    Ok(out)
+    days.push(to);
+    days
+}
+
+/// Totals per day, each thing not known yet on a day counted at its first known value (an estimate). A day nothing at
+/// all is known stays empty: there's nothing to carry back onto.
+pub(crate) fn carried_back(days: &[NaiveDate], rows: &[Vec<Option<i64>>]) -> Vec<Point> {
+    let width = rows.first().map_or(0, Vec::len);
+    let first: Vec<Option<i64>> = (0..width).map(|i| rows.iter().find_map(|r| r[i])).collect();
+    days.iter()
+        .zip(rows)
+        .map(|(&on, row)| {
+            let known = row.iter().any(Option::is_some);
+            let (mut assets_cents, mut debts_cents, mut estimated) = (0, 0, false);
+            for (v, first) in row.iter().zip(&first) {
+                let v = match (v, known) {
+                    (Some(v), _) => *v,
+                    (None, true) => match first {
+                        Some(f) => {
+                            estimated = true;
+                            *f
+                        }
+                        None => 0,
+                    },
+                    (None, false) => 0,
+                };
+                if v >= 0 {
+                    assets_cents += v;
+                } else {
+                    debts_cents -= v;
+                }
+            }
+            Point {
+                on,
+                assets_cents,
+                debts_cents,
+                estimated,
+            }
+        })
+        .collect()
 }

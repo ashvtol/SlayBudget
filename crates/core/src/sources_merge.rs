@@ -6,14 +6,20 @@
 //! date, amount and description, one to one). The kept row takes over anything
 //! the user set on the copy that it lacks (category, notes, review state, tags,
 //! refund links), then the copy is deleted. Rows without a twin are moved.
+//! Everything else attached to `from` moves too (statement clues, balances, holdings, savings goals, account rules), so
+//! nothing is lost when `from` is removed at the end. Settings › Accounts offers it as "Merge into…"
+//! (spec/SPEC-merge-accounts.md). Only two accounts of one profile and one currency merge.
 //! Runs in one database transaction; a dry run rolls it back.
+
+use crate::error::CoreError;
 
 use crate::error::Result;
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MergeReport {
     /// Copies removed because `into` already had the same transaction.
     pub merged: i64,
@@ -21,6 +27,72 @@ pub struct MergeReport {
     pub moved: i64,
     /// Whether `from` ended up empty and was deleted.
     pub source_deleted: bool,
+    /// Statement clues, balances, holdings snapshots, savings goals and account rules moved to `into`.
+    pub clues: i64,
+    pub balances: i64,
+    pub holdings: i64,
+    pub goals: i64,
+    pub rules: i64,
+}
+
+/// One account's profile, name and currency.
+fn account(conn: &Connection, id: i64) -> Result<(i64, String, String)> {
+    conn.query_row(
+        "SELECT profile_id, name, currency FROM sources WHERE id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .map_err(|_| CoreError::NotFound(format!("account {id}")))
+}
+
+/// Only two different accounts of one profile and one currency can be merged.
+fn check(conn: &Connection, from: i64, into: i64) -> Result<()> {
+    if from == into {
+        return Err(CoreError::Invalid(
+            "an account can't be merged into itself".into(),
+        ));
+    }
+    let (fp, fname, fcur) = account(conn, from)?;
+    let (ip, iname, icur) = account(conn, into)?;
+    if fp != ip {
+        return Err(CoreError::Invalid(format!(
+            "{fname} and {iname} belong to different profiles"
+        )));
+    }
+    if fcur != icur {
+        return Err(CoreError::Invalid(format!(
+            "{fname} is in {fcur} and {iname} in {icur}; only accounts in the same currency can be merged"
+        )));
+    }
+    Ok(())
+}
+
+/// Move what's attached to `from` (besides transactions and imports) to `into`. Where `into` already has the same
+/// clue, a balance on the same day or holdings as of the same day, the kept account's stays and `from`'s goes.
+fn move_attached(tx: &Connection, from: i64, into: i64, report: &mut MergeReport) -> Result<()> {
+    report.clues = tx.execute(
+        "UPDATE OR IGNORE account_clues SET source_id = ?2 WHERE source_id = ?1",
+        params![from, into],
+    )? as i64;
+    report.balances = tx.execute(
+        "UPDATE account_balances SET source_id = ?2 WHERE source_id = ?1
+           AND on_date NOT IN (SELECT on_date FROM account_balances WHERE source_id = ?2)",
+        params![from, into],
+    )? as i64;
+    report.holdings = tx.execute(
+        "UPDATE holdings_snapshots SET source_id = ?2 WHERE source_id = ?1
+           AND as_of NOT IN (SELECT as_of FROM holdings_snapshots WHERE source_id = ?2)",
+        params![from, into],
+    )? as i64;
+    report.goals = tx.execute(
+        "UPDATE goals SET source_id = ?2 WHERE source_id = ?1",
+        params![from, into],
+    )? as i64;
+    report.rules = tx.execute(
+        "UPDATE rules SET source_id = ?2 WHERE source_id = ?1",
+        params![from, into],
+    )? as i64;
+    Ok(())
 }
 
 struct Row {
@@ -97,6 +169,7 @@ pub fn merge_source_into(
     into: i64,
     dry_run: bool,
 ) -> Result<MergeReport> {
+    check(conn, from, into)?;
     let tx = conn.unchecked_transaction()?;
     let copies = rows_of(&tx, from)?;
     let kept = rows_of(&tx, into)?;
@@ -191,6 +264,8 @@ pub fn merge_source_into(
         "UPDATE OR IGNORE imports SET source_id = ?1 WHERE source_id = ?2",
         params![into, from],
     )?;
+    move_attached(&tx, from, into, &mut report)?;
+    // Holdings snapshots of a file imported into both now sit on `into`; the copy of the file record goes.
     tx.execute("DELETE FROM imports WHERE source_id = ?1", [from])?;
     let deleted = tx.execute(
         "DELETE FROM sources WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM transactions WHERE source_id = ?1)",

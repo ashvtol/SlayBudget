@@ -16,7 +16,7 @@ import { useNavStore } from '@/lib/stores/nav-store';
 import { useProfileStore } from '@/lib/stores/profile-store';
 import type { Goal, NetWorth, NetWorthPoint, Recurring, Source } from '@/lib/types';
 import { emergencySuggestion, goalProgress } from './goals';
-import { assetSourceLine, balanceSourceLine, debtLines, groups, investmentSourceLine, lineChanges, paidDownWords, ratioState, type Group } from './net-worth-model';
+import { assetSourceLine, balanceSourceLine, debtLines, estimateNote, groups, investmentSourceLine, lineChanges, newSince, newSinceWords, paidDownWords, ratioState, type Group } from './net-worth-model';
 import { HoldingsDetail } from './holdings-detail';
 import { usePriceStore } from '@/features/prices/price-store';
 import { PRICES_WHAT_IS_SENT } from '@/features/settings/privacy-pane';
@@ -246,7 +246,13 @@ export function NetWorthPage() {
   };
 
   const net = src ? src.nw.assetsCents - src.nw.debtsCents : 0;
-  const thenNet = src ? src.then.assetsCents - src.then.debtsCents : 0;
+  // The change compares the chart's ends: an account added during the range is counted at its first value at the start
+  // too, so adding it isn't growth.
+  const start = src?.history[0];
+  const startAssets = start?.assetsCents ?? 0;
+  const startDebts = start?.debtsCents ?? 0;
+  const thenNet = startAssets - startDebts;
+  const added = src ? newSince(src.nw, src.then) : [];
   const ratio = src ? ratioState(src.nw.assetsCents, src.nw.debtsCents) : null;
   const suggestion = src ? emergencySuggestion(src.spendMonths) : null;
   const hasEmergency = !!src?.goals.some((x) => x.name.toLowerCase() === 'emergency fund');
@@ -329,7 +335,7 @@ export function NetWorthPage() {
                     </span>
                     <span className="flex items-center gap-1.5 font-medium">
                       <Money cents={src.nw.assetsCents} decimals={false} />
-                      {src.then.assetsCents > 0 && <DeltaBadge pct={percentChange(src.nw.assetsCents, src.then.assetsCents)} />}
+                      {startAssets > 0 && <DeltaBadge pct={percentChange(src.nw.assetsCents, startAssets)} />}
                     </span>
                   </div>
                   <div role="group" aria-label="Debts" className="flex flex-col items-center gap-0.5">
@@ -338,12 +344,21 @@ export function NetWorthPage() {
                     </span>
                     <span className="flex items-center gap-1.5 font-medium">
                       <Money cents={src.nw.debtsCents} decimals={false} />
-                      {src.then.debtsCents > 0 && <DeltaBadge pct={percentChange(src.nw.debtsCents, src.then.debtsCents)} upIsGood={false} />}
+                      {startDebts > 0 && <DeltaBadge pct={percentChange(src.nw.debtsCents, startDebts)} upIsGood={false} />}
                     </span>
                   </div>
                 </div>
               </div>
-              <LineChart label="Net worth over time" points={src.history.map((p) => ({ on: p.on, cents: p.assetsCents - p.debtsCents }))} />
+              <LineChart
+                label="Net worth over time"
+                points={src.history.map((p) => ({ on: p.on, cents: p.assetsCents - p.debtsCents, estimated: p.estimated }))}
+                estimateNote={estimateNote(added)}
+              />
+              {start && newSinceWords(added, start.on) && (
+                <p className="m-0 text-center text-[12px]" style={{ color: 'var(--muted)' }}>
+                  {newSinceWords(added, start.on)}
+                </p>
+              )}
               <div className="flex justify-center">
                 <Segmented aria-label="Range" options={RANGES} value={range} onChange={setRange} />
               </div>

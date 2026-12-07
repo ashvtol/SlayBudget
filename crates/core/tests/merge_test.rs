@@ -94,7 +94,8 @@ fn removes_copies_that_have_a_twin_and_reports_them() {
         MergeReport {
             merged: 2,
             moved: 0,
-            source_deleted: true
+            source_deleted: true,
+            ..MergeReport::default()
         }
     );
     assert_eq!(count_in(&s.conn, s.amex), 2);
@@ -148,7 +149,8 @@ fn moves_rows_without_a_twin_into_the_target() {
         MergeReport {
             merged: 0,
             moved: 1,
-            source_deleted: true
+            source_deleted: true,
+            ..MergeReport::default()
         }
     );
     assert_eq!(count_in(&s.conn, s.amex), 1);
@@ -319,7 +321,8 @@ fn an_extra_identical_copy_without_its_own_twin_is_moved_not_lost() {
         MergeReport {
             merged: 1,
             moved: 1,
-            source_deleted: true
+            source_deleted: true,
+            ..MergeReport::default()
         }
     );
     assert_eq!(count_in(&s.conn, s.amex), 2);

@@ -481,6 +481,9 @@ describe('ImportPage: a positions file', () => {
     expect(screen.getByRole('region', { name: 'Import results' })).toHaveTextContent('Fidelity positions · 2 accounts · as of Nov 30');
     expect(await ipc.listTransactions({})).toEqual([]);
     expect((await ipc.netWorth(null, '2026-12-01')).accounts.filter((a) => a.investment).map((a) => a.name)).toEqual(['ACME CORP 401(k)', 'Fidelity Individual - TOD']);
+    // Accounts a positions file makes are investment accounts.
+    const made = (await ipc.listSources()).filter((s) => ['ACME CORP 401(k)', 'Fidelity Individual - TOD'].includes(s.name));
+    expect(made.map((s) => s.accountType)).toEqual(['investment', 'investment']);
   });
 });
 

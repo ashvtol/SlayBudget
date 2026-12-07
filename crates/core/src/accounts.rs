@@ -14,6 +14,7 @@ pub enum AccountType {
     Card,
     Checking,
     Savings,
+    Investment,
 }
 
 impl AccountType {
@@ -22,6 +23,17 @@ impl AccountType {
             AccountType::Card => "card",
             AccountType::Checking => "checking",
             AccountType::Savings => "savings",
+            AccountType::Investment => "investment",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "card" => Some(AccountType::Card),
+            "checking" => Some(AccountType::Checking),
+            "savings" => Some(AccountType::Savings),
+            "investment" => Some(AccountType::Investment),
+            _ => None,
         }
     }
 }
@@ -251,7 +263,7 @@ pub fn forget_clue(conn: &Connection, clue_id: i64) -> Result<()> {
     Ok(())
 }
 
-/// The account's type (card, checking, savings), when it has one.
+/// The account's type (card, checking, savings, investment), when it has one.
 pub fn account_kind(conn: &Connection, source_id: SourceId) -> Result<Option<AccountType>> {
     let t: Option<String> = conn
         .query_row(
@@ -261,12 +273,7 @@ pub fn account_kind(conn: &Connection, source_id: SourceId) -> Result<Option<Acc
         )
         .optional()?
         .flatten();
-    Ok(t.and_then(|t| match t.as_str() {
-        "card" => Some(AccountType::Card),
-        "checking" => Some(AccountType::Checking),
-        "savings" => Some(AccountType::Savings),
-        _ => None,
-    }))
+    Ok(t.and_then(|t| AccountType::parse(&t)))
 }
 
 /// Make the account you described (the name must be new in this profile).
@@ -534,4 +541,136 @@ pub fn folder_names(conn: &Connection, profile: ProfileId) -> Result<Vec<String>
         }
     }
     Ok(out)
+}
+
+/// What an account with no type looks like, and why (spec/SPEC-account-types.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeGuess {
+    pub source_id: SourceId,
+    pub account_type: AccountType,
+    /// "from its name", "it holds investments", "it gets card payments (“PAYMENT THANK YOU”)".
+    pub reason: String,
+}
+
+/// Words in an account's name or bank that say its type, checked in this order (a "Credit Union Checking" is checking).
+const NAME_WORDS: [(AccountType, &[&str]); 4] = [
+    (AccountType::Checking, &["checking", "chequing"]),
+    (AccountType::Savings, &["saving"]),
+    (
+        AccountType::Investment,
+        &["brokerage", "ira", "401k", "401(k)", "roth", "invest"],
+    ),
+    (
+        AccountType::Card,
+        &[
+            "card",
+            "credit",
+            "visa",
+            "mastercard",
+            "amex",
+            "american express",
+            "discover",
+        ],
+    ),
+];
+
+/// Credits that are a payment to a card, and credits that are pay.
+const CARD_PAYMENT: &str = "(instr(d, 'PAYMENT') > 0 AND instr(d, 'THANK YOU') > 0) OR instr(d, 'AUTOPAY') > 0 OR instr(d, 'AUTO-PMT') > 0";
+const PAY: &str = "instr(d, 'PAYROLL') > 0 OR instr(d, 'DIRECT DEP') > 0";
+
+/// A credit that is never one row alone: two or more like it, quoting the most common.
+fn credits_like(conn: &Connection, source_id: SourceId, test: &str) -> Result<Option<String>> {
+    let sql = format!(
+        "SELECT d, (SELECT COUNT(*) FROM (SELECT upper(description) AS d FROM transactions
+                     WHERE source_id = ?1 AND amount_cents > 0 AND parent_id IS NULL) WHERE {test}) AS total
+         FROM (SELECT upper(trim(description)) AS d FROM transactions
+               WHERE source_id = ?1 AND amount_cents > 0 AND parent_id IS NULL)
+         WHERE {test} GROUP BY d ORDER BY COUNT(*) DESC, d LIMIT 1"
+    );
+    let found: Option<(String, i64)> = conn
+        .query_row(&sql, [source_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    Ok(found.filter(|(_, n)| *n >= 2).map(|(d, _)| quoted(&d)))
+}
+
+fn quoted(d: &str) -> String {
+    let d: String = d.split_whitespace().collect::<Vec<_>>().join(" ");
+    if d.chars().count() > 40 {
+        format!("“{}…”", d.chars().take(39).collect::<String>().trim_end())
+    } else {
+        format!("“{d}”")
+    }
+}
+
+fn guess_one(
+    conn: &Connection,
+    source_id: SourceId,
+    name: &str,
+    institution: Option<&str>,
+) -> Result<Option<(AccountType, String)>> {
+    if crate::net_worth::holdings::is_investment(conn, source_id)? {
+        return Ok(Some((
+            AccountType::Investment,
+            "it holds investments".into(),
+        )));
+    }
+    let words = format!("{} {}", name, institution.unwrap_or("")).to_lowercase();
+    for (kind, list) in NAME_WORDS {
+        if list.iter().any(|w| words.contains(w)) {
+            return Ok(Some((kind, "from its name".into())));
+        }
+    }
+    if let Some(q) = credits_like(conn, source_id, CARD_PAYMENT)? {
+        return Ok(Some((
+            AccountType::Card,
+            format!("it gets card payments ({q})"),
+        )));
+    }
+    if let Some(q) = credits_like(conn, source_id, PAY)? {
+        return Ok(Some((
+            AccountType::Checking,
+            format!("your pay goes into it ({q})"),
+        )));
+    }
+    Ok(None)
+}
+
+/// A guess for every account with no type (a profile's, or all of them), most certain rule first: it holds
+/// investments, its name or bank says so, two or more card payments come in, two or more paychecks come in.
+pub fn type_guesses(conn: &Connection, profile: Option<ProfileId>) -> Result<Vec<TypeGuess>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, institution FROM sources
+         WHERE account_type IS NULL AND (?1 IS NULL OR profile_id = ?1) ORDER BY name, id",
+    )?;
+    let rows: Vec<(SourceId, String, Option<String>)> = stmt
+        .query_map([profile], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<std::result::Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (source_id, name, institution) in rows {
+        if let Some((account_type, reason)) =
+            guess_one(conn, source_id, &name, institution.as_deref())?
+        {
+            out.push(TypeGuess {
+                source_id,
+                account_type,
+                reason,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Set every guessed type at once; returns how many were set.
+pub fn apply_type_guesses(conn: &Connection, profile: Option<ProfileId>) -> Result<usize> {
+    crate::db::atomically(conn, |c| {
+        let guesses = type_guesses(c, profile)?;
+        for g in &guesses {
+            c.execute(
+                "UPDATE sources SET account_type = ?1 WHERE id = ?2 AND account_type IS NULL",
+                params![g.account_type.as_str(), g.source_id],
+            )?;
+        }
+        Ok(guesses.len())
+    })
 }

@@ -717,11 +717,43 @@ mod summary_and_history {
         assert_eq!(
             assets,
             [
-                300_000,
+                300_000 + 42_000_000, // the home isn't known yet: its first value, carried back
                 300_000 + 42_000_000,
                 400_000 + 42_000_000,
                 400_000 + 43_000_000,
                 400_000 + 43_000_000
+            ]
+        );
+    }
+    /// An account added today isn't growth: before its first value the line carries that value back (marked as an
+    /// estimate) rather than counting it as $0. Days nothing at all is known stay empty.
+    #[test]
+    fn an_account_is_carried_back_to_before_its_first_value_as_an_estimate() {
+        let db = Db::setup();
+        let checking = db.account("Checking");
+        let brokerage = db.account("Brokerage");
+        storage::set_balance(&db.conn, checking, 50_000, d("2026-11-05")).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO holdings_snapshots (source_id, as_of, total_cents) VALUES (?1, '2026-11-28', 33600000)",
+                [brokerage],
+            )
+            .unwrap();
+        let h = history(&db.conn, None, d("2026-10-29"), d("2026-12-06"), 7).unwrap();
+        let got: Vec<_> = h
+            .iter()
+            .map(|p| (p.on, p.assets_cents, p.estimated))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (d("2026-10-29"), 50_000 + 33_600_000, true),
+                (d("2026-11-05"), 50_000 + 33_600_000, true),
+                (d("2026-11-12"), 50_000 + 33_600_000, true),
+                (d("2026-11-19"), 50_000 + 33_600_000, true),
+                (d("2026-11-26"), 50_000 + 33_600_000, true),
+                (d("2026-12-03"), 50_000 + 33_600_000, false),
+                (d("2026-12-06"), 50_000 + 33_600_000, false),
             ]
         );
     }

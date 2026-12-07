@@ -2137,6 +2137,39 @@ pub fn resolve_duplicate(
     })
 }
 
+/// What merging one account into another would do (a dry run: nothing changes).
+#[tauri::command]
+pub fn preview_merge_accounts(
+    state: State<'_, AppState>,
+    from: i64,
+    into: i64,
+) -> IpcResult<slaybudget_core::sources_merge::MergeReport> {
+    let conn = lock(&state);
+    Ok(slaybudget_core::sources_merge::merge_source_into(
+        &conn, from, into, true,
+    )?)
+}
+
+/// Merge one account into another (Settings › Accounts): one undo step, "Merge A into B".
+#[tauri::command]
+pub fn merge_accounts(
+    state: State<'_, AppState>,
+    from: i64,
+    into: i64,
+) -> IpcResult<slaybudget_core::sources_merge::MergeReport> {
+    let name = |id: i64| {
+        lock(&state)
+            .query_row("SELECT name FROM sources WHERE id = ?1", [id], |r| {
+                r.get::<_, String>(0)
+            })
+            .unwrap_or_else(|_| "account".to_string())
+    };
+    let label = format!("Merge {} into {}", name(from), name(into));
+    recorded(&state, label, |c| {
+        slaybudget_core::sources_merge::merge_source_into(c, from, into, false)
+    })
+}
+
 /// Move what an import brought in to another account (rows it already has are dropped).
 #[tauri::command]
 pub fn move_import(
@@ -2207,6 +2240,24 @@ pub fn update_account(
 ) -> IpcResult<()> {
     recorded(&state, "Edit Account".to_string(), |c| {
         slaybudget_core::accounts::update(c, source_id, &patch)
+    })
+}
+
+/// What each account with no type looks like, and why (nothing changes).
+#[tauri::command]
+pub fn account_type_guesses(
+    state: State<'_, AppState>,
+    profile_id: Option<i64>,
+) -> IpcResult<Vec<slaybudget_core::accounts::TypeGuess>> {
+    let conn = lock(&state);
+    Ok(slaybudget_core::accounts::type_guesses(&conn, profile_id)?)
+}
+
+/// Set every guessed type at once: one undo step.
+#[tauri::command]
+pub fn apply_type_guesses(state: State<'_, AppState>, profile_id: Option<i64>) -> IpcResult<usize> {
+    recorded(&state, "Set Account Types".to_string(), |c| {
+        slaybudget_core::accounts::apply_type_guesses(c, profile_id)
     })
 }
 
@@ -2447,6 +2498,8 @@ mod undo_tests {
             // Reads that may save what they detect (recurring bills seen for the first time).
             "list_recurring",
             "analytics_recurring",
+            // A dry run: shows what a merge would do and rolls it back.
+            "preview_merge_accounts",
             // Undo itself.
             "undo",
             "redo",
@@ -2486,7 +2539,9 @@ mod undo_tests {
             ]
             .iter()
             .any(|w| body.contains(w));
-            if writes && !body.contains("recorded(") && !NOT_UNDOABLE.contains(&name) {
+            // recorded(), or the undo stack's own record() (Only this one undoes a step and records its own).
+            let undoable = body.contains("recorded(") || body.contains("stack.record(");
+            if writes && !undoable && !NOT_UNDOABLE.contains(&name) {
                 missing.push(name.to_string());
             }
         }

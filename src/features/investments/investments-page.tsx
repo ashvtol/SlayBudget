@@ -110,7 +110,7 @@ function TotalCard({ inv, history, sinceFirst, range, onRange }: { inv: Investme
           )}
         </div>
       </div>
-      <LineChart label="Investments over time" points={history} />
+      <LineChart label="Investments over time" points={history} estimateNote="Estimated: an account added later is counted at its first value" />
       <div className="flex justify-center">
         <Segmented aria-label="Range" options={RANGES} value={range} onChange={onRange} />
       </div>

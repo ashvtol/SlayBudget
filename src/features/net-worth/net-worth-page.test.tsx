@@ -278,6 +278,29 @@ describe('NetWorthPage: laid out like Copilot', () => {
     expect(chart.compareDocumentPosition(ranges) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('an account added during the range isn\'t growth: its first value is carried back, dashed, and named', async () => {
+    setIpc(createMemoryIpc({
+      sources: [sources[0], { id: 5, profileId: 1, name: 'Fidelity Individual', kind: 'csv', institution: 'Fidelity', currency: 'USD' }],
+      transactions: [tx(1, '2026-11-29', -5000)],
+      imports: [{ id: 1, sourceId: 1, sourceName: 'Citi Checking', fileName: 'nov.ofx', importedAt: '2026-11-28T09:00:00Z', importedRows: 0, skippedRows: 0, transactionIds: [], balanceCents: 421240, balanceOn: '2026-11-28' }],
+      netWorth: {
+        setBalances: [], assets: [], debts: [], goals: [],
+        snapshots: [{ id: 1, sourceId: 5, asOf: '2026-11-28', importId: null, totalCents: 1735015, costCents: null, opening: false, fromStatement: false, holdings: [] }],
+      },
+      settings: { recurrings_seeded: '1' },
+    }));
+    useProfileStore.setState({ activeProfileId: null });
+    useAnalyticsStore.setState({ today: TODAY });
+    render(<NetWorthPage />);
+    const card = await screen.findByRole('region', { name: 'Net worth' });
+    await userEvent.setup().click(within(card).getByRole('radio', { name: '1M' }));
+    // Only the $50 spent from checking is a change: $21,562.55 → $21,512.55.
+    await waitFor(() => expect(within(card).getAllByLabelText('Down 0.23%')).toHaveLength(2));
+    expect(within(card).queryByLabelText(/999/)).toBeNull();
+    expect(card).toHaveTextContent('Fidelity Individual is new since Oct 31, 2026, so it isn\'t counted as growth.');
+    expect(within(card).getByRole('img', { name: 'Net worth over time' }).querySelector('[data-part="estimate"]')).not.toBeNull();
+  });
+
   it('a line shows its change over the range', async () => {
     setIpc(createMemoryIpc({
       sources: [],

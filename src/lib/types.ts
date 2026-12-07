@@ -21,7 +21,14 @@ export interface Source {
   defaultTagId?: number | null;
 }
 
-export type AccountType = 'card' | 'checking' | 'savings';
+export type AccountType = 'card' | 'checking' | 'savings' | 'investment';
+
+/** What an account with no type looks like, and why ("from its name", "it holds investments"). */
+export interface TypeGuess {
+  sourceId: number;
+  accountType: AccountType;
+  reason: string;
+}
 
 /** What a statement says about its account (crates/core/src/import/clues.rs). */
 export interface StatementClues {
@@ -61,6 +68,21 @@ export interface StatementCandidate {
   modifiedMs: number;
   size: number;
   from: 'watched' | 'downloads';
+}
+
+/** What merging one account into another did, or would do (crates/core/src/sources_merge.rs). */
+export interface MergeReport {
+  /** Copies combined with the same transaction already in the kept account. */
+  merged: number;
+  /** Transactions moved over. */
+  moved: number;
+  sourceDeleted: boolean;
+  /** Statement clues, balances, holdings snapshots, savings goals and account rules moved over. */
+  clues: number;
+  balances: number;
+  holdings: number;
+  goals: number;
+  rules: number;
 }
 
 export interface MoveReport {
@@ -755,6 +777,8 @@ export interface NetWorthPoint {
   on: string;
   assetsCents: number;
   debtsCents: number;
+  /** Something isn't known yet this day (added later): its first value is carried back, drawn as an estimate. */
+  estimated: boolean;
 }
 
 export interface NewAsset {
@@ -934,6 +958,8 @@ export interface Investments {
 export interface InvestmentsPoint {
   on: string;
   cents: number;
+  /** An account not known yet this day is counted at its first value. */
+  estimated: boolean;
 }
 
 /** What changed in one account since its previous file. */

@@ -364,15 +364,8 @@ pub fn summary(conn: &Connection, profile: Option<i64>, day: NaiveDate) -> Resul
 pub struct Point {
     pub on: NaiveDate,
     pub cents: i64,
-}
-
-fn total_on(conn: &Connection, accounts: &[(i64, String)], day: NaiveDate) -> Result<i64> {
-    let mut cents = 0;
-    for (id, _) in accounts {
-        cents +=
-            crate::net_worth::investment_on(conn, *id, day, false)?.map_or(0, |v| v.display_cents);
-    }
-    Ok(cents)
+    /// An account not known yet this day is counted at its first value (see net_worth::history).
+    pub estimated: bool,
 }
 
 /// The total every `step_days` from `from` to `to` (and on `to`), the same days and values as Net worth's history.
@@ -384,20 +377,25 @@ pub fn history(
     step_days: i64,
 ) -> Result<Vec<Point>> {
     let accounts = investment_accounts(conn, profile)?;
-    let mut out = Vec::new();
-    let mut day = from;
-    while day < to {
-        out.push(Point {
-            on: day,
-            cents: total_on(conn, &accounts, day)?,
-        });
-        day += chrono::Duration::days(step_days.max(1));
+    let days = crate::net_worth::days_of(from, to, step_days);
+    let mut rows = Vec::with_capacity(days.len());
+    for &day in &days {
+        let mut row = Vec::with_capacity(accounts.len());
+        for (id, _) in &accounts {
+            row.push(
+                crate::net_worth::investment_on(conn, *id, day, false)?.map(|v| v.display_cents),
+            );
+        }
+        rows.push(row);
     }
-    out.push(Point {
-        on: to,
-        cents: total_on(conn, &accounts, to)?,
-    });
-    Ok(out)
+    Ok(crate::net_worth::carried_back(&days, &rows)
+        .into_iter()
+        .map(|p| Point {
+            on: p.on,
+            cents: p.assets_cents - p.debts_cents,
+            estimated: p.estimated,
+        })
+        .collect())
 }
 
 /// A stored daily close.

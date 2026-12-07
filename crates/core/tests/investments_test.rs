@@ -450,6 +450,7 @@ mod history {
                 assert_eq!(a.on, b.on);
                 // Only investment accounts here, all worth more than nothing: they're all of the assets.
                 assert_eq!(a.cents, b.assets_cents, "on {} ({on})", a.on);
+                assert_eq!(a.estimated, b.estimated, "on {} ({on})", a.on);
             }
             assert_eq!(mine[0].cents, 0);
             assert_eq!(

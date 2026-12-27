@@ -375,6 +375,51 @@ describe('TransactionsPage', () => {
     expect(within(details()).getByRole('heading', { name: 'Shell' })).toBeInTheDocument();
     expect(within(list()).getByRole('row', { current: true })).toHaveTextContent('Shell');
   });
+
+  // Three rows, all to review; the middle one is clicked open, so neither end can pass by luck.
+  const three = {
+    transactions: [
+      tx({ id: 1, postedOn: '2026-11-15', description: 'WHOLE FOODS', merchant: 'whole foods', amountCents: -6418 }),
+      tx({ id: 2, postedOn: '2026-11-10', description: 'SHELL OIL', merchant: 'shell', amountCents: -4800, sourceId: 2 }),
+      tx({ id: 3, postedOn: '2026-11-05', description: 'TARGET', merchant: 'target', amountCents: -2000 }),
+    ],
+  };
+  const reviewedIds = () => useTransactionsStore.getState().transactions.filter((t) => t.reviewed).map((t) => t.id);
+
+  it('reviews the row you clicked with R, not the one the arrow keys were last on', async () => {
+    const user = userEvent.setup();
+    await renderPage(three);
+    await user.click(within(list()).getByText('Shell'));
+    await user.keyboard('r');
+    await waitFor(() => expect(reviewedIds()).toEqual([2]));
+  });
+
+  it('selects the row you clicked with X', async () => {
+    const user = userEvent.setup();
+    await renderPage(three);
+    await user.click(within(list()).getByText('Shell'));
+    await user.keyboard('x');
+    expect([...useTransactionsStore.getState().selected]).toEqual([2]);
+  });
+
+  it('moves with the arrow keys from the row you clicked', async () => {
+    const user = userEvent.setup();
+    await renderPage(three);
+    await user.click(within(list()).getByText('Shell'));
+    await user.keyboard('{ArrowDown}');
+    expect(within(list()).getByRole('row', { current: true })).toHaveTextContent('Target');
+    await user.keyboard('r');
+    await waitFor(() => expect(reviewedIds()).toEqual([3]));
+  });
+
+  it.each(['Meta', 'Control', 'Alt'])('leaves the row alone when %s is held (⌘R refreshes, ⌘C copies)', async (mod) => {
+    const user = userEvent.setup();
+    await renderPage(three);
+    await user.keyboard(`{${mod}>}rxcf{/${mod}}`);
+    expect(reviewedIds()).toEqual([]);
+    expect(useTransactionsStore.getState().selected.size).toBe(0);
+    expect(screen.queryByRole('menu', { name: 'Filters' })).not.toBeInTheDocument();
+  });
 });
 
 describe('TransactionsPage tags', () => {

@@ -34,6 +34,7 @@ export function TransactionsList({
   const toggleSelect = useTransactionsStore((s) => s.toggleSelect);
   const toggleReviewed = useTransactionsStore((s) => s.toggleReviewed);
   const moveCursor = useTransactionsStore((s) => s.moveCursor);
+  const setCursor = useTransactionsStore((s) => s.setCursor);
   const cursorId = useTransactionsStore((s) => s.cursorId);
 
   const filtered = useTransactionsStore((s) => isFiltered(s.filter));
@@ -53,16 +54,20 @@ export function TransactionsList({
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (paused) return;
+      // ⌘R refreshes and ⌘C copies: only the bare keys are the list's.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       // A modal dialog (Make recurring, confirmations) owns the keyboard.
       if (document.querySelector('[aria-modal="true"]')) return;
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return;
       // A popover (tag picker, menus) with focus owns the keyboard too.
       if (el.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')) return;
-      const id = cursorId();
+      // Keys act on the highlighted row: the open one (clicked, or asked for by another screen), else the cursor's.
+      const id = activeId ?? cursorId();
       switch (e.key.toLowerCase()) {
         case 'arrowdown':
         case 'arrowup': {
           e.preventDefault();
+          if (activeId != null) setCursor(ordered.findIndex((t) => t.id === activeId));
           moveCursor(e.key.toLowerCase() === 'arrowdown' ? 1 : -1);
           // The detail panel follows the cursor.
           const next = cursorId();
@@ -88,7 +93,7 @@ export function TransactionsList({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cursorId, moveCursor, toggleSelect, toggleReviewed, onPickCategory, onFilters, onOpen, activeId, paused]);
+  }, [cursorId, moveCursor, setCursor, ordered, toggleSelect, toggleReviewed, onPickCategory, onFilters, onOpen, activeId, paused]);
 
   if (transactions.length === 0) {
     return (

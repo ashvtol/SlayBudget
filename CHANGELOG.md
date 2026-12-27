@@ -5,6 +5,14 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-26
+### Fixed
+- **Keys act on the highlighted transaction**: in Transactions, clicking a row and pressing R (reviewed), X (select),
+  C (category), Enter or an arrow key now works from that row. Before, the keys worked from the row the arrow keys were
+  last on, so R could mark a different transaction reviewed.
+- **⌘R only refreshes**: it no longer also flips the highlighted transaction's reviewed state, and ⌘C and ⌘F no longer
+  open the category picker or the filters.
+
 ## [0.26.0] - 2026-12-06
 ### Added
 - **Merge accounts**: the same card as two accounts (a CSV under one name, its PDFs under another) can be put back

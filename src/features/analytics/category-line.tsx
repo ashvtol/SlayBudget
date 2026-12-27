@@ -49,6 +49,7 @@ export function CategoryLine({
       role="row"
       aria-label={name}
       aria-selected={onSelect ? selected : undefined}
+      data-nav-row={onSelect ? (selected ? 'current' : '') : undefined}
       onClick={onSelect}
       className={`flex h-[24px] items-center gap-2 rounded-md text-[13px] ${onSelect ? 'cursor-default' : ''}`}
       style={{ paddingLeft: depth * 18, background: selected ? 'var(--hover)' : 'transparent' }}

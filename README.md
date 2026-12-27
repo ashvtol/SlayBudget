@@ -74,7 +74,7 @@ on your own computer, this is it.
 | ⬆️ **Automatic updates** | Signed updates from GitHub. SlayBudget shows what's new since your version and installs only when you click. |
 | 👨‍👩‍👧 **Profiles** | Keep household members' accounts separate, or view everything combined. |
 | 🛡️ **Your data, your rules** | One-click database backup, and a rules export that leaves out anything identifying you. |
-| ♿ **Accessible** | Light, dark and system themes, reduced motion, signed amounts and full keyboard navigation. |
+| ♿ **Accessible** | Light, dark and system themes, reduced motion, signed amounts and full keyboard navigation: ↑ and ↓ move through every list. |
 
 ## Screenshots
 
@@ -648,6 +648,16 @@ The ⓘ lists every match with a checkbox, plus **Select all** and **Select none
 toolbar to get the same choices for all their names at once.
 
 ![Applying Restaurants to other Wise transfers: Just this one, All named Wise Us Inc, or Names containing sam rivera, with the match listed and Select all, Select none](docs/screenshots/apply-to-others.png)
+</details>
+
+<details>
+<summary><b>What are the keyboard shortcuts?</b></summary>
+
+**↑** and **↓** open the previous or next row in Transactions, Recurrings, Categories, Net worth and Investments. In
+Transactions, these work on the highlighted row: **R** marks it reviewed (or not), **C** picks its category, **X** selects
+it, and **F** opens the filters. Anywhere, **⌘K** searches, **⌘R** refreshes, **⌘Z** undoes, and ⌘ with a number opens a
+page (hover a page in the sidebar to see its number).
+
 </details>
 
 <details>

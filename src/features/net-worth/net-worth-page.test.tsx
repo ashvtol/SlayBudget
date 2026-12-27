@@ -322,3 +322,22 @@ describe('NetWorthPage: laid out like Copilot', () => {
     await waitFor(() => expect(details()).toHaveTextContent('Home'));
   });
 });
+
+describe('NetWorthPage arrow keys', () => {
+  it('move through accounts, assets, debts and goals, the open one highlighted', async () => {
+    const user = userEvent.setup();
+    await setup();
+    await ipc().addGoal({ name: 'Trip', targetCents: 100000, byDate: null, haveCents: 0, sourceId: null, profileId: null });
+    cleanup();
+    render(<NetWorthPage />);
+    await screen.findByRole('region', { name: 'Net worth' });
+    const current = () => list().querySelector('[aria-current="true"]')?.textContent ?? '';
+    await user.click(within(list()).getByRole('button', { name: /^Amex/ }));
+    await user.keyboard('{ArrowDown}');
+    expect(current()).toMatch(/^Trip/);
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(within(list()).getByRole('region', { name: 'Assets' })).toHaveTextContent(current());
+    await user.click(within(list()).getByRole('button', { name: 'Add a balance for Savings' }));
+    expect(current()).toMatch(/^Savings/);
+  });
+});

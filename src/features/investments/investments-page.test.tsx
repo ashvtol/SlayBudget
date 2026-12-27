@@ -247,3 +247,17 @@ describe('InvestmentsPage', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Investments total' })).toHaveTextContent('Prices from Dec 2 close'));
   });
 });
+
+describe('InvestmentsPage arrow keys', () => {
+  it('open the first holding, then move through the list', async () => {
+    const user = userEvent.setup();
+    const page = await setup(true);
+    await within(page).findByRole('list', { name: 'Holdings' });
+    const rows = () => within(holdingsList(page)).getAllByRole('button');
+    await user.keyboard('{ArrowDown}');
+    expect(rows()[0]).toHaveAttribute('aria-current', 'true');
+    await user.keyboard('{ArrowDown}');
+    expect(rows()[1]).toHaveAttribute('aria-current', 'true');
+    expect(rows()[0]).not.toHaveAttribute('aria-current');
+  });
+});

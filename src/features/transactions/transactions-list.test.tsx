@@ -6,12 +6,14 @@ import type { Transaction } from '@/lib/types';
 import { TransactionsList } from './transactions-list';
 import { useTransactionsStore } from './transactions-store';
 
+const scrollToIndex = vi.hoisted(() => vi.fn());
 // Render every row: jsdom has no layout, so the real virtualizer would show nothing.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 44,
     getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 44 })),
     measureElement: () => {},
+    scrollToIndex,
   }),
 }));
 
@@ -72,6 +74,14 @@ describe('TransactionsList', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}'); // to id 3
     await user.keyboard('r');
     await waitFor(() => expect(useTransactionsStore.getState().transactions.find((t) => t.id === 3)!.reviewed).toBe(true));
+  });
+
+  it('keeps the row in view as the arrow keys move (the list is virtual, so by its position under the day headers)', async () => {
+    const user = userEvent.setup();
+    await renderList();
+    scrollToIndex.mockClear();
+    await user.keyboard('{ArrowDown}');
+    expect(scrollToIndex).toHaveBeenLastCalledWith(3); // header, row 1, header, row 2
   });
 
   it('invokes the category picker on C and filters on F', async () => {

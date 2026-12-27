@@ -610,3 +610,20 @@ describe('Paste a list', () => {
     expect(useNavStore.getState().pasteList).toBe(false);
   });
 });
+
+describe('CategoriesPage arrow keys', () => {
+  it('move through groups and their categories, skipping a collapsed group\'s', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const heading = (name: string) => within(details()).getByRole('heading', { name });
+    await user.click(within(tree()).getByRole('row', { name: 'Food & Drink' }));
+    await user.keyboard('{ArrowDown}');
+    expect(heading('Groceries')).toBeInTheDocument();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(heading('Rent')).toBeInTheDocument();
+    await user.click(within(tree()).getByRole('button', { name: 'Collapse Home' }));
+    await user.click(within(tree()).getByRole('row', { name: 'Home' }));
+    await user.keyboard('{ArrowDown}');
+    expect(heading('Food & Drink')).toBeInTheDocument();
+  });
+});

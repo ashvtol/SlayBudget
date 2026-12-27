@@ -795,6 +795,8 @@ function BillList({
             <li
               key={i.key}
               aria-label={i.rules.name}
+              aria-current={active ? 'true' : undefined}
+              data-nav-row={active ? 'current' : ''}
               onClick={() => onSelect(i.key)}
               className="flex h-[24px] cursor-default items-center gap-3 rounded-md px-1 text-[13px]"
               style={{ background: active ? 'var(--hover)' : 'transparent' }}

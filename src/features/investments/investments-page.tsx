@@ -241,7 +241,7 @@ function HoldingsList({ inv, rows, picked, onPick }: { inv: Investments; rows: C
         ].filter(Boolean);
         return (
           <li key={h.key} className="rounded-md" style={{ background: picked === h.key ? 'var(--hover)' : undefined }}>
-            <button type="button" onClick={() => onPick(h.key)} className="grid w-full grid-cols-[56px_1fr_auto_auto] items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-[var(--hover)]">
+            <button type="button" aria-current={picked === h.key ? 'true' : undefined} data-nav-row={picked === h.key ? 'current' : ''} onClick={() => onPick(h.key)} className="grid w-full grid-cols-[56px_1fr_auto_auto] items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-[var(--hover)]">
               <span className="truncate text-[12px] font-semibold" style={{ color: 'var(--muted)' }}>
                 {tickerOf(h)}
               </span>

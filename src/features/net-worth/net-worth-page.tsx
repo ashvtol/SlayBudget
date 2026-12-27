@@ -139,6 +139,7 @@ function GroupList({
               key={l.key}
               type="button"
               aria-current={picked === l.key ? 'true' : undefined}
+              data-nav-row={picked === l.key ? 'current' : ''}
               onClick={() => onPick(l.key)}
               className="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]"
               style={{ background: picked === l.key ? 'var(--hover)' : undefined }}
@@ -384,6 +385,9 @@ export function NetWorthPage() {
                     key={m.sourceId}
                     type="button"
                     aria-label={`Add a balance for ${m.name}`}
+                    aria-current={shownKey === `a${m.sourceId}` ? 'true' : undefined}
+                    data-nav-row={shownKey === `a${m.sourceId}` ? 'current' : ''}
+                    style={{ background: shownKey === `a${m.sourceId}` ? 'var(--hover)' : undefined }}
                     onClick={() => setSelection({ kind: 'account', id: m.sourceId })}
                     className="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-[var(--hover)]"
                   >
@@ -421,7 +425,7 @@ export function NetWorthPage() {
               {src.goals.map((goal) => {
                 const p = goalProgress(goal, today, balanceOf(goal.sourceId), currency);
                 return (
-                  <button key={goal.id} type="button" onClick={() => setSelection({ kind: 'goal', id: goal.id })} className="flex flex-col gap-1 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]">
+                  <button key={goal.id} type="button" aria-current={shownKey === `g${goal.id}` ? 'true' : undefined} data-nav-row={shownKey === `g${goal.id}` ? 'current' : ''} style={{ background: shownKey === `g${goal.id}` ? 'var(--hover)' : undefined }} onClick={() => setSelection({ kind: 'goal', id: goal.id })} className="flex flex-col gap-1 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]">
                     <span className="flex justify-between text-[13px]">
                       <span>{goal.name}</span>
                       <span style={{ color: p.reached ? 'var(--pos)' : 'var(--text)' }}>{p.words}</span>

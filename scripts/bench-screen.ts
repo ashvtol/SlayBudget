@@ -186,12 +186,32 @@ const BENCHES: Bench[] = [
     id: 'screen.cover_overrun',
     run: async () => {
       await fresh(`http://localhost:${PORT}/?over=Groceries`);
-      const card = 'article[aria-label^="Groceries is"]';
+      // "Groceries is $560 over": late in a month an "is on pace to go over" card can rightly take its place.
+      const card = 'article[aria-label^="Groceries is $"]';
       const t = await timed(() => click(`${card} button`));
       if (await js<boolean>(`!!document.querySelector(${JSON.stringify(card)})`)) throw new Error('the card is still there');
       return t;
     },
   },
+  // ↓ to the next row, from the key to the details drawn: a list whose rows are all in the page, and the virtual one.
+  ...(['Recurrings', 'Transactions'] as const).map((page) => ({
+    id: `screen.arrow_down.${page.toLowerCase()}`,
+    run: async () => {
+      await fresh();
+      await click('nav a', page);
+      await js('__bench.settled()');
+      const main = `main[aria-label="${page === 'Transactions' ? 'All transactions' : page}"]`;
+      const current = () => js<string>(`document.querySelector('${main} [aria-current="true"]')?.textContent ?? ''`);
+      const before = await current();
+      const key = { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 };
+      const t = await timed(async () => {
+        await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+      });
+      if ((await current()) === before) throw new Error('the arrow key did not move the row');
+      return t;
+    },
+  })),
   {
     id: 'screen.search_type',
     run: async () => {

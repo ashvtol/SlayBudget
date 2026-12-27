@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { dayHeaderLabel } from '@/lib/format';
-import { buildRows } from './row-model';
+import { buildRows, rowIndexForTx } from './row-model';
 import { isFiltered, monthLabel } from './filter-model';
 import { Money } from '@/components/money';
 import { TransactionRow } from './transaction-row';
@@ -71,6 +71,7 @@ export function TransactionsList({
           moveCursor(e.key.toLowerCase() === 'arrowdown' ? 1 : -1);
           // The detail panel follows the cursor.
           const next = cursorId();
+          virtualizer.scrollToIndex(rowIndexForTx(rows, useTransactionsStore.getState().cursor));
           if (next != null && activeId !== undefined) onOpen(next);
           break;
         }
@@ -93,7 +94,7 @@ export function TransactionsList({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cursorId, moveCursor, setCursor, ordered, toggleSelect, toggleReviewed, onPickCategory, onFilters, onOpen, activeId, paused]);
+  }, [cursorId, moveCursor, setCursor, ordered, rows, virtualizer, toggleSelect, toggleReviewed, onPickCategory, onFilters, onOpen, activeId, paused]);
 
   if (transactions.length === 0) {
     return (

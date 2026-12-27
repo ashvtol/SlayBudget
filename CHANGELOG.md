@@ -5,6 +5,12 @@ All notable changes to SlayBudget are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-26
+### Added
+- **↑ and ↓ move through every list**: Recurrings, Categories, Net worth and Investments open the previous or next row with
+  the arrow keys, the details following, as Transactions does. Closed sections are skipped, and the list scrolls just
+  enough to show the row (in Transactions too, where the highlight could leave the screen).
+
 ## [0.26.1] - 2026-12-26
 ### Fixed
 - **Keys act on the highlighted transaction**: in Transactions, clicking a row and pressing R (reviewed), X (select),

@@ -1,5 +1,6 @@
 import { NotificationBell } from '@/features/notifications/bell';
 import { useRef, useState, type ReactNode } from 'react';
+import { useRowKeys } from './use-row-keys';
 
 /**
  * The slim header bar every page and panel uses: title, then a toolbar right
@@ -72,7 +73,7 @@ export function Page({
 
 /**
  * List on the left, always-visible detail panel on the right, each with its own
- * header bar. Used by Transactions, Categories and Recurrings.
+ * header bar. ↑ and ↓ move through the list's rows (see useRowKeys).
  */
 export function SplitPage({
   title,
@@ -97,12 +98,14 @@ export function SplitPage({
   overlay?: ReactNode;
 }) {
   const [width, setWidth] = useListWidth(title, listWidth);
+  const listRef = useRef<HTMLDivElement>(null);
+  useRowKeys(listRef);
   return (
     <main aria-label={title} className="flex min-w-0 flex-1" style={{ background: 'var(--bg)' }}>
       {/* In a narrow window the list gives way (down to its minimum) so the details keep room to read. */}
       <section className="relative flex min-h-0 flex-col border-r" style={{ width, flexShrink: 1, minWidth: MIN_LIST, borderColor: 'var(--line)' }}>
         <PaneHeader title={title} leading={leading} toolbar={toolbar} />
-        <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">{list}</div>
         <Divider width={width} onChange={setWidth} />
       </section>
       <section aria-label="Details" className="flex min-h-0 flex-1 flex-col" style={{ minWidth: MIN_DETAIL }}>

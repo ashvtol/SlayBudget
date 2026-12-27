@@ -526,3 +526,17 @@ describe('RecurringPage: set-aside, installments and one-time bills', () => {
     expect(within(row('Gym pass')).queryByText('Not seen yet')).toBeNull();
   });
 });
+
+describe('RecurringPage arrow keys', () => {
+  it('move through the bills, the details following, and skip a closed Archived', async () => {
+    const user = userEvent.setup();
+    await setup();
+    const current = () => document.querySelector('li[aria-current="true"]');
+    expect(current()).toHaveTextContent('Rent');
+    await user.keyboard('{ArrowDown}');
+    expect(within(details()).getByRole('heading', { name: 'Netflix' })).toBeInTheDocument();
+    expect(current()).toHaveTextContent('Netflix');
+    await user.keyboard('{ArrowUp}');
+    expect(within(details()).getByRole('heading', { name: 'Rent' })).toBeInTheDocument();
+  });
+});
